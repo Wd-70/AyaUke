@@ -44,12 +44,15 @@ const MAX_CANVAS_WIDTH = 1920;
  * MV 무대: 원본 클립(ClipPlayer)이 소리를 내고, 캔버스는 그 재생 시각에 맞춰 그린다.
  * 클립 시작 시각이 MV의 t=0이다(클립 범위가 곡에 정확히 맞춰져 있다는 전제).
  * 디버그용 쿼리: ?t=40 (그 시각 정지 화면) / ?preview=38 (소리 없이 그 시각부터 재생) / ?debug=1
+ * 영상 내보내기: ?export=1920 — 캔버스를 그 너비(16:9)로 고정하고 원본 플레이어 없이 window.__mvExport로 한 장씩 그린다
+ * (scripts/mv/export.mjs가 쓴다).
  */
 const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip, lyrics, cues }, ref) {
   const params = useSearchParams();
   const freezeT = params.get('t');
   const previewT = params.get('preview');
   const debug = params.get('debug') === '1';
+  const exportWidth = Number(params.get('export')) || null;
 
   const [work, setWork] = useState<MvWork | null>(null);
   const [ready, setReady] = useState(false);
@@ -110,10 +113,15 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     isPlaying: () => playerRef.current?.isPlaying() ?? false,
   }), [clip.startTime]);
 
-  // 캔버스 해상도 = 표시 크기 × DPR (상한 1920px)
+  // 캔버스 해상도 = 표시 크기 × DPR (상한 1920px). 내보내기는 지정한 크기로 고정
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (exportWidth) {
+      canvas.width = exportWidth;
+      canvas.height = Math.round((exportWidth * 9) / 16);
+      return;
+    }
     const resize = () => {
       const cssW = canvas.clientWidth;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -128,11 +136,28 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, []);
+  }, [exportWidth]);
+
+  // 영상 내보내기: 렌더 루프 없이, 부르는 쪽이 시각과 원본 화면(그 순간의 프레임)을 넘겨 한 장씩 그린다
+  useEffect(() => {
+    if (!exportWidth || !ready || !work) return;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const hook = window as unknown as {
+      __mvExport?: { duration: number; render: (t: number, footage: HTMLVideoElement | null) => void };
+    };
+    hook.__mvExport = {
+      duration: work.duration,
+      render: (t, footage) => rendererRef.current?.render(ctx, { t, footage }),
+    };
+    return () => {
+      delete hook.__mvExport;
+    };
+  }, [exportWidth, ready, work]);
 
   // 렌더 루프
   useEffect(() => {
-    if (!ready || !work) return;
+    if (!ready || !work || exportWidth) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -178,7 +203,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
       delete hook.__mvDuration;
       delete hook.__mvScenes;
     };
-  }, [ready, work, freezeT, previewT, clip.startTime]);
+  }, [ready, work, freezeT, previewT, clip.startTime, exportWidth]);
 
   const onPlayingChange = useCallback((playing: boolean) => {
     if (playing) startedRef.current = true;
@@ -226,7 +251,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,26rem)_1fr] md:items-start">
         <div ref={playerBoxRef} className="overflow-hidden rounded-lg bg-black">
-          {work && (
+          {work && !exportWidth && (
             <ClipPlayer
               ref={playerRef}
               platform={clip.platform}

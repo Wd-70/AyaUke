@@ -67,6 +67,23 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 13. 고친 뒤에는 전후 비교 이미지를 보낸다. 방향이 갈릴 만한 큰 변경(인물 다시 그리기 등)은 한 장 먼저 보여 주고 진행한다.
 14. 푸시는 사용자가 말할 때만: `git fetch` → main이 앞서 갔으면 `git merge origin/main`(dev 서버가 켜져 있으면 rebase 금지 — 아래 검수 목록) → tsc·eslint·vitest → `git push origin mv-maker:main`. **공개는 별도 요청**(`draft` 해제) → 운영 주소가 200인지 확인.
 15. 끝나면 이번에 배운 것을 이 문서의 '검수 목록'과 메모리에 적는다.
+16. (유튜브용) 영상 파일로 내보내기 — 아래 '영상 파일로 내보내기'.
+
+### 영상 파일로 내보내기 (`export.mjs`)
+
+사이트에서 재생되는 것과 같은 그림을 프레임마다 그려 클립 소리와 합친 MP4(1080p60, H.264 + AAC 256k)를 만든다.
+렌더러가 시각만으로 그림을 정하므로(무작위 값·실제 시계를 쓰지 않는다 — 새 작품도 지킬 것) 실시간 재생과 결과가 같다.
+
+```bash
+node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --base http://localhost:3001            # 곡 전체
+node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --to 100                      # 일부만 시험
+```
+- 필요한 것: dev 서버(`MvStage`의 `?export=<너비>` 모드 — 캔버스 고정, 원본 플레이어 없음, `window.__mvExport.render(t, 원본 프레임)`),
+  `work/<곡>/source.wav`·`source.json`(1단계 `fetch_audio.py` 결과).
+- 원본 방송 화면: 처음 한 번 다시보기에서 클립 구간을 30fps JPEG로 받아 둔다(`work/<곡>/export/footage30`, 3분 반에 약 1.5GB, 다 뽑은 뒤 지워도 됨).
+  렌더러에는 `<video>` 대신 그 순간의 프레임을 넘긴다 — 실시간 재생보다 정확히 맞는다.
+- 속도: 초당 약 19장(1080p60) — 3분 반 곡이 11분 남짓. 결과 `D:/cache/ayauke-mv/export/<shareId>.mp4`.
+- 소리는 클립 원본 그대로(음량 보정 없음). 유튜브는 −14 LUFS로 맞춰 재생하므로 따로 키우지 않는다.
 
 ### 검수 목록 (지금까지 지적받은 것)
 
