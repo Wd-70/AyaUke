@@ -7,17 +7,64 @@ import {
 } from './kit';
 import { AYA_LIT, DANCE, DANCE2, danceAt, fan, figure, mixPose, POSE, walkPose } from './pose';
 
-/** 편 손(손가락이 위) 윤곽 — 원점이 손바닥 가운데 */
+/**
+ * 편 손(손가락이 위, 손바닥이 보임) 윤곽 — 원점이 손바닥 가운데. 손바닥·손가락 넷·엄지를 끊김 없는 테두리 하나로 그린다
+ * (따로 그린 도형을 겹치면 손가락 밑동 선이 손바닥 안에 보이고, 엄지를 선 하나로 그리면 막대처럼 보인다 — 2026-11-18 지적).
+ */
 function handPath(c: Ctx, s = 1) {
+  const P = (x: number, y: number): [number, number] => [x * s, y * s];
+  const to = (x: number, y: number) => c.lineTo(...P(x, y));
+  const q = (cx: number, cy: number, x: number, y: number) => c.quadraticCurveTo(...P(cx, cy), ...P(x, y));
   c.beginPath();
-  rr(c, -46 * s, -40 * s, 92 * s, 96 * s, 26 * s);
-  for (let k = 0; k < 4; k++) {
-    const x = (-34 + k * 23) * s;
-    const len = (58 + (k === 1 || k === 2 ? 16 : 0)) * s;
-    rr(c, x - 9 * s, -40 * s - len, 18 * s, len + 10 * s, 9 * s);
-  }
-  c.moveTo(-46 * s, 4 * s);
-  c.lineTo(-78 * s, -34 * s);
+  c.moveTo(...P(0, 56));
+  // 손바닥 아래 왼쪽 모서리 → 왼쪽 옆선(엄지 밑동까지)
+  to(-24, 56);
+  q(-46, 56, -46, 34);
+  to(-46, 12);
+  // 엄지 — 손바닥 옆에서 왼쪽 위로 비스듬히 뻗은 굵은 손가락
+  const bx = -38;
+  const by = 0;
+  const dx = -Math.SQRT1_2;
+  const dy = -Math.SQRT1_2;
+  const len = 46;
+  const w = 11;
+  const tx = bx + dx * len;
+  const ty = by + dy * len;
+  // 엄지 축의 아래쪽(왼쪽 아래를 향한) 법선
+  const nx = dy;
+  const ny = -dx;
+  to(bx + nx * w, by + ny * w);
+  to(tx + nx * w, ty + ny * w);
+  // 끝을 둥글게(아래쪽 옆선 → 끝 → 위쪽 옆선, 시계 방향 반원)
+  c.arc(tx * s, ty * s, w * s, Math.atan2(ny, nx), Math.atan2(-ny, -nx));
+  // 위쪽 옆선이 손바닥 왼쪽 옆선(x = -46)과 만나는 곳까지
+  const ux0 = tx - nx * w;
+  const uy0 = ty - ny * w;
+  const ux1 = bx - nx * w;
+  const uy1 = by - ny * w;
+  const k = (-46 - ux0) / (ux1 - ux0);
+  to(-46, uy0 + (uy1 - uy0) * k);
+  q(-46, -40, -43, -40);
+  // 손가락 넷 — 둥근 끝, 손가락 사이는 얕은 골
+  const fingers = [
+    { cx: -34, top: -98 },
+    { cx: -11, top: -114 },
+    { cx: 12, top: -116 },
+    { cx: 35, top: -96 },
+  ];
+  const fw = 9;
+  fingers.forEach((f, i) => {
+    to(f.cx - fw, f.top + fw);
+    c.arc(f.cx * s, (f.top + fw) * s, fw * s, Math.PI, Math.PI * 2);
+    to(f.cx + fw, -42);
+    const next = fingers[i + 1];
+    if (next) q((f.cx + fw + next.cx - fw) / 2, -35, next.cx - fw, -42);
+  });
+  // 오른쪽 옆선 → 아래 오른쪽 모서리
+  q(46, -40, 46, -28);
+  to(46, 34);
+  q(46, 56, 24, 56);
+  c.closePath();
 }
 
 /** 화면을 가로지르는 금 — 29번 끝에서 시작해 30번에서 끝까지 간다 */
@@ -310,9 +357,10 @@ export function scenes2(kit: Kit): Record<string, SceneFn> {
         c.rotate(Math.PI);
         neon(c, col, 4, () => {
           handPath(c, 0.92);
-          c.moveTo(-30, 52);
+          // 팔 — 손목(손바닥 아래 끝)에서 시작
+          c.moveTo(-26, 56 * 0.92);
           c.lineTo(-30, 1100);
-          c.moveTo(30, 52);
+          c.moveTo(26, 56 * 0.92);
           c.lineTo(30, 1100);
         });
         c.restore();
