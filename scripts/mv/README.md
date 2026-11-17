@@ -65,7 +65,7 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 
 12. 보고: 주소, 무엇을 확인했고 무엇을 못 했는지, 의도한 정지. 사용자는 '분:초 + 느낀 점'으로 알려 준다 — 받은 지적은 그 장면만 고치지 말고 **같은 원인이 있는 다른 장면도** 찾는다(달리기 방향 → 걷기도 같은 버그였다).
 13. 고친 뒤에는 전후 비교 이미지를 보낸다. 방향이 갈릴 만한 큰 변경(인물 다시 그리기 등)은 한 장 먼저 보여 주고 진행한다.
-14. 푸시는 사용자가 말할 때만: `git fetch` → main이 앞서 갔으면 rebase → tsc·eslint·vitest → `git push origin mv-maker:main`. **공개는 별도 요청**(`draft` 해제) → 운영 주소가 200인지 확인.
+14. 푸시는 사용자가 말할 때만: `git fetch` → main이 앞서 갔으면 `git merge origin/main`(dev 서버가 켜져 있으면 rebase 금지 — 아래 검수 목록) → tsc·eslint·vitest → `git push origin mv-maker:main`. **공개는 별도 요청**(`draft` 해제) → 운영 주소가 200인지 확인.
 15. 끝나면 이번에 배운 것을 이 문서의 '검수 목록'과 메모리에 적는다.
 
 ### 검수 목록 (지금까지 지적받은 것)
@@ -97,6 +97,7 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 **만드는 법**
 - 한 사람은 한 path로 한 번에 칠한다(반투명 잔상에서 겹친 자리가 진해지지 않고 빠르다). 번짐은 스프라이트로.
 - 사용자의 dev 서버를 끄지 않는다. 포트는 그때그때 다르니 확인해서 `--base`로 준다. 워크트리에서 `npm run build` 금지.
+- **dev 서버가 켜진 워크트리에서 `git rebase`·`checkout`으로 폴더를 지웠다 되살리지 않는다.** 2026-11-17 main 위로 rebase하며 `works/odo`가 잠깐 사라졌다 생기자, Windows 파일 감시기가 그 폴더의 'rename' 이벤트를 초당 약 28,000건 내며 멈추지 않았다 → CPU 1.3코어, 메모리 시간당 10GB(사흘 켜 둔 서버가 53GB). main을 반영할 땐 `git merge origin/main`(지우는 파일이 없음)을 쓰거나, rebase 뒤 dev 서버 재시작을 사용자에게 요청한다.
 
 ### 연출 참고 (`refs.mjs`, prompt-motion.com)
 
