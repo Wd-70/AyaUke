@@ -67,7 +67,7 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 13. 고친 뒤에는 전후 비교 이미지를 보낸다. 방향이 갈릴 만한 큰 변경(인물 다시 그리기 등)은 한 장 먼저 보여 주고 진행한다.
 14. 푸시는 사용자가 말할 때만: `git fetch` → main이 앞서 갔으면 `git merge origin/main`(dev 서버가 켜져 있으면 rebase 금지 — 아래 검수 목록) → tsc·eslint·vitest → `git push origin mv-maker:main`. **공개는 별도 요청**(`draft` 해제) → 운영 주소가 200인지 확인.
 15. 끝나면 이번에 배운 것을 이 문서의 '검수 목록'과 메모리에 적는다.
-16. (유튜브용) 영상 파일로 내보내기 — 아래 '영상 파일로 내보내기'.
+16. (유튜브용) 영상 파일로 내보내기·썸네일 — 아래 '영상 파일로 내보내기', '썸네일'.
 
 ### 영상 파일로 내보내기 (`export.mjs`)
 
@@ -84,6 +84,19 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
   렌더러에는 `<video>` 대신 그 순간의 프레임을 넘긴다 — 실시간 재생보다 정확히 맞는다.
 - 속도: 초당 약 19장(1080p60) — 3분 반 곡이 11분 남짓. 결과 `D:/cache/ayauke-mv/export/<shareId>.mp4`.
 - 소리는 클립 원본 그대로(음량 보정 없음). 유튜브는 −14 LUFS로 맞춰 재생하므로 따로 키우지 않는다.
+
+### 썸네일 (`thumb.mjs` + `cutout.py`)
+
+작품의 `renderer.thumbnail(ctx, 라이브2D)`가 MV와 같은 코드(조명·객석·네온 글자·MV 속 캐릭터)로 그리고,
+원본 방송의 라이브2D를 무대에 세운다. 다른 클립 영상 썸네일엔 늘 라이브2D가 있다 — '아야 팬 영상'이라는 신호는 이것,
+'모션그래픽 MV'라는 신호는 MV 속 무대·캐릭터·제목 글자. 글자는 곡 제목 한 덩어리 + 원곡자 + `AyaUke CLIP MV` 꼬리표만.
+
+1. 표정 고르기: `footage30`에서 1초 간격 얼굴 모음을 만들어 **눈을 뜨고 웃으며 노래하는** 프레임을 찾는다(눈 감은 프레임이 더 많다).
+2. `node scripts/mv/thumb.mjs <shareId> --song <곡> --grab <MV 초>` → 다시보기에서 그 앞뒤 1.2초를 무손실 PNG 12장(`work/<곡>/thumb/grab_XX.png`).
+3. `python scripts/mv/cutout.py <고른 png> D:/cache/ayauke-mv/work/<곡>/thumb/portrait.png` (rembg isnet-anime) → `_prev.jpg`로 가장자리 확인.
+4. `node scripts/mv/thumb.mjs <shareId> --song <곡>` → `export/<shareId>-thumb.jpg`(1280×720, 유튜브용) + `-thumb-1080.png`.
+5. 320×180으로 줄여서도 본다 — 제목 글자와 얼굴이 읽혀야 한다. 오른쪽 아래는 영상 길이 표시가 덮으니 글자를 두지 않는다.
+- 라이브2D 원본 프레임은 위가 잘려 있으므로 머리 위쪽 잘린 선이 화면 안에 들어오지 않게 둔다(odo `thumb.ts`의 `dy ≤ 0`).
 
 ### 검수 목록 (지금까지 지적받은 것)
 

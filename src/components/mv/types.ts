@@ -60,6 +60,8 @@ export interface MvRenderer {
   setCues?(cues: Record<string, number>): void;
   /** 지금의 장면 경계 — 검수 도구(scripts/mv/motion.mjs)용 */
   scenes?(): MvSection[];
+  /** 유튜브 썸네일 한 장 — portrait는 원본 방송에서 배경을 지운 라이브2D 프레임(scripts/mv/thumb.mjs) */
+  thumbnail?(ctx: CanvasRenderingContext2D, portrait: CanvasImageSource | null): void;
 }
 
 /** 편집기에서 조정할 수 있는 효과 시각(장면 전환, 칼베기, 섬광 등) */

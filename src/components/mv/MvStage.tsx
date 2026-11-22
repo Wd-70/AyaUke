@@ -46,6 +46,7 @@ const MAX_CANVAS_WIDTH = 1920;
  * 디버그용 쿼리: ?t=40 (그 시각 정지 화면) / ?preview=38 (소리 없이 그 시각부터 재생) / ?debug=1
  * 영상 내보내기: ?export=1920 — 캔버스를 그 너비(16:9)로 고정하고 원본 플레이어 없이 window.__mvExport로 한 장씩 그린다
  * (scripts/mv/export.mjs가 쓴다).
+ * 같은 모드에서 window.__mvExport.thumbnail(라이브2D)로 유튜브 썸네일도 그린다(scripts/mv/thumb.mjs).
  */
 const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip, lyrics, cues }, ref) {
   const params = useSearchParams();
@@ -144,11 +145,17 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     const hook = window as unknown as {
-      __mvExport?: { duration: number; render: (t: number, footage: HTMLVideoElement | null) => void };
+      __mvExport?: {
+        duration: number;
+        render: (t: number, footage: HTMLVideoElement | null) => void;
+        thumbnail: ((portrait: CanvasImageSource | null) => void) | null;
+      };
     };
+    const r = rendererRef.current;
     hook.__mvExport = {
       duration: work.duration,
       render: (t, footage) => rendererRef.current?.render(ctx, { t, footage }),
+      thumbnail: r?.thumbnail ? (portrait) => r.thumbnail?.(ctx, portrait) : null,
     };
     return () => {
       delete hook.__mvExport;
