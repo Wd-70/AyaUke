@@ -2,7 +2,8 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowsPointingOutIcon } from '@heroicons/react/24/outline';
+import Link from 'next/link';
+import { ArrowsPointingOutIcon, FilmIcon } from '@heroicons/react/24/outline';
 import ClipPlayer, { type ClipPlayerHandle } from '@/components/clip/ClipPlayer';
 import type { VideoPlatform } from '@/shared/utils/video-url';
 import { loadMv } from './registry';
@@ -284,6 +285,15 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
             소리는 원본 방송 클립에서 나오고, 화면은 재생 시각에 맞춰 실시간으로 그려집니다.
             {clip.sungDateLabel && ` · ${clip.sungDateLabel} 노래방송`}
           </p>
+          <div className="pt-3">
+            <Link
+              href={`/clip/${clip.shareId}`}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-black/10 transition-colors hover:bg-black/5 dark:ring-white/15 dark:hover:bg-white/10"
+            >
+              <FilmIcon className="h-4 w-4" />
+              원본 클립 보기
+            </Link>
+          </div>
         </div>
       </div>
     </div>
