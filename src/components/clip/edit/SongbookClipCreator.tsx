@@ -483,7 +483,7 @@ export default function SongbookClipCreator({
                 </label>
                 <label className="block">
                   <span className={label}>설명 <span className="font-normal">(선택)</span></span>
-                  <input type="text" value={draft.description} maxLength={500} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={field} placeholder="예: 앵콜, 어쿠스틱, 생일 방송" />
+                  <textarea value={draft.description} maxLength={500} rows={2} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={`${field} min-h-[4rem] resize-y leading-relaxed`} placeholder="예: 앵콜, 어쿠스틱, 생일 방송" />
                 </label>
                 <p className="text-xs text-light-text/50 dark:text-dark-text/50">
                   {songArtist ? `${songArtist} · ` : ''}추가한 클립은 바로 노래책에 보이고, 관리자가 구간을 확인하면 ‘검증됨’ 표시가 붙어요.

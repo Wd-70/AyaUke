@@ -307,11 +307,13 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   savingDefault={savingDefault}
                   onChange={(patch) => setEditData((p) => ({ ...p, startTime: patch.startTime ?? p.startTime, endTime: patch.endTime !== undefined ? patch.endTime : p.endTime }))}
                 />
-                <input
+                <textarea
                   value={editData.description}
                   onChange={(e) => setEditData((p) => ({ ...p, description: e.target.value }))}
                   placeholder="설명"
-                  className="min-h-11 w-full text-base lg:text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
+                  rows={2}
+                  maxLength={500}
+                  className="min-h-11 w-full resize-y text-base lg:text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
                 />
                 <div className="flex items-center gap-2 flex-wrap [&_button]:min-h-11">
                   <button onClick={() => { void save(); }} disabled={busy} className="px-4 py-1.5 text-sm rounded-lg bg-light-accent dark:bg-dark-accent text-white disabled:opacity-50">{saving ? "저장 중..." : dirty ? "변경 저장" : "저장"}</button>

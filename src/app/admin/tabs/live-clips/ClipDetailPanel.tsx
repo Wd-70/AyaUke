@@ -339,8 +339,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             </div>
             <div>
               <label className="block text-xs font-medium text-light-text/60 dark:text-dark-text/60 mb-1">설명</label>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={editData.description}
                 onChange={(e) => setEditData((prev) => ({ ...prev, description: e.target.value }))}
                 className="w-full px-2 py-1.5 text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text"

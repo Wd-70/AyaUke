@@ -61,6 +61,7 @@ export default function SongbookClipEditor({
   onSaved,
   onRemoved,
   onApplyDurationToSong,
+  onSongClipDurationChange,
 }: {
   video: SongVideo;
   songTitle: string;
@@ -75,6 +76,8 @@ export default function SongbookClipEditor({
   /** 삭제·다른 곡으로 옮김·재생 불가 숨김으로 이 곡 목록에서 빠졌을 때 (null이면 되돌리기 등으로 목록만 새로고침) */
   onRemoved: (reason: 'deleted' | 'moved' | 'hidden' | null) => void;
   onApplyDurationToSong?: (duration: number) => void;
+  /** 곡 기본 길이를 새로 정했을 때 — 목록이 기억해 다른 클립 편집에서도 쓴다 */
+  onSongClipDurationChange?: (duration: number) => void;
 }) {
   const { showSuccess, showError } = useToast();
   const confirm = useConfirm();
@@ -178,11 +181,9 @@ export default function SongbookClipEditor({
   const saveDefaultDuration = async (duration: number) => {
     setSavingDefault(true);
     try {
-      const res = await fetch(`/api/songdetails/${video.songId}/clip-duration`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clipDuration: duration }),
-      }).then((r) => r.json());
-      if (!res.success) throw new Error(res.error?.message || '기본 길이를 저장하지 못했어요.');
+      await clipEditApi.setSongClipDuration(video.songId, duration);
       setDefaultDuration(duration);
+      onSongClipDurationChange?.(duration);
       showSuccess('곡 기본 길이로 정했어요', `이제 이 곡에 새로 매칭되는 클립은 ${formatPreciseTime(duration)} 길이로 시작해요.`);
     } catch (e) {
       showError('저장하지 못했어요', e instanceof Error ? e.message : undefined);
@@ -298,7 +299,7 @@ export default function SongbookClipEditor({
             </div>
             <label className="block sm:col-span-2 lg:col-span-1">
               <span className={label}>설명</span>
-              <input type="text" value={draft.description} maxLength={500} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={field} placeholder="예: 앵콜, 어쿠스틱 버전" />
+              <textarea value={draft.description} maxLength={500} rows={3} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={`${field} min-h-[5.5rem] resize-y leading-relaxed`} placeholder="예: 앵콜, 어쿠스틱 버전 — 여러 줄로 적어도 돼요" />
             </label>
           </div>
 

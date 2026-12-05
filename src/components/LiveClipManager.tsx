@@ -133,6 +133,18 @@ export default function LiveClipManager({
   // 편집: 표시 목록 순서로 연다(이전·다음 이동이 목록 순서를 따른다)
   const editingIndex = editingVideoId ? displayVideos.findIndex((v) => v._id === editingVideoId) : -1;
   const editingVideo = editingIndex >= 0 ? displayVideos[editingIndex] : null;
+
+  // 곡 기본 클립 길이 — 노래책 곡 데이터에는 없어서 편집기를 열 때마다 서버에서 읽는다.
+  // 편집기에서 새로 정하면 여기로 올라와, 다른 클립으로 넘어가거나 다시 열어도 유지된다.
+  const [clipDuration, setClipDuration] = useState<number | null>(songClipDuration ?? null);
+  useEffect(() => { setClipDuration(songClipDuration ?? null); }, [songId, songClipDuration]);
+  const editorOpen = !!editingVideoId && !!session?.user;
+  useEffect(() => {
+    if (!editorOpen) return;
+    let alive = true;
+    clipEditApi.songClipDuration(songId).then((d) => { if (alive) setClipDuration(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, [editorOpen, songId]);
   const openEditor = (index: number) => {
     const v = displayVideos[index];
     if (!v?._id) return;
@@ -267,7 +279,8 @@ export default function LiveClipManager({
               video={editingVideo}
               songTitle={songTitle}
               songArtist={songArtist}
-              songClipDuration={songClipDuration}
+              songClipDuration={clipDuration}
+              onSongClipDurationChange={setClipDuration}
               canManage={canManage}
               position={{ index: editingIndex, count: displayVideos.length }}
               onPrev={editingIndex > 0 ? () => openEditor(editingIndex - 1) : undefined}

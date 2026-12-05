@@ -31,6 +31,10 @@ export const clipEditApi = {
   update: <T = Record<string, unknown>>(clipId: string, patch: ClipPatch) =>
     request<{ video: T }>(`/api/videos/${clipId}`, json('PUT', patch)).then((r) => r.video),
   remove: (clipId: string) => request<{ songId: string }>(`/api/videos/${clipId}`, { method: 'DELETE' }),
+  songClipDuration: (songId: string) =>
+    request<{ clipDuration: number | null }>(`/api/songdetails/${songId}/clip-duration`).then((r) => r.clipDuration),
+  setSongClipDuration: (songId: string, clipDuration: number | null) =>
+    request<unknown>(`/api/songdetails/${songId}/clip-duration`, json('PUT', { clipDuration })),
   // ── 새 클립 ──
   recentSources: (q = '') =>
     request<{ sources: ClipSource[] }>(`/api/clips/new/sources?q=${encodeURIComponent(q)}`).then((r) => r.sources),
