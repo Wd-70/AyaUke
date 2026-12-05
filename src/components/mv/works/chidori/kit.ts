@@ -96,3 +96,24 @@ export function cropRect(rx: number, rw: number, vh: number, fx: number, fy: num
   const sy = clamp(fy - sh / 2, 0, vh - sh);
   return [sx, sy, sw, sh] as const;
 }
+
+/** 화면 가운데 기준 확대·이동 후 그리기((cx,cy)가 화면 가운데로) */
+export function cam(c: Ctx, zoom: number, cx: number, cy: number, draw: () => void, rot = 0) {
+  c.save();
+  c.translate(W / 2, H / 2);
+  if (rot) c.rotate(rot);
+  c.scale(zoom, zoom);
+  c.translate(-cx, -cy);
+  draw();
+  c.restore();
+}
+
+/** (px,py)를 화면의 같은 자리에 둔 채 확대해 그리기 — zoom ≥ 1이면 가장자리가 비지 않는다 */
+export function zoomAt(c: Ctx, zoom: number, px: number, py: number, draw: () => void) {
+  c.save();
+  c.translate(px, py);
+  c.scale(zoom, zoom);
+  c.translate(-px, -py);
+  draw();
+  c.restore();
+}

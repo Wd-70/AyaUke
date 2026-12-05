@@ -60,7 +60,7 @@ export function scenes2(kit: Kit): Record<string, SceneFn> {
         c.beginPath();
         for (let i = 0; i <= 12; i++) {
           const x = 140 + i * 42 + straighten * 900;
-          const y = 260 + (i % 2 ? -18 : 18) * (1 - straighten);
+          const y = 430 + (i % 2 ? -18 : 18) * (1 - straighten);
           if (i) c.lineTo(x, y);
           else c.moveTo(x, y);
         }

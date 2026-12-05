@@ -1,5 +1,6 @@
 // 千鳥 공용 효과 — 바람 줄기, 그림 재료 깔기.
 import { clamp, hash } from '../../engine';
+import { paperGrain } from '../../paint';
 import { art, type ArtName } from './art';
 import { type Ctx, H, W } from './kit';
 
@@ -81,5 +82,49 @@ export function windStreaks(c: Ctx, t: number, o: StreakOpts) {
       c.stroke();
     }
   }
+  c.restore();
+}
+
+/** 생성지 바탕 — 단색 위에 종이결을 곱하기로 얹는다 */
+export function paper(c: Ctx, color: string, grain = 0.5) {
+  c.fillStyle = color;
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.globalCompositeOperation = 'multiply';
+  c.globalAlpha = grain;
+  c.drawImage(paperGrain(), 0, 0, W, H);
+  c.restore();
+}
+
+/**
+ * 물떼새(千鳥) — 일본 전통 문양 「波千鳥」의 통통한 새 실루엣. (x,y) 몸 가운데, s 몸 길이(px), rot 나는 방향(0 = 오른쪽),
+ * flap 날갯짓(-1 내림 ~ 1 올림). 한 path로 칠한다.
+ */
+export function plover(c: Ctx, x: number, y: number, s: number, rot: number, flap: number, color: string) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  c.fillStyle = color;
+  c.beginPath();
+  // 몸통(앞이 둥글고 꼬리로 갈수록 뾰족)
+  c.moveTo(0.42, -0.06);
+  c.bezierCurveTo(0.44, -0.26, 0.12, -0.3, -0.06, -0.16);
+  c.bezierCurveTo(-0.22, -0.06, -0.42, -0.02, -0.62, -0.1);
+  c.bezierCurveTo(-0.48, 0.06, -0.3, 0.2, 0.0, 0.2);
+  c.bezierCurveTo(0.24, 0.2, 0.4, 0.1, 0.42, -0.06);
+  c.closePath();
+  // 부리
+  c.moveTo(0.4, -0.12);
+  c.lineTo(0.6, -0.08);
+  c.lineTo(0.41, -0.02);
+  c.closePath();
+  // 날개 — 등에서 뒤로 휘어 올라감
+  const lift = 0.18 + 0.42 * (0.5 + 0.5 * flap);
+  c.moveTo(0.14, -0.16);
+  c.bezierCurveTo(0.02, -0.2 - lift * 0.5, -0.22, -0.22 - lift, -0.44, -0.16 - lift);
+  c.bezierCurveTo(-0.3, -0.12 - lift * 0.4, -0.16, -0.1, -0.04, -0.1);
+  c.closePath();
+  c.fill();
   c.restore();
 }

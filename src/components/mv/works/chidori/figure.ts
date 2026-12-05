@@ -59,7 +59,8 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   const wind = clamp(o.flip ? -o.wind : o.wind, -1, 1);
   const aw = Math.abs(wind);
   const t = o.t;
-  const fl = (seed: number, speed = 9) => Math.sin(t * speed + seed);
+  // 펄럭임 속도 — 가장 센 바람에서도 1초에 한 번 남짓(2026-12-06 사용자: 최고 속도가 좀 빠르다)
+  const fl = (seed: number, speed = 6) => Math.sin(t * speed + seed);
 
   c.save();
   c.translate(x, ground);
@@ -93,7 +94,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     const p: Pt = [hx + (p0[0] - hx) * (1 - 0.45 * aw * give * Math.pow(u, 1.4)), p0[1]];
     const a =
       -(wind * give * 0.98 * Math.pow(u, 0.85)) -
-      (0.04 + 0.13 * aw) * give * u * Math.sin(t * (5.5 + 3 * aw) + seed - u * 5.5) -
+      (0.04 + 0.13 * aw) * give * u * Math.sin(t * (3.4 + 1.4 * aw) + seed - u * 5.5) -
       0.03 * u * Math.sin(t * 1.3 + seed * 0.5);
     const dx = p[0] - pivot[0];
     const dy = p[1] - pivot[1];
@@ -199,7 +200,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   };
   /** 더듬이 머리 — 정수리에서 휘어 오르는 한 가닥, 바람에 흔들림 */
   const ahoge = () => {
-    const sw = wind * 0.9 + 0.25 * aw * fl(3, 11);
+    const sw = wind * 0.9 + 0.25 * aw * fl(3, 6);
     const a0: Pt = [hx - 0.004, hy - 0.092];
     const a1: Pt = [hx - 0.05 + sw * 0.03, hy - 0.185];
     const a2: Pt = [hx + 0.04 + sw * 0.06, hy - 0.15 + Math.abs(sw) * 0.02];
@@ -290,7 +291,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     for (let i = 0; i < frills; i++) {
       const a = lerp(x0, x1, (i + 0.5) / frills);
       const b = lerp(x0, x1, (i + 1) / frills);
-      const sag = sagAmp + sagAmp * 0.45 * Math.sin(i * 1.7) + aw * 0.012 * fl(i * 1.3, 10);
+      const sag = sagAmp + sagAmp * 0.45 * Math.sin(i * 1.7) + aw * 0.012 * fl(i * 1.3, 6);
       const yb = hem + 0.004 * Math.sin(i * 2.3) + lift(b);
       pts.push([a, hem + sag + lift(a)], [b, yb], [b, yb]);
     }
@@ -314,7 +315,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     const n = 5;
     for (let i = 0; i <= n; i++) {
       const u = lerp(0.112, -0.112, i / n) * (1 + tt);
-      const v = 0.098 + tt + (i % 2 ? 0.012 : 0) + aw * 0.006 * fl(i * 1.9, 12);
+      const v = 0.098 + tt + (i % 2 ? 0.012 : 0) + aw * 0.006 * fl(i * 1.9, 6.5);
       const p = B(u, v);
       pts.push([p[0] + wind * 0.012 * (0.5 + 0.5 * Math.sign(u * wind)), p[1]]);
     }
@@ -325,7 +326,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     const tail = (s: number): Pt => {
       const base = B(s * 0.022, 0.15);
       const k = 0.06 * aw + 0.01;
-      return [base[0] + wind * k * (1.4 + 0.3 * s) + aw * 0.012 * fl(s * 2, 13), base[1] - aw * 0.04 + aw * 0.01 * fl(s * 2 + 1, 13)];
+      return [base[0] + wind * k * (1.4 + 0.3 * s) + aw * 0.012 * fl(s * 2, 7), base[1] - aw * 0.04 + aw * 0.01 * fl(s * 2 + 1, 7)];
     };
     const tl = tail(-1);
     const tr = tail(1);
@@ -339,7 +340,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
       const loop: Pt = [waist[0] + sd[0] * s * 0.03, waist[1] + sd[1] * s * 0.03 - 0.004];
       dot(c, loop, 0.015);
       // 리본 끈 — 바람에 날림
-      const end: Pt = [waist[0] + s * 0.014 - up[0] * 0.06 + wind * 0.05 + aw * 0.01 * fl(s * 3, 12), waist[1] - up[1] * 0.06 - aw * 0.025];
+      const end: Pt = [waist[0] + s * 0.014 - up[0] * 0.06 + wind * 0.05 + aw * 0.01 * fl(s * 3, 6.5), waist[1] - up[1] * 0.06 - aw * 0.025];
       cap(c, waist, end, 0.007, 0.005);
     }
     dot(c, waist, 0.01);
