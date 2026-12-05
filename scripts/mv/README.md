@@ -80,7 +80,8 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 3. 같은 MV 시각의 원본 화면을 두 방송에서 뽑아 의상·아바타 위치·오버레이(곡 제목 글자, 후원 알림)를 비교하고,
    작품의 원본 화면 자르기에 그 방송 영역을 넣어 본다 → `footage: { x, w, faceX, faceY }`(화면 비율). 오버레이를 피해 좁히면 그만큼 확대된다.
 4. `approved-clips.json`의 그 곡 `clips`에 `{ shareId, startTime, endTime, offset, footage, note }`를 더한다
-   (`offset`: MV 시각 = 클립 시각 + offset, 이 클립에서 노래가 빨리 나오면 +). 작품이 `clip.footage`를 읽는지 확인 — 지금은 사무라이 하트만 읽는다.
+   (`offset`: MV 시각 = 클립 시각 + offset, 이 클립에서 노래가 빨리 나오면 +). 작품이 `clip.footage`를 읽는지 확인 — 사무라이 하트·片っぽ가 읽는다.
+   클립이 MV 0초보다 앞에서 시작하면 offset이 음수 — 그 앞 구간은 음수 MV 시각으로 그려지니 작품 첫 장면이 채워야 한다(片っぽ `INTRO`).
 5. 내보내기는 그 새 작업 폴더로: `export.mjs <새 shareId> --song <곡>-<MMDD>`. 내보내기가 넘기는 시각은 클립 시각이고 offset은 `MvStage`가 더한다.
 
 MV 속 캐릭터(`aya.ts` 등)는 코드로 그린 의상이라 클립이 바뀌어도 그대로다. 원본 화면이 나오는 장면에서만 그날 의상이 보인다.
@@ -105,14 +106,19 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
 
 작품의 `renderer.thumbnail(ctx, 라이브2D)`가 MV와 같은 코드(조명·객석·네온 글자·MV 속 캐릭터)로 그리고,
 원본 방송의 라이브2D를 무대에 세운다. 다른 클립 영상 썸네일엔 늘 라이브2D가 있다 — '아야 팬 영상'이라는 신호는 이것,
-'모션그래픽 MV'라는 신호는 MV 속 무대·캐릭터·제목 글자. 글자는 곡 제목 한 덩어리 + 원곡자 + `AyaUke CLIP MV` 꼬리표만.
+'모션그래픽 MV'라는 신호는 MV 속 무대·캐릭터·제목 글자. 글자는 곡 제목 한 덩어리 + 원곡자 + `AyaUke MV` 꼬리표만.
 
-1. 표정 고르기: `footage30`에서 1초 간격 얼굴 모음을 만들어 **눈을 뜨고 웃으며 노래하는** 프레임을 찾는다(눈 감은 프레임이 더 많다).
+1. 표정 고르기: `footage30`에서 1초 간격 얼굴 모음을 만들어 **노래하는** 프레임을 찾는다. 보통은 눈을 뜨고 웃는 쪽이 낫지만
+   잔잔한 곡은 눈 감고 부르는 얼굴도 어울린다(片っぽ는 눈 감은 프레임). 얼굴이 채팅창에 가리지 않고 턱까지 보이는 것.
+   `--grab`의 초는 그 작업 폴더 `source.json` 기준(= 클립 시각)이다 — offset이 있는 클립은 MV 시각과 다르다.
 2. `node scripts/mv/thumb.mjs <shareId> --song <곡> --grab <MV 초>` → 다시보기에서 그 앞뒤 1.2초를 무손실 PNG 12장(`work/<곡>/thumb/grab_XX.png`).
 3. `python scripts/mv/cutout.py <고른 png> D:/cache/ayauke-mv/work/<곡>/thumb/portrait.png` (rembg isnet-anime) → `_prev.jpg`로 가장자리 확인.
 4. `node scripts/mv/thumb.mjs <shareId> --song <곡>` → `export/<shareId>-thumb.jpg`(1280×720, 유튜브용) + `-thumb-1080.png`.
 5. 320×180으로 줄여서도 본다 — 제목 글자와 얼굴이 읽혀야 한다. 오른쪽 아래는 영상 길이 표시가 덮으니 글자를 두지 않는다.
 - 라이브2D 원본 프레임은 위가 잘려 있으므로 머리 위쪽 잘린 선이 화면 안에 들어오지 않게 둔다(odo `thumb.ts`의 `dy ≤ 0`).
+- 아바타를 얼굴이 화면을 채울 만큼 확대한 방송은 `cutout.py`가 얼굴과 배경을 못 가른다(片っぽ 8/13). 그때는 배경을 지우지 않고
+  원본 프레임을 그대로 `--portrait <grab png>`로 넘겨 MV 소재 안의 틀(片っぽ: 서리 유리창을 닦아 낸 둥근 창)에 담는다 — `works/katappo/thumb.ts`.
+- 채널 꼬리표(`drawChannelTag`, 'AyaUke MV')는 모든 작품이 Dela Gothic One — 작품이 그 글꼴을 안 쓰면 꼬리표 글자만 받게 `fonts`에 더한다.
 
 ### 검수 목록 (지금까지 지적받은 것)
 
