@@ -123,9 +123,13 @@ async function ensureFootage(dir, src) {
               st.bmp?.close?.();
               st.bmp = null;
               st.idx = idx;
-              const res = await fetch(`/__mvexport/footage/${String(idx).padStart(5, '0')}.jpg`);
-              if (res.ok) {
-                const bmp = await createImageBitmap(await res.blob());
+              // Blob을 만들지 않는다(fetch().blob()·toBlob) — 수천 장이 쌓이면 브라우저 Blob 저장소가 차서
+              // 콜백이 영영 안 돌아온다(사무라이 하트 7월 클립이 181초에서 두 번 똑같이 멈췄다)
+              const img = new Image();
+              img.src = `/__mvexport/footage/${String(idx).padStart(5, '0')}.jpg`;
+              const ok = await img.decode().then(() => true, () => false);
+              if (ok) {
+                const bmp = await createImageBitmap(img);
                 // 렌더러는 <video>를 기대한다 — 같은 이름의 값을 붙여 그대로 그리게 한다
                 Object.defineProperties(bmp, {
                   readyState: { value: 4 },
@@ -138,12 +142,7 @@ async function ensureFootage(dir, src) {
             footage = st.bmp;
           }
           window.__mvExport.render(t, footage);
-          const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.95));
-          const url = await new Promise((r) => {
-            const fr = new FileReader();
-            fr.onload = () => r(fr.result);
-            fr.readAsDataURL(blob);
-          });
+          const url = canvas.toDataURL('image/jpeg', 0.95);
           out.push(url.slice(url.indexOf(',') + 1));
         }
         return out;
