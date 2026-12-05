@@ -189,6 +189,88 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       }
     },
 
+    /** 40 아웃트로 — 0번의 방으로. 커튼이 가라앉고 물떼새가 날아 들어와 창턱의 점이 된다. 크레딧, 마지막 음에 점이 깜빡 */
+    windowEnd(c: Ctx, f) {
+      const { t, age, span } = f;
+      const C = kit.cues();
+      const WX = 420;
+      const WY = 92;
+      const WW = 440;
+      const WH = 420;
+      // 들어올 땐 바람이 아직 남아 커튼이 크게 부풀었다가 점점 가라앉는다
+      const billow = 0.15 + 0.85 * Math.exp(-age * 0.35);
+      c.fillStyle = COL.room;
+      c.fillRect(0, 0, W, H);
+      zoomAt(c, 1.12 - 0.08 * smooth(clamp(age / (span.end - span.start))), 640, 300, () => {
+        c.save();
+        c.beginPath();
+        c.rect(WX, WY, WW, WH);
+        c.clip();
+        backdrop(c, 'skyNoon', COL.skyPale, 1.3, -0.2 - age * 0.01, -0.4);
+        c.fillStyle = 'rgba(251,250,246,0.55)';
+        c.fillRect(WX, WY, WW, WH);
+        c.restore();
+        c.save();
+        c.globalAlpha = 0.1;
+        c.fillStyle = COL.paper;
+        c.beginPath();
+        c.moveTo(WX + 10, 548);
+        c.lineTo(WX + WW - 10, 548);
+        c.lineTo(WX + WW + 160, H);
+        c.lineTo(WX - 160, H);
+        c.closePath();
+        c.fill();
+        c.restore();
+        c.strokeStyle = '#4a4652';
+        c.lineWidth = 10;
+        c.strokeRect(WX, WY, WW, WH);
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(WX + WW / 2, WY);
+        c.lineTo(WX + WW / 2, WY + WH);
+        c.moveTo(WX, WY + WH * 0.45);
+        c.lineTo(WX + WW, WY + WH * 0.45);
+        c.stroke();
+        c.fillStyle = '#56515f';
+        c.fillRect(WX - 34, WY + WH + 4, WW + 68, 18);
+        // 물떼새 — 창밖에서 날아와 창턱에 내려앉아 점이 된다(4~7초)
+        const land = smooth(span01(age, 3.5, 7));
+        const sill: Pt = [640, WY + WH];
+        if (land < 1) {
+          const bx = lerp(WX + WW + 260, sill[0], land);
+          const by = lerp(WY + 60, sill[1] - 8, land) - Math.sin(land * Math.PI) * 60;
+          plover(c, bx, by, lerp(44, 18, land), Math.PI + 0.15, Math.sin(t * 9) * (1 - land), COL.ink);
+        }
+        if (land > 0.9) {
+          const blink = 1 + 0.6 * Math.exp(-Math.max(0, t - C.lastNote) * 4) * (t >= C.lastNote ? 1 : 0);
+          c.fillStyle = COL.ink;
+          c.beginPath();
+          c.arc(sill[0], sill[1], 6 * blink * smooth((land - 0.9) / 0.1), 0, TAU);
+          c.fill();
+        }
+        c.fillStyle = 'rgba(251,250,246,0.8)';
+        curtain(c, WX - 40, WX + WW * 0.36, WY - 26, WY + WH + 40, billow, -1, t);
+        curtain(c, WX + WW * 0.64, WX + WW + 40, WY - 26, WY + WH + 40, billow * 0.9, 1, t + 0.7);
+        c.fillStyle = '#3a3742';
+        c.fillRect(WX - 70, WY - 34, WW + 140, 8);
+      });
+      // 크레딧 — 노래가 끝난 뒤 창 안에
+      const k = smooth(span01(t, C.endTitle, C.endTitle + 1.6));
+      if (k > 0) {
+        c.save();
+        c.globalAlpha = k;
+        c.textAlign = 'center';
+        c.fillStyle = '#232a36';
+        setFont(c, 84, kit.fonts.ja, 600);
+        c.fillText('千鳥', 640, 268);
+        setFont(c, 19, kit.fonts.ko, 600);
+        c.fillStyle = 'rgba(35,42,54,0.78)';
+        c.fillText('ヨルシカ', 640, 312);
+        c.fillText(kit.dateLabel ? `cover · 아야 AyaUke · ${kit.dateLabel}` : 'cover · 아야 AyaUke', 640, 340);
+        c.restore();
+      }
+    },
+
     /** 1 「風がおもてで呼んでいる / 呼んでいる」 — 커튼 면 위에 커서가 한 글자씩 */
     curtainType(c: Ctx, f) {
       const { t, span } = f;
@@ -492,7 +574,7 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       const { t, age, dur } = f;
       paper(c, COL.paper, 0.55);
       const note = chunkT(kit.lines(), 9, 0); // 今日も回り道
-      const k = clamp(age / (dur - 0.6));
+      const k = clamp(age / dur); // 끝까지 같은 빠르기(끝에서 멈추지 않게)
       // 비틀걸음 길 — 오른쪽 위로 가며 지그재그, 가운데에서 한 바퀴 돌아감
       const path: Pt[] = [];
       const NP = 44;
@@ -507,8 +589,8 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       }
       const n = Math.floor(k * NP);
       const tip = path[Math.min(NP, n)];
-      const focus: Pt = [lerp(tip[0], 640, smooth(k)), lerp(tip[1], 360, smooth(k))];
-      cam(c, lerp(1.5, 1.0, smooth(k)), focus[0], focus[1], () => {
+      const focus: Pt = [lerp(tip[0], 640, k), lerp(tip[1], 360, k)];
+      cam(c, lerp(1.5, 1.0, k), focus[0], focus[1], () => {
         // 지도 — 옅은 격자, 강, 길, 집 블록, 나무
         c.save();
         c.strokeStyle = 'rgba(168,145,94,0.18)';
@@ -593,7 +675,7 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       const C = kit.cues();
       paper(c, COL.paper, 0.5);
       const hush = span01(t, C.stop1, C.stop1 + 0.3);
-      const z = lerp(1.25, 1.0, smooth(clamp(age / 5)));
+      const z = lerp(1.25, 1.0, clamp(age / f.dur));
       zoomAt(c, z, 640, 470, () => {
         // 지나온 비틀걸음 선이 아야 발밑에서 끝난다
         const pts: Pt[] = [];

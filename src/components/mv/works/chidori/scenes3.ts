@@ -260,7 +260,8 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
     /** 19 「私このまま死んでしまいそうだな」 — 풀밭에 누운 아야를 바로 위에서. 풀만 바람에 살랑 */
     lyingDown(c: Ctx, f) {
       const { t, age, dur } = f;
-      const z = lerp(1.3, 1.0, smooth(clamp(age / dur)));
+      // 끝까지 같은 빠르기로 물러난다(끝에서 감속해 멈추지 않게)
+      const z = lerp(1.3, 1.0, clamp(age / dur));
       zoomAt(c, z, 640, 360, () => {
         paper(c, '#cdbf94', 0.5);
         // 위에서 본 풀 — 짧은 획이 사방으로, 바람에 한쪽으로 살랑
@@ -334,6 +335,10 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
     windowOut(c: Ctx, f) {
       const { t, age } = f;
       paper(c, COL.reed, 0.5);
+      c.save();
+      c.translate(640, 335);
+      c.scale(1 + age * 0.025, 1 + age * 0.025);
+      c.translate(-640, -335);
       // 집 벽(판자) + 창 — 안은 어둡다
       c.fillStyle = '#e8dcc0';
       c.fillRect(180, 60, 920, 600);
@@ -383,6 +388,7 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
       c.beginPath();
       c.arc(WX + WW / 2, WY + WH + 2, 6, 0, TAU);
       c.fill();
+      c.restore();
     },
 
     /** 21 「さぁ行こう東風を脱いで」 — 2번과 거울 구도, 봄꽃 무늬 천이 반대쪽(오른쪽)으로 날아가 꽃잎으로 흩어짐 */
@@ -449,7 +455,7 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
     youAlive(c: Ctx, f) {
       const { t, age, dur } = f;
       const C = kit.cues();
-      const z = lerp(1.15, 1.0, smooth(clamp(age / dur)));
+      const z = lerp(1.15, 1.0, clamp(age / dur));
       // 멈춘 동안 시간이 느리게 흐른다 — 꽃잎 시계
       const slow = (x: number) => (x < C.stop2 ? x : C.stop2 + (x - C.stop2) * 0.12);
       const pt = slow(t);
