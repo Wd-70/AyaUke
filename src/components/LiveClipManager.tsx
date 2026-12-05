@@ -1,17 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback, useId, useMemo, type Dispatch, type SetStateAction } from 'react';
-import { motion } from 'framer-motion';
 import { SongVideo } from '@/types';
 import {
   PlayIcon,
   PlusIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import ClipPlayer from './clip/range/ResolvedClipPlayer';
 import ClipRangeButton from './clip/range/ClipRangeButton';
 import ClipRow from './clip/ClipRow';
 import SongbookClipEditor from './clip/edit/SongbookClipEditor';
+import SongbookClipCreator from './clip/edit/SongbookClipCreator';
 import { clipEditApi } from './clip/edit/clip-edit-client';
 import ClipLikeButton from './clip/ClipLikeButton';
 import ClipShareButton from './clip/ClipShareButton';
@@ -21,12 +20,11 @@ import AddClipToPlaylistButton from './clip/AddClipToPlaylistButton';
 import { useBulkClipLikes } from '@/hooks/useClipLikes';
 import { useSession } from 'next-auth/react';
 import { canManageClips } from '@/lib/permissions';
-import { updateVideoData } from '@/lib/youtube';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
-import { parseOriginalDateString, formatOriginalDateForDisplay } from '@/utils/dateUtils';
+import { formatOriginalDateForDisplay } from '@/utils/dateUtils';
 import { formatPreciseTime } from '@/shared/utils/clip-time';
-import { checkTimeOverlap, getOverlapInfo } from '@/shared/utils/clip-overlap';
+import { getOverlapInfo } from '@/shared/utils/clip-overlap';
 
 
 interface LiveClipManagerProps {
@@ -55,7 +53,7 @@ export default function LiveClipManager({
 }: LiveClipManagerProps) {
   const { data: session } = useSession();
   const rangeSessionId = useId();
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showToast } = useToast();
   const confirm = useConfirm();
   const { loadClipLikes } = useBulkClipLikes();
 
@@ -84,29 +82,6 @@ export default function LiveClipManager({
     return () => links.forEach((l) => l.remove());
   }, []);
 
-  // YouTube URL에서 비디오 ID 추출
-  const extractVideoId = (url: string): string => {
-    const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/);
-    return match ? match[1] : '';
-  };
-
-  // YouTube URL에서 시간 파라미터 추출
-  const extractTimeFromUrl = (url: string): number => {
-    if (!url) return 0;
-    
-    const timeMatch = url.match(/[?&]t=(\d+)/);
-    if (timeMatch) {
-      return parseInt(timeMatch[1], 10);
-    }
-    
-    const startMatch = url.match(/[?&]start=(\d+)/);
-    if (startMatch) {
-      return parseInt(startMatch[1], 10);
-    }
-    
-    return 0;
-  };
-
   // 시간 표기는 공통 유틸(formatPreciseTime) 사용 — 0.1초 단위
   const formatTime = formatPreciseTime;
 
@@ -132,23 +107,6 @@ export default function LiveClipManager({
   }, [sortBy]);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [showAddVideoForm, setShowAddVideoForm] = useState(false);
-  const [addVideoData, setAddVideoData] = useState({
-    videoUrl: '',
-    endVideoUrl: '', // 종료 시간용 URL
-    sungDate: '',
-    description: '',
-    startTime: 0,
-    endTime: undefined as number | undefined
-  });
-  
-  // 영상 메타데이터 상태
-  const [videoMetadata, setVideoMetadata] = useState({
-    title: '',
-    extractedDate: '',
-    parsedStartTime: 0,
-    parsedEndTime: undefined as number | undefined
-  });
-  const [isAddingVideo, setIsAddingVideo] = useState(false);
   const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [isDeletingVideo, setIsDeletingVideo] = useState<string | null>(null);
@@ -160,139 +118,6 @@ export default function LiveClipManager({
   // 시간 중복 검사: 순수 로직은 @/shared/utils/clip-overlap 사용
   const getVideoOverlapInfo = (video: SongVideo) => getOverlapInfo(video, songVideos);
 
-
-  // YouTube URL에서 시간 파라미터 제거
-  const cleanYouTubeUrl = (url: string): string => {
-    if (!url) return url;
-    
-    // 시간 파라미터들 (&t=, ?t=, &start=, ?start=) 제거
-    let cleanedUrl = url.replace(/[?&]t=\d+/g, '');
-    cleanedUrl = cleanedUrl.replace(/[?&]start=\d+/g, '');
-    
-    // 연속된 &를 하나로 정리
-    cleanedUrl = cleanedUrl.replace(/&+/g, '&');
-    
-    // URL 끝의 & 또는 ? 제거
-    cleanedUrl = cleanedUrl.replace(/[?&]$/, '');
-    
-    // ? 뒤에 &가 오는 경우 정리 (?&param -> ?param)
-    cleanedUrl = cleanedUrl.replace(/\?&/, '?');
-    
-    return cleanedUrl;
-  };
-
-  // YouTube 제목에서 날짜 추출
-  const extractDateFromTitle = (title: string): string => {
-    if (!title) return '';
-    
-    // [YY.MM.DD] 또는 [YYYY.MM.DD] 형식 찾기
-    const dateMatch = title.match(/\[(\d{2,4})\.(\d{1,2})\.(\d{1,2})\]/);
-    if (dateMatch) {
-      let year = parseInt(dateMatch[1], 10);
-      const month = parseInt(dateMatch[2], 10);
-      const day = parseInt(dateMatch[3], 10);
-      
-      // 2자리 년도인 경우 20XX로 변환
-      if (year < 100) {
-        year += 2000;
-      }
-      
-      // YYYY-MM-DD 형식으로 변환
-      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    }
-    
-    return '';
-  };
-
-  // YouTube API로 영상 메타데이터 가져오기 (제목 추출용)
-  const fetchVideoMetadata = async (videoUrl: string) => {
-    try {
-      const parsedStartTime = extractTimeFromUrl(videoUrl);
-      
-      // API로 메타데이터 가져오기
-      const response = await fetch(`/api/youtube/metadata?url=${encodeURIComponent(videoUrl)}`);
-      
-      if (response.ok) {
-        const data = await response.json();
-        
-        if (data.success && data.metadata) {
-          const metadata = data.metadata;
-          
-          
-          setVideoMetadata(prev => ({
-            ...prev,
-            title: metadata.title,
-            extractedDate: metadata.extractedDate,
-            parsedStartTime
-          }));
-          
-          // 자동 감지된 날짜가 있으면 설정
-          if (metadata.extractedDate) {
-            setAddVideoData(prev => ({
-              ...prev,
-              sungDate: metadata.extractedDate,
-              startTime: parsedStartTime
-            }));
-          } else {
-            setAddVideoData(prev => ({
-              ...prev,
-              startTime: parsedStartTime
-            }));
-          }
-          
-          return;
-        }
-      }
-      
-      
-      // API 실패 시 기본 파싱만 수행
-      setVideoMetadata(prev => ({
-        ...prev,
-        parsedStartTime
-      }));
-      
-      setAddVideoData(prev => ({
-        ...prev,
-        startTime: parsedStartTime
-      }));
-      
-    } catch (error) {
-      console.error('영상 메타데이터 추출 실패:', error);
-      
-      // 오류 시에도 시간 파싱은 수행
-      const parsedStartTime = extractTimeFromUrl(videoUrl);
-      setVideoMetadata(prev => ({
-        ...prev,
-        parsedStartTime
-      }));
-      
-      setAddVideoData(prev => ({
-        ...prev,
-        startTime: parsedStartTime
-      }));
-    }
-  };
-
-  // URL 변경 시 자동 파싱
-  const handleVideoUrlChange = async (url: string) => {
-    setAddVideoData(prev => ({
-      ...prev,
-      videoUrl: url
-    }));
-    
-    if (url) {
-      await fetchVideoMetadata(url);
-    }
-  };
-
-  // 종료 URL 변경 시 종료 시간 추출
-  const handleEndVideoUrlChange = (url: string) => {
-    setAddVideoData(prev => ({
-      ...prev,
-      endVideoUrl: url,
-      endTime: url ? extractTimeFromUrl(url) : undefined
-    }));
-  };
 
   // 데이터 로드 여부 추적 제거 - 상위 컴포넌트에서 관리
 
@@ -330,10 +155,18 @@ export default function LiveClipManager({
     if (!editingVideoId) setSelectedVideoIndex(index);
   };
 
-  // 편집 상태 변경을 상위 컴포넌트에 알림
+  // 편집·추가 상태를 상위 컴포넌트에 알림 (Escape를 이 화면 닫기로 돌린다)
   useEffect(() => {
-    onEditingStateChange?.(!!editingVideoId);
-  }, [editingVideoId, onEditingStateChange]);
+    onEditingStateChange?.(!!editingVideoId || showAddVideoForm);
+  }, [editingVideoId, showAddVideoForm, onEditingStateChange]);
+
+  // 방금 추가한 클립이 목록에 들어오면 그 클립을 고른다
+  const [pendingSelectId, setPendingSelectId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingSelectId) return;
+    const index = displayVideos.findIndex((v) => v._id === pendingSelectId);
+    if (index >= 0) { setSelectedVideoIndex(index); setPendingSelectId(null); }
+  }, [pendingSelectId, displayVideos]);
 
   // 관리자 전용: 같은 곡의 다른 모든 클립들에게 현재 클립의 길이 적용
   const applyDurationToSameSongClips = async (currentVideoId: string, duration: number) => {
@@ -413,87 +246,6 @@ export default function LiveClipManager({
       setIsDeletingVideo(null);
     }
   };
-
-  // 새로 추가할 영상의 시간 중복 검사
-  const getAddVideoOverlapInfo = () => {
-    const videoData = updateVideoData(addVideoData.videoUrl);
-    if (!videoData) return { hasOverlap: false, overlappingVideos: [], overlappingCount: 0 };
-    
-    // 추가할 영상 데이터로 임시 비디오 객체 생성
-    const tempVideo = {
-      _id: 'temp-add',
-      videoId: videoData.videoId,
-      startTime: addVideoData.startTime,
-      endTime: addVideoData.endTime
-    } as SongVideo;
-    
-    const overlappingVideos = songVideos.filter(otherVideo => 
-      checkTimeOverlap(tempVideo, otherVideo)
-    );
-    
-    return {
-      hasOverlap: overlappingVideos.length > 0,
-      overlappingVideos,
-      overlappingCount: overlappingVideos.length
-    };
-  };
-
-  // 라이브 클립 추가 핸들러
-  const handleAddVideo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!songId || !addVideoData.videoUrl) return;
-    
-    // 영상 제목에서 자동 추출한 날짜를 우선 사용, 없으면 사용자가 입력한 sungDate로 폴백
-    const sungDate = parseOriginalDateString(videoMetadata.extractedDate || undefined, addVideoData.sungDate) || new Date().toISOString().split('T')[0];
-
-    setIsAddingVideo(true);
-    try {
-      const response = await fetch(`/api/songs/${songId}/videos`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...addVideoData,
-          videoUrl: cleanYouTubeUrl(addVideoData.videoUrl), // URL 정리
-          sungDate: sungDate
-        }),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        // 상위 컴포넌트에서 데이터 새로고침
-        await loadSongVideos();
-        // 폼 초기화
-        setAddVideoData({
-          videoUrl: '',
-          endVideoUrl: '',
-          sungDate: '',
-          description: '',
-          startTime: 0,
-          endTime: undefined
-        });
-        setVideoMetadata({
-          title: '',
-          extractedDate: '',
-          parsedStartTime: 0,
-          parsedEndTime: undefined
-        });
-        setShowAddVideoForm(false);
-        console.log('라이브 클립이 성공적으로 추가되었습니다!');
-      } else {
-        const error = await response.json();
-        console.error('라이브 클립 추가 실패:', error.error);
-        showError('추가 실패', error.error || '라이브 클립 추가에 실패했습니다.');
-      }
-    } catch (error) {
-      console.error('라이브 클립 추가 오류:', error);
-      showError('오류 발생', '라이브 클립 추가 중 오류가 발생했습니다.');
-    } finally {
-      setIsAddingVideo(false);
-    }
-  };
-
 
   return (
     <>
@@ -620,14 +372,19 @@ export default function LiveClipManager({
                       ))}
                     </div>
                   )}
-                  {session && (
+                  {session ? (
                     <button
                       onClick={() => setShowAddVideoForm(true)}
-                      className="flex items-center gap-1 rounded-lg bg-light-accent/20 px-3 py-1.5 text-xs font-medium text-light-accent transition-colors duration-200 hover:bg-light-accent/30 dark:bg-dark-accent/20 dark:text-dark-accent dark:hover:bg-dark-accent/30"
+                      className="flex min-h-9 items-center gap-1 rounded-lg bg-light-accent/20 px-3 py-1.5 text-xs font-medium text-light-accent transition-colors duration-200 hover:bg-light-accent/30 dark:bg-dark-accent/20 dark:text-dark-accent dark:hover:bg-dark-accent/30"
                     >
                       <PlusIcon className="h-3 w-3" />
-                      추가
+                      클립 추가
                     </button>
+                  ) : (
+                    <a href="/auth/signin" title="로그인하면 라이브 클립을 추가할 수 있어요" className="flex min-h-9 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-light-text/60 hover:bg-light-primary/10 dark:text-dark-text/60 dark:hover:bg-dark-primary/15">
+                      <PlusIcon className="h-3 w-3" />
+                      로그인하고 추가
+                    </a>
                   )}
                 </div>
               </div>
@@ -686,354 +443,43 @@ export default function LiveClipManager({
           <div className="flex-1 flex items-center justify-center text-light-text/50 dark:text-dark-text/50 min-h-0">
             <div className="text-center">
               <PlayIcon className="w-16 h-16 mb-4 opacity-30 mx-auto" />
-              <p className="text-lg mb-2">아직 등록된 라이브 클립이 없습니다</p>
-              <p className="text-base">사용자가 라이브 클립을 추가할 수 있습니다</p>
-              {session && (
+              <p className="text-lg mb-2">아직 이 곡의 라이브 클립이 없어요</p>
+              <p className="text-sm">방송에서 부른 장면을 클립으로 남겨 주세요. 다시보기 링크나 방송 날짜만 있으면 돼요.</p>
+              {session ? (
                 <button
                   onClick={() => setShowAddVideoForm(true)}
-                  className="mt-4 px-4 py-2 bg-gradient-to-r from-light-accent to-light-purple 
-                           dark:from-dark-accent dark:to-dark-purple text-white 
-                           rounded-lg hover:shadow-lg transform hover:scale-105 
-                           transition-all duration-200 font-medium"
+                  className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-light-accent px-5 font-semibold text-white hover:brightness-105 dark:bg-dark-accent"
                 >
-                  + 라이브 클립 추가
+                  <PlusIcon className="h-4 w-4" />
+                  첫 클립 추가하기
                 </button>
+              ) : (
+                <a href="/auth/signin" className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-light-primary/30 px-5 font-medium text-light-text/80 hover:bg-light-primary/10 dark:border-dark-primary/30 dark:text-dark-text/80">
+                  로그인하고 클립 추가하기
+                </a>
               )}
             </div>
           </div>
         )
       ) : (
-        /* 라이브 클립 추가 폼 */
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ duration: 0.3 }}
-          className="flex flex-col flex-1 min-h-0 h-full"
-        >
-          <div className="flex-1 min-h-0 overflow-y-auto p-2 pb-4 bg-gradient-to-br from-light-primary/10 to-light-accent/5 
-                        dark:from-dark-primary/10 dark:to-dark-accent/5 
-                        border border-light-accent/20 dark:border-dark-accent/20 
-                        rounded-2xl backdrop-blur-sm"
-               style={{
-                 scrollbarWidth: 'thin',
-                 scrollbarColor: 'rgba(156, 163, 175, 0.5) transparent'
-               }}
-          >
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-light-accent to-light-purple 
-                            dark:from-dark-accent dark:to-dark-purple 
-                            flex items-center justify-center">
-                <PlayIcon className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h4 className="text-lg font-semibold text-light-text dark:text-dark-text">
-                  라이브 클립 추가
-                </h4>
-                <p className="text-sm text-light-text/60 dark:text-dark-text/60">
-                  {songTitle}의 라이브 영상을 추가해보세요
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowAddVideoForm(false)}
-              className="p-2 rounded-full hover:bg-light-primary/20 dark:hover:bg-dark-primary/20 
-                       transition-colors duration-200"
-            >
-              <XMarkIcon className="w-5 h-5 text-light-text/60 dark:text-dark-text/60" />
-            </button>
-          </div>
-
-          <form onSubmit={handleAddVideo} className="space-y-4 sm:space-y-6">
-            {/* YouTube URL 입력 (시작 시간 포함) */}
-            <div>
-              <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                시작 위치 유튜브 URL * 
-                <span className="text-xs text-light-text/60 dark:text-dark-text/60 ml-2">
-                  (시간 파라미터 포함된 링크를 붙여넣으세요)
-                </span>
-              </label>
-              <div className="relative">
-                <input
-                  type="url"
-                  value={addVideoData.videoUrl}
-                  onChange={(e) => handleVideoUrlChange(e.target.value)}
-                  placeholder="https://youtu.be/DbMJrwTVf0Q?t=25416"
-                  className="w-full px-4 py-3 pl-12 bg-white/50 dark:bg-gray-800/50 
-                           border border-light-accent/30 dark:border-dark-accent/30 
-                           rounded-xl outline-none 
-                           focus:border-light-accent dark:focus:border-dark-accent 
-                           focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                           text-light-text dark:text-dark-text"
-                  required
-                />
-                <PlayIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-light-accent dark:text-dark-accent" />
-              </div>
-              {videoMetadata.parsedStartTime > 0 && (
-                <div className="mt-2 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 p-2 rounded-lg">
-                  ✅ 시작 시간 자동 인식: {Math.floor(videoMetadata.parsedStartTime / 3600)}:{String(Math.floor((videoMetadata.parsedStartTime % 3600) / 60)).padStart(2, '0')}:{String(videoMetadata.parsedStartTime % 60).padStart(2, '0')} → 아래 시작 시간 필드에 자동 입력됨
-                </div>
-              )}
-            </div>
-
-            {/* 종료 URL 입력 (선택사항) */}
-            <div>
-              <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                종료 위치 유튜브 URL (선택사항)
-                <span className="text-xs text-light-text/60 dark:text-dark-text/60 ml-2">
-                  (노래 끝나는 시점의 링크)
-                </span>
-              </label>
-              <div className="relative">
-                <input
-                  type="url"
-                  value={addVideoData.endVideoUrl}
-                  onChange={(e) => handleEndVideoUrlChange(e.target.value)}
-                  placeholder="https://youtu.be/DbMJrwTVf0Q?t=25500"
-                  className="w-full px-4 py-3 pl-12 bg-white/50 dark:bg-gray-800/50 
-                           border border-light-accent/30 dark:border-dark-accent/30 
-                           rounded-xl outline-none 
-                           focus:border-light-accent dark:focus:border-dark-accent 
-                           focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                           text-light-text dark:text-dark-text"
-                />
-                <PlayIcon className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-red-500" />
-              </div>
-              {addVideoData.endTime && (
-                <div className="mt-2 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 p-2 rounded-lg">
-                  ✅ 종료 시간 자동 인식: {Math.floor(addVideoData.endTime / 3600)}:{String(Math.floor((addVideoData.endTime % 3600) / 60)).padStart(2, '0')}:{String(addVideoData.endTime % 60).padStart(2, '0')} → 아래 종료 시간 필드에 자동 입력됨
-                </div>
-              )}
-            </div>
-
-            {/* 사용법 가이드 */}
-            <div className="p-3 sm:p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
-              <h5 className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">💡 사용법 가이드</h5>
-              <ul className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
-                <li>• 유튜브에서 노래 시작 부분으로 이동 후 "공유" → "시작시간" 체크 → 링크 복사</li>
-                <li>• 종료 시간도 설정하려면 노래 끝나는 부분에서 같은 방식으로 링크 복사</li>
-                <li>• "[25.06.01]" 형식의 제목이면 날짜가 자동으로 인식됩니다</li>
-                <li>• 날짜 인식에 실패하면 "재분석" 버튼으로 다시 시도하거나 수동 입력하세요</li>
-              </ul>
-            </div>
-
-            {/* 메타데이터 분석 상태 */}
-            {addVideoData.videoUrl && (
-              <div className="p-3 sm:p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-                <div className="flex items-center justify-between mb-2">
-                  <h5 className="text-sm font-medium text-gray-800 dark:text-gray-200">📺 영상 정보</h5>
-                  <button
-                    type="button"
-                    onClick={() => fetchVideoMetadata(addVideoData.videoUrl)}
-                    disabled={!addVideoData.videoUrl}
-                    className="px-3 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 
-                             rounded-lg hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors duration-200
-                             disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    🔄 재분석
-                  </button>
-                </div>
-                {videoMetadata.title ? (
-                  <>
-                    <div className="text-xs text-gray-700 dark:text-gray-300 mb-2">
-                      제목: {videoMetadata.title}
-                    </div>
-                    {videoMetadata.extractedDate ? (
-                      <div className="text-xs text-green-600 dark:text-green-400">
-                        ✅ 날짜 인식 성공: {videoMetadata.extractedDate}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-amber-600 dark:text-amber-400">
-                        ⚠️ 날짜 자동 인식 실패 - 수동으로 입력해주세요
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="text-xs text-gray-600 dark:text-gray-400">
-                    💡 "재분석" 버튼을 클릭하여 영상 제목과 날짜를 자동으로 추출하세요
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 날짜와 수동 시간 입력 */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                  부른 날짜 
-                  <span className="text-xs text-light-text/60 dark:text-dark-text/60 ml-2">
-                    (선택사항)
-                  </span>
-                </label>
-                <input
-                  type="date"
-                  value={addVideoData.sungDate}
-                  onChange={(e) => setAddVideoData(prev => ({...prev, sungDate: e.target.value}))}
-                  className="w-full px-4 py-3 bg-white/50 dark:bg-gray-800/50 
-                           border border-light-accent/30 dark:border-dark-accent/30 
-                           rounded-xl outline-none 
-                           focus:border-light-accent dark:focus:border-dark-accent 
-                           focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                           text-light-text dark:text-dark-text"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                  시작 시간 (초)
-                  {addVideoData.startTime > 0 && (
-                    <span className="text-xs text-green-600 dark:text-green-400 ml-2">
-                      ({Math.floor(addVideoData.startTime / 3600)}:{String(Math.floor((addVideoData.startTime % 3600) / 60)).padStart(2, '0')}:{String(addVideoData.startTime % 60).padStart(2, '0')})
-                    </span>
-                  )}
-                </label>
-                <input
-                  type="number"
-                  value={addVideoData.startTime}
-                  onChange={(e) => setAddVideoData(prev => ({...prev, startTime: parseFloat(e.target.value) || 0}))}
-                  placeholder="0"
-                  min="0" step="0.1"
-                  className="w-full px-4 py-3 bg-white/50 dark:bg-gray-800/50 
-                           border border-light-accent/30 dark:border-dark-accent/30 
-                           rounded-xl outline-none 
-                           focus:border-light-accent dark:focus:border-dark-accent 
-                           focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                           text-light-text dark:text-dark-text"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                  종료 시간 (초)
-                  {addVideoData.endTime && (
-                    <span className="text-xs text-green-600 dark:text-green-400 ml-2">
-                      ({Math.floor(addVideoData.endTime / 3600)}:{String(Math.floor((addVideoData.endTime % 3600) / 60)).padStart(2, '0')}:{String(addVideoData.endTime % 60).padStart(2, '0')})
-                    </span>
-                  )}
-                </label>
-                <input
-                  type="number"
-                  value={addVideoData.endTime || ''}
-                  onChange={(e) => setAddVideoData(prev => ({...prev, endTime: e.target.value ? parseFloat(e.target.value) : undefined}))}
-                  placeholder="자동 (영상 끝까지)"
-                  min="0" step="0.1"
-                  className="w-full px-4 py-3 bg-white/50 dark:bg-gray-800/50 
-                           border border-light-accent/30 dark:border-dark-accent/30 
-                           rounded-xl outline-none 
-                           focus:border-light-accent dark:focus:border-dark-accent 
-                           focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                           text-light-text dark:text-dark-text"
-                />
-              </div>
-            </div>
-
-            {/* 시간 중복 경고 (클립 추가 시) */}
-            {addVideoData.videoUrl && (() => {
-              const addOverlapInfo = getAddVideoOverlapInfo();
-              return addOverlapInfo.hasOverlap ? (
-                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl">
-                  <div className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-2">
-                    ⚠️ 시간 중복 경고 ({addOverlapInfo.overlappingCount}개 클립과 중복)
-                  </div>
-                  <div className="space-y-2">
-                    {addOverlapInfo.overlappingVideos.map((overlappingVideo) => (
-                      <div key={overlappingVideo._id} className="text-xs text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/50 p-2 rounded border border-amber-200 dark:border-amber-800">
-                        <div className="font-medium">
-                          📅 {formatOriginalDateForDisplay(overlappingVideo.originalDateString, overlappingVideo.sungDate)} ({overlappingVideo.addedByName})
-                        </div>
-                        <div className="text-amber-600 dark:text-amber-400">
-                          기존 클립: {formatTime(overlappingVideo.startTime || 0)} ~ {overlappingVideo.endTime ? formatTime(overlappingVideo.endTime) : '∞'}
-                        </div>
-                        {overlappingVideo.description && (
-                          <div className="italic whitespace-pre-line">"{overlappingVideo.description}"</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-                    💡 그래도 등록하시겠습니까? 관리자가 나중에 중복을 정리할 수 있습니다.
-                  </div>
-                </div>
-              ) : null;
-            })()}
-
-            {/* 설명 입력 */}
-            <div>
-              <label className="block text-sm font-medium text-light-text/80 dark:text-dark-text/80 mb-2">
-                설명 (선택사항)
-              </label>
-              <textarea
-                value={addVideoData.description}
-                onChange={(e) => setAddVideoData({...addVideoData, description: e.target.value})}
-                placeholder="이 라이브 클립에 대한 간단한 설명을 적어주세요..."
-                rows={3}
-                className="w-full px-4 py-3 bg-white/50 dark:bg-gray-800/50 
-                         border border-light-accent/30 dark:border-dark-accent/30 
-                         rounded-xl outline-none resize-none
-                         focus:border-light-accent dark:focus:border-dark-accent 
-                         focus:ring-2 focus:ring-light-accent/20 dark:focus:ring-dark-accent/20
-                         text-light-text dark:text-dark-text"
-                maxLength={500}
-              />
-              <div className="text-xs text-light-text/50 dark:text-dark-text/50 mt-1 text-right">
-                {addVideoData.description.length}/500
-              </div>
-            </div>
-
-            {/* 버튼 */}
-            <div className="flex gap-2 sm:gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddVideoForm(false);
-                  // 폼 취소 시 초기화
-                  setAddVideoData({
-                    videoUrl: '',
-                    endVideoUrl: '',
-                    sungDate: '',
-                    description: '',
-                    startTime: 0,
-                    endTime: undefined
-                  });
-                  setVideoMetadata({
-                    title: '',
-                    extractedDate: '',
-                    parsedStartTime: 0,
-                    parsedEndTime: undefined
-                  });
-                }}
-                className="flex-1 px-4 py-2 sm:px-6 sm:py-3 bg-gray-100 dark:bg-gray-700 
-                         text-gray-700 dark:text-gray-300 
-                         rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 
-                         transition-colors duration-200 font-medium"
-              >
-                취소
-              </button>
-              <button
-                type="submit"
-                disabled={isAddingVideo || !addVideoData.videoUrl}
-                className="flex-1 px-4 py-2 sm:px-6 sm:py-3 bg-gradient-to-r from-light-accent to-light-purple 
-                         dark:from-dark-accent dark:to-dark-purple text-white 
-                         rounded-xl hover:shadow-lg transform hover:scale-105 
-                         transition-all duration-200 font-medium
-                         disabled:opacity-50 disabled:transform-none disabled:shadow-none
-                         flex items-center justify-center gap-2"
-              >
-                {isAddingVideo ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    추가 중...
-                  </>
-                ) : (
-                  <>
-                    <PlusIcon className="w-4 h-4" />
-                    라이브 클립 추가
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-          </div>
-        </motion.div>
+        <SongbookClipCreator
+          songId={songId}
+          songTitle={songTitle}
+          songArtist={songArtist}
+          onClose={() => setShowAddVideoForm(false)}
+          onCreated={(video) => {
+            setShowAddVideoForm(false);
+            setSortBy('recent');
+            setPendingSelectId(video._id ?? null);
+            void loadSongVideos();
+            showToast({
+              type: 'success',
+              title: '클립을 추가했어요',
+              message: '노래책에 바로 보여요. 관리자가 구간을 확인하면 검증 표시가 붙어요.',
+              action: { label: '하나 더 추가', onClick: () => setShowAddVideoForm(true) },
+            });
+          }}
+        />
       )}
     </div>
     </>

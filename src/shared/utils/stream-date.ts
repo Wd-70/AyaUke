@@ -36,3 +36,15 @@ export function parseTitleDate(title: string): string | null {
   const d = String(parseInt(m[3], 10)).padStart(2, '0');
   return `${y}-${mo}-${d}`;
 }
+
+/**
+ * 노래를 부른 날(KST, YYYY-MM-DD). 방송 시작 시각(startedAt)을 알면 구간 시작(초)만큼 더한다 —
+ * 자정을 넘겨 부른 노래는 다음 날이 된다. 모르면 방송 날짜(date)를 그대로 쓴다.
+ */
+export function sungDateFor(source: { date: string | null; startedAt?: string }, startTime: number): string | null {
+  if (source.startedAt) {
+    const t = new Date(source.startedAt).getTime();
+    if (!Number.isNaN(t)) return toKstDateString(new Date(t + Math.max(0, startTime) * 1000));
+  }
+  return source.date;
+}

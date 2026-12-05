@@ -1,7 +1,8 @@
 /** 클립 편집 API 클라이언트 — 노래책·관리자 화면 공용 */
 import type { MovePreview, MoveResult, MoveTarget, SourcePreview, ClipPatch } from '@/domains/archive/clip-edit.service';
+import type { ClipSource, CreateContext, CreateClipInput } from '@/domains/archive/clip-create.service';
 
-export type { MovePreview, MoveResult, MoveTarget, SourcePreview, ClipPatch };
+export type { MovePreview, MoveResult, MoveTarget, SourcePreview, ClipPatch, ClipSource, CreateContext, CreateClipInput };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -30,6 +31,15 @@ export const clipEditApi = {
   update: <T = Record<string, unknown>>(clipId: string, patch: ClipPatch) =>
     request<{ video: T }>(`/api/videos/${clipId}`, json('PUT', patch)).then((r) => r.video),
   remove: (clipId: string) => request<{ songId: string }>(`/api/videos/${clipId}`, { method: 'DELETE' }),
+  // ── 새 클립 ──
+  recentSources: (q = '') =>
+    request<{ sources: ClipSource[] }>(`/api/clips/new/sources?q=${encodeURIComponent(q)}`).then((r) => r.sources),
+  resolveSource: (url: string) =>
+    request<{ source: ClipSource; startAt: number }>(`/api/clips/new/resolve?url=${encodeURIComponent(url)}`),
+  createContext: (songId: string, source: Pick<ClipSource, 'platform' | 'videoId'>) =>
+    request<CreateContext>(`/api/clips/new/context?songId=${encodeURIComponent(songId)}&platform=${source.platform}&videoId=${encodeURIComponent(source.videoId)}`),
+  create: <T = Record<string, unknown>>(songId: string, input: CreateClipInput) =>
+    request<{ video: T }>(`/api/songs/${songId}/videos`, json('POST', input)).then((r) => r.video),
 };
 
 /** 최근에 옮긴 곡 — 같은 실수를 여러 개 고칠 때 바로 고를 수 있게 이 브라우저에 기억 */
