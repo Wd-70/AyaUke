@@ -214,7 +214,7 @@ export interface AyaColors {
 /** 밝게 비춘 아야의 색 — 전신 그림 고증. `figure(..., { skin: 'aya', color: NEON.white, lit: AYA_LIT })` */
 export const AYA_LIT: AyaColors = { hair: '#b99cf7', skinColor: '#ffe4d8', accent: '#ffd23f', tie: '#8a68d8', flower: '#f1e8ff' };
 
-type Pt = [number, number];
+export type Pt = [number, number];
 
 /** '#rrggbb' → [r, g, b], 아니면 null */
 function hexRgb(c: string): [number, number, number] | null {
@@ -239,7 +239,7 @@ function washed(base: string, light: string, k: number): string {
   return `rgb(${ch(0)},${ch(1)},${ch(2)})`;
 }
 
-interface Joints {
+export interface Joints {
   hip: Pt;
   neck: Pt;
   head: Pt;
@@ -388,7 +388,7 @@ export function joints(p: Pose, aya = false): Joints {
 // 그러려면 조각이 모두 같은 방향으로 돌아야 한다(nonzero 채움) — arc 기본 방향(화면에서 시계 방향)에 맞춘다.
 
 /** 굵기가 변하는 막대(양 끝이 둥근) — a에서 굵기 ra, b에서 rb */
-function cap(c: Ctx, a: Pt, b: Pt, ra: number, rb: number) {
+export function cap(c: Ctx, a: Pt, b: Pt, ra: number, rb: number) {
   const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
   c.moveTo(a[0] + Math.cos(th + Math.PI / 2) * ra, a[1] + Math.sin(th + Math.PI / 2) * ra);
   c.arc(a[0], a[1], ra, th + Math.PI / 2, th + Math.PI * 1.5);
@@ -396,7 +396,7 @@ function cap(c: Ctx, a: Pt, b: Pt, ra: number, rb: number) {
   c.closePath();
 }
 
-function dot(c: Ctx, p: Pt, r: number) {
+export function dot(c: Ctx, p: Pt, r: number) {
   c.moveTo(p[0] + r, p[1]);
   c.arc(p[0], p[1], r, 0, TAU);
   c.closePath();
@@ -406,7 +406,7 @@ function dot(c: Ctx, p: Pt, r: number) {
  * 닫힌 도형. round면 점과 점 사이 가운데를 지나는 부드러운 곡선(같은 점을 두 번 넣으면 그 자리는 뾰족),
  * 아니면 직선. 도는 방향은 알아서 맞춘다.
  */
-function shape(c: Ctx, pts: Pt[], round = true) {
+export function shape(c: Ctx, pts: Pt[], round = true) {
   let area = 0;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];

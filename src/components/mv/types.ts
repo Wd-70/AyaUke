@@ -105,5 +105,7 @@ export interface MvWork {
   beat?: { period: number; phase: number };
   /** 렌더 전에 로드해 둘 폰트 — family(CSS)와 그 폰트로 그릴 글자 전체 */
   fonts: { family: string; text: string }[];
+  /** 렌더 전에 받아 둘 것(그림 재료 등) — 끝나야 첫 프레임을 그린다(영상 내보내기 첫 프레임부터 같은 그림이 나오게) */
+  preload?(): Promise<unknown>;
   createRenderer(clip: MvClipContext): MvRenderer;
 }

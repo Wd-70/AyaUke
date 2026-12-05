@@ -1,6 +1,7 @@
 import { Dela_Gothic_One, Klee_One, Zen_Old_Mincho } from 'next/font/google';
 import { CHANNEL_TAG } from '../../thumb-portrait';
 import type { MvWork } from '../../types';
+import { preloadArt } from './art';
 import { createChidoriRenderer } from './scene';
 import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline';
 
@@ -27,6 +28,7 @@ const work: MvWork = {
     { family: display.style.fontFamily, text: displayText },
     { family: hand.style.fontFamily, text: handText },
   ],
+  preload: preloadArt,
   createRenderer: (clip) =>
     createChidoriRenderer(clip, {
       ja: mincho.style.fontFamily,

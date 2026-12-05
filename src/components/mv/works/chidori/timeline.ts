@@ -75,6 +75,8 @@ export interface SceneDef {
   shot: string;
   tech: Tech[];
   tone: Tone;
+  /** 자막 글자색을 정할 바탕(자막 자리 색이 장면 바탕과 다를 때 — 예: 하늘 장면인데 아래는 크림색 언덕) */
+  capTone?: Tone;
 }
 
 /** PLAN.md '장면 표'와 같은 순서·번호(0부터) */
@@ -89,7 +91,7 @@ export const SCENES: SceneDef[] = [
   { id: 'mapDetour', at: [8, 0], what: '종이 지도 위 점이 지그재그로 돌며 선을 남김 · 손글씨 「回り道」', shot: '위에서', tech: ['선화'], tone: 'paper' },
   { id: 'alive', at: [10, 0], what: '텅 빈 크림 화면의 아주 작은 아야 · 반주가 멈춘 1초엔 점 하나만 숨 쉼', shot: '아주 멀리', tech: ['여백'], tone: 'paper' },
   // 후렴 1 — 처음으로 색이 터짐
-  { id: 'windCalls', at: 'chorus1', what: '파란 하늘, 바람에 머리카락·스카프·치마가 한쪽으로 날림', shot: '낮은 각도, 올려다봄', tech: ['실루엣'], tone: 'sky' },
+  { id: 'windCalls', at: 'chorus1', what: '파란 하늘, 바람에 머리카락·스카프·치마가 한쪽으로 날림', shot: '낮은 각도, 올려다봄', tech: ['실루엣'], tone: 'sky', capTone: 'paper' },
   { id: 'birdsCall', at: [12, 0], what: '물떼새 떼가 지그재그로 하늘을 가로지름, 단어가 박마다 하나씩', shot: '와이드 하늘', tech: ['입자', '타이포'], tone: 'sky' },
   { id: 'heatHaze', at: [13, 0], what: '흰 눈부심 속 아지랑이 — 원본 아야 영상이 일렁임', shot: '영상 크게', tech: ['영상'], tone: 'sky' },
   { id: 'tipsy', at: [14, 0], what: '화면이 천천히 기울고 아야가 빙그르 돌며 비틀', shot: '정면 전신, 기울어진 카메라', tech: ['선화'], tone: 'sky' },

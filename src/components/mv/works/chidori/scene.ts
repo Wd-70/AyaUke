@@ -5,6 +5,7 @@ import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, decodeEnvelope, fitSize, lineAt, setFont } from '../../engine';
 import { ENVELOPE } from './envelope';
 import { COL, type Ctx, DEFAULT_FOOTAGE, H, type Kit, type SceneFn, type SceneFrame, TONE, W, cropRect } from './kit';
+import { scenes2 } from './scenes2';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTime, scenesOf } from './timeline';
 
 export { W, H };
@@ -58,7 +59,7 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
   };
 
   // 장면 그리기는 구간별 파일(scenes1~)로 채운다 — 없으면 콘티
-  const DRAW: Partial<Record<string, SceneFn>> = {};
+  const DRAW: Partial<Record<string, SceneFn>> = { ...scenes2(kit) };
 
   function drawScene(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
     const f: SceneFrame = {
@@ -251,7 +252,7 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
       reset(main);
 
       const line = lineAt(lines, t);
-      if (line && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id), TONE[span.def.tone]);
+      if (line && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id), TONE[span.def.capTone ?? span.def.tone]);
 
       // 시작/끝 페이드 — 크림 종이로 열고 닫는다
       main.setTransform(1, 0, 0, 1, 0, 0);

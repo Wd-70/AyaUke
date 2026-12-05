@@ -76,9 +76,10 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     if (!pending) return;
     pending
       .then(async (w) => {
-        await Promise.all(
-          w.fonts.map((f) => document.fonts.load(`40px ${f.family}`, f.text).catch(() => [])),
-        );
+        await Promise.all([
+          ...w.fonts.map((f) => document.fonts.load(`40px ${f.family}`, f.text).catch(() => [])),
+          w.preload?.().catch(() => undefined),
+        ]);
         if (cancelled) return;
         rendererRef.current = w.createRenderer({ sungDateLabel: clip.sungDateLabel, footage: footageRegion });
         setWork(w);
