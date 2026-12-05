@@ -9,6 +9,7 @@ import { COL, type Ctx, H, type Kit, type SceneFn, type SceneFrame, W } from './
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
 import { scenes3 } from './scenes3';
+import { drawThumb } from './thumb';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, INTRO, LYRICS, type SceneSpan, type Tone, cutWithin, scenesOf } from './timeline';
 
 export { W, H };
@@ -48,6 +49,8 @@ export interface SceneFonts {
   ja: string;
   /** 한국어 번역·콘티 설명 */
   ko: string;
+  /** 썸네일 채널 꼬리표 — 모든 MV 썸네일이 같은 글꼴(Dela Gothic One) */
+  display: string;
 }
 
 export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): MvRenderer {
@@ -315,6 +318,14 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, frame) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, fonts, frame);
+    },
     render(main, frame) {
       ensureBuffers(main);
       const s = main.canvas.width / W;
