@@ -93,11 +93,11 @@ export const SCENES: SceneDef[] = [
   // 후렴 1 — 처음으로 색이 터짐
   { id: 'windCalls', at: 'chorus1', what: '파란 하늘, 바람에 머리카락·스카프·치마가 한쪽으로 날림', shot: '낮은 각도, 올려다봄', tech: ['실루엣'], tone: 'sky', capTone: 'paper' },
   { id: 'birdsCall', at: [12, 0], what: '물떼새 떼가 지그재그로 하늘을 가로지름, 단어가 박마다 하나씩', shot: '와이드 하늘', tech: ['입자', '타이포'], tone: 'sky' },
-  { id: 'heatHaze', at: [13, 0], what: '흰 눈부심 속 아지랑이 — 원본 아야 영상이 일렁임', shot: '영상 크게', tech: ['영상'], tone: 'sky' },
-  { id: 'tipsy', at: [14, 0], what: '화면이 천천히 기울고 아야가 빙그르 돌며 비틀', shot: '정면 전신, 기울어진 카메라', tech: ['선화'], tone: 'sky' },
+  { id: 'heatHaze', at: [13, 0], what: '흰 눈부심 속 아지랑이 — 원본 아야 영상이 일렁임', shot: '영상 크게', tech: ['영상'], tone: 'sky', capTone: 'paper' },
+  { id: 'tipsy', at: [14, 0], what: '화면이 천천히 기울고 아야가 빙그르 돌며 비틀', shot: '정면 전신, 기울어진 카메라', tech: ['선화'], tone: 'sky', capTone: 'paper' },
   { id: 'clouds', at: [15, 0], what: '뭉게구름을 선 하나가 그려 냄 · 「雲」 큰 글자', shot: '하늘 와이드', tech: ['선화', '타이포'], tone: 'sky' },
-  { id: 'trees', at: [16, 0], what: '걷는 아야 앞뒤로 나무 줄이 겹겹이 흘러감', shot: '옆, 깊은 원근', tech: ['패럴랙스'], tone: 'sky' },
-  { id: 'downwind', at: [17, 0], what: '바람 부는 쪽으로 달리는 아야, 잔상', shot: '옆, 카메라 함께 달림', tech: ['스미어'], tone: 'sky' },
+  { id: 'trees', at: [16, 0], what: '걷는 아야 앞뒤로 나무 줄이 겹겹이 흘러감', shot: '옆, 깊은 원근', tech: ['패럴랙스'], tone: 'sky', capTone: 'paper' },
+  { id: 'downwind', at: [17, 0], what: '바람 부는 쪽으로 달리는 아야, 잔상', shot: '옆, 카메라 함께 달림', tech: ['스미어'], tone: 'sky', capTone: 'paper' },
   { id: 'dizzyMoon', at: [18, 0], what: '하늘이 하얗게 번지며(어지러움) 구석에 작은 낮달', shot: '아야 시점, 올려다봄', tech: ['번짐'], tone: 'sky' },
   // 간주 1 · 3절 · 4절 · 프리 2 — 마른 억새 베이지 + 청풍 한 획
   { id: 'train', at: 46, what: '완행열차 창가 — 창틀 고정, 바다 → 들 → 억새가 흘러감 · 창유리에 원본 아야 영상이 비침', shot: '기차 안, 창 정면', tech: ['패럴랙스', '영상', '반사'], tone: 'reed' },

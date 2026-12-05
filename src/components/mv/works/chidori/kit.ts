@@ -68,6 +68,8 @@ export interface Kit {
   env(ch: 'onset' | 'rms' | 'low' | 'high', t: number): number;
   /** 원본 방송 화면의 아바타 부분을 (x,y,w,h)에 꽉 채워 그린다(얼굴이 가운데). 영상이 없으면 false */
   footage(c: Ctx, video: HTMLVideoElement | null, x: number, y: number, w: number, h: number, zoom?: number): boolean;
+  /** 같은 자르기의 원본 영역 [sx, sy, sw, sh] — 띠로 나눠 일렁이게 그리는 장면용. 영상이 없으면 null */
+  footageSrc(video: HTMLVideoElement | null, aspect: number, zoom?: number): readonly [number, number, number, number] | null;
 }
 
 /** 줄 번호(1부터)의 n번째 덩어리 시각 */

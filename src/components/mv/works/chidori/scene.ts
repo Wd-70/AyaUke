@@ -12,7 +12,7 @@ import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTi
 export { W, H };
 
 /** 가사를 장면이 직접 크게 그리는 곳 — 일본어 자막은 숨기고 번역만(장면을 그리면서 채운다) */
-const OWN_JA = new Set<string>(['curtainType']);
+const OWN_JA = new Set<string>(['curtainType', 'birdsCall']);
 
 export interface SceneFonts {
   /** 일본어 가사 (Zen Old Mincho) */
@@ -49,6 +49,12 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
     beat: () => beat,
     bar: (n) => barTime(n, C),
     env: (ch, t) => rawEnv(ch, t),
+    footageSrc(video, aspect, zoom = 1) {
+      if (!footageReady(video)) return null;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      return cropRect(vw * region.x, vw * region.w, vh, vw * region.faceX, vh * region.faceY, aspect, zoom);
+    },
     footage(c, video, x, y, w, h, zoom = 1) {
       if (!footageReady(video)) return false;
       const vw = video.videoWidth;
