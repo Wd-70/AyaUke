@@ -9,6 +9,7 @@ import {
   setFont, smooth, splatter,
 } from '../../engine';
 import { drawAya } from '../../aya';
+import { drawPortrait } from '../../thumb-portrait';
 import { type Hair, type PedestrianStyle, drawFan, drawPedestrian, pickPedestrianStyle } from '../../people';
 import { ENVELOPE } from './envelope';
 import {
@@ -27,6 +28,9 @@ const RED = '#e3383f';
 const RED_DEEP = '#7a1420';
 const LAV = '#b9a0ea';
 const LAV_DEEP = '#2b1d42';
+
+/** 썸네일 배치 — face는 라이브2D 원본 프레임(1920×1080)에서 얼굴 가운데(2026.07.12 방송), crowdT는 군중이 선 순간 */
+const THUMB = { face: { x: 1200, y: 470 }, scale: 0.8, faceX: 960, faceY: 300, heroX: 620, crowdT: 20 };
 
 export interface SceneFonts {
   /** 굵은 일본어/영문 디스플레이 (Dela Gothic One) */
@@ -1686,6 +1690,104 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
     c.restore();
   }
 
+  // ── 유튜브 썸네일 ──────────────────────────────────
+  // MV의 콘셉트 그대로: 무채색 군중 속 홀로 붉은 아야(MV 캐릭터) + 원본 방송의 라이브2D 아야,
+  // 왼쪽엔 붓글씨 제목을 붉은 칼베기 획이 가른다. 붉은 원·방사선은 쓰지 않는다.
+  function drawThumb(c: Ctx, portrait: CanvasImageSource | null) {
+    const px = c.getTransform().a;
+    c.fillStyle = INK;
+    c.fillRect(0, 0, W, H);
+    drawSky(c, '#0b0a12', '#272233');
+    drawSkyline(c, 0, '#17141d', 1, 0.22);
+    c.fillStyle = '#121017';
+    c.fillRect(0, 470, W, 400);
+
+    // 먹 번짐 — 제목 뒤 라벤더, 인물 뒤 주홍
+    const blooms = [
+      { x: 300, y: 250, rad: 470, col: LAV_DEEP, a: 0.9, seed: 900 },
+      { x: 990, y: 300, rad: 430, col: RED_DEEP, a: 0.75, seed: 901 },
+    ];
+    for (const b of blooms) {
+      c.save();
+      c.globalAlpha = b.a;
+      blotPath(c, b.x, b.y, b.rad, b.seed, 0.22, 0);
+      const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.rad);
+      g.addColorStop(0, b.col);
+      g.addColorStop(1, 'rgba(12,10,16,0)');
+      c.fillStyle = g;
+      c.fill();
+      c.restore();
+    }
+
+    // 먼 군중(작은 두 겹)
+    drawCrowd(c, THUMB.crowdT, { layers: [0, 1], rim: 'rgba(185,160,234,0.55)' });
+
+    // 라이브2D 아야 — 왼쪽은 주홍, 오른쪽은 라벤더 역광
+    if (portrait) {
+      drawPortrait(c, portrait, { face: THUMB.face, scale: THUMB.scale, faceX: THUMB.faceX, faceY: THUMB.faceY }, {
+        rim: [[0.2, RED], [0.5, '#ff7a86'], [0.78, LAV]],
+        wash: [[0, 'rgba(185,160,234,0)'], [0.55, 'rgba(185,160,234,0.3)'], [1, 'rgba(43,29,66,0.85)']],
+      }, W, H);
+    }
+
+    // 붉은 "나" — 군중 속 MV 캐릭터
+    const hx = THUMB.heroX;
+    const hg = 600;
+    const glow = c.createRadialGradient(hx, hg - 90, 10, hx, hg - 90, 200);
+    glow.addColorStop(0, 'rgba(227,56,63,0.55)');
+    glow.addColorStop(1, 'rgba(227,56,63,0)');
+    c.fillStyle = glow;
+    c.fillRect(hx - 210, hg - 300, 420, 420);
+    drawAya(c, hx, hg, 196, { t: 0, heart: 1, rim: 'rgba(227,56,63,0.8)' });
+
+    // 앞 군중(큰 실루엣) — 인물 아래를 지나간다
+    drawCrowd(c, THUMB.crowdT, { layers: [2] });
+
+    // 가장자리 어둡게
+    const vg = c.createRadialGradient(W * 0.55, H * 0.45, H * 0.35, W * 0.55, H * 0.45, W * 0.75);
+    vg.addColorStop(0, 'rgba(8,6,12,0)');
+    vg.addColorStop(1, 'rgba(8,6,12,0.7)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, W, H);
+
+    // 제목: 붉은 칼베기 획 위에 붓글씨 두 줄
+    const tx = 56;
+    brushPath(c, (u) => [lerp(20, 650, u), lerp(330, 120, u) + Math.sin(u * Math.PI) * -14], 54, 1, 77, RED, 0.92);
+    c.save();
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    setFont(c, 132, fonts.brush);
+    textShadow(c, 28 * px, 'rgba(0,0,0,0.9)');
+    c.fillStyle = PAPER;
+    c.fillText('サムライ', tx, 160);
+    c.fillText('ハート', tx + 70, 300);
+    c.shadowBlur = 0;
+    setFont(c, 34, fonts.display);
+    c.fillStyle = LAV;
+    textShadow(c, 14 * px, 'rgba(0,0,0,0.8)');
+    c.fillText('Some Like It Hot!!', tx + 4, 400);
+    setFont(c, 44, fonts.display);
+    c.fillStyle = PAPER;
+    c.fillText('SPYAIR', tx + 4, 456);
+    c.shadowBlur = 0;
+
+    // 꼬리표 — 시리즈 공통(踊 썸네일과 같은 노란 표)
+    setFont(c, 25, fonts.display);
+    const tag = 'AyaUke CLIP MV';
+    const tw = c.measureText(tag).width + 40;
+    c.translate(tx + 4, 500);
+    c.fillStyle = '#ffe14a';
+    c.shadowColor = 'rgba(255,225,74,0.5)';
+    c.shadowBlur = 16 * px;
+    c.beginPath();
+    c.roundRect(0, 0, tw, 44, 8);
+    c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = '#0b0910';
+    c.fillText(tag, 20, 23);
+    c.restore();
+  }
+
   // ── 메인 ────────────────────────────────────────────
 
   return {
@@ -1697,6 +1799,14 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
     setCues(next) {
       C = { ...C, ...next };
       derive();
+    },
+    thumbnail(main, portrait) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, portrait);
     },
     render(main, frame) {
       const b = ensureAssets(main);

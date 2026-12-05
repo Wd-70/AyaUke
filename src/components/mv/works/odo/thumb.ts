@@ -2,6 +2,7 @@
 // 왼쪽엔 MV를 여닫는 분홍 네온 「踊」. 라이브2D는 scripts/mv/thumb.mjs가 원본 프레임에서 배경을 지워 넘긴다.
 import { hash, setFont } from '../../engine';
 import { rgba } from '../../paint';
+import { drawPortrait } from '../../thumb-portrait';
 import { BG, type Ctx, H, NEON, PARTY, W, cone, glow } from './kit';
 import { AYA_LIT, POSE, fan, figure } from './pose';
 import type { SceneFonts } from './scene';
@@ -17,13 +18,6 @@ export interface ThumbLayout {
 }
 
 const DEFAULT: ThumbLayout = { scale: 0.8, faceX: 935, faceY: 330 };
-
-function layer(w: number, h: number) {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  return [cv, cv.getContext('2d')!] as const;
-}
 
 export function drawThumb(c: Ctx, fonts: SceneFonts, portrait: CanvasImageSource | null, lay: ThumbLayout = DEFAULT) {
   const px = c.getTransform().a; // 논리 1px당 실제 픽셀
@@ -61,65 +55,12 @@ export function drawThumb(c: Ctx, fonts: SceneFonts, portrait: CanvasImageSource
     glow(c, x, 88, 44, NEON.white, 0.95);
   });
 
-  // ── 라이브2D 아야: 뒤쪽 빛 테두리 → 본체 → 조명 물들이기 ──
+  // ── 라이브2D 아야: 왼쪽은 분홍, 오른쪽은 하늘색 역광, 위에서 오는 보라 조명 ──
   if (portrait) {
-    const iw = 1920;
-    const ih = 1080;
-    const s = lay.scale;
-    const dx = lay.faceX - FACE.x * s;
-    const dy = Math.min(0, lay.faceY - FACE.y * s);
-    const w = iw * s;
-    const h = ih * s;
-    // 실제 픽셀 크기의 보조 캔버스(흐림 반경이 해상도를 따라가게)
-    const LW = Math.ceil(W * px);
-    const LH = Math.ceil(H * px);
-    const place = (g: CanvasRenderingContext2D) => g.drawImage(portrait, dx * px, dy * px, w * px, h * px);
-
-    // 실루엣을 빛 색으로 — 왼쪽은 분홍, 오른쪽은 하늘색 역광
-    const [rimCv, rim] = layer(LW, LH);
-    place(rim);
-    rim.globalCompositeOperation = 'source-in';
-    const rg = rim.createLinearGradient(dx * px, 0, (dx + w) * px, 0);
-    rg.addColorStop(0.25, NEON.pink);
-    rg.addColorStop(0.5, NEON.violet);
-    rg.addColorStop(0.72, NEON.cyan);
-    rim.fillStyle = rg;
-    rim.fillRect(0, 0, LW, LH);
-
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'lighter';
-    c.filter = `blur(${Math.round(26 * px)}px)`;
-    c.globalAlpha = 0.9;
-    c.drawImage(rimCv, 0, 0);
-    c.filter = `blur(${Math.round(6 * px)}px)`;
-    c.globalAlpha = 0.85;
-    c.drawImage(rimCv, 0, 0);
-    c.restore();
-
-    // 본체
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    place(c);
-    c.restore();
-
-    // 조명이 옷·머리에 물듦: 위에서 오는 보라, 가장자리 분홍/하늘색 — 얼굴 가운데는 거의 그대로
-    const [washCv, wash] = layer(LW, LH);
-    const fx = lay.faceX * px;
-    const fy = lay.faceY * px;
-    const wg = wash.createRadialGradient(fx, fy, 120 * px, fx, fy + 80 * px, 560 * px);
-    wg.addColorStop(0, rgba(NEON.violet, 0));
-    wg.addColorStop(0.55, rgba(NEON.violet, 0.35));
-    wg.addColorStop(1, rgba('#2a1150', 0.85));
-    wash.fillStyle = wg;
-    wash.fillRect(0, 0, LW, LH);
-    wash.globalCompositeOperation = 'destination-in';
-    place(wash);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'multiply';
-    c.drawImage(washCv, 0, 0);
-    c.restore();
+    drawPortrait(c, portrait, { face: FACE, ...lay }, {
+      rim: [[0.25, NEON.pink], [0.5, NEON.violet], [0.72, NEON.cyan]],
+      wash: [[0, rgba(NEON.violet, 0)], [0.55, rgba(NEON.violet, 0.35)], [1, rgba('#2a1150', 0.85)]],
+    }, W, H);
   }
 
   // ── 앞쪽 객석: 응원봉을 든 뒷모습 ──
