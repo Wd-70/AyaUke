@@ -7,12 +7,13 @@ import { ENVELOPE } from './envelope';
 import { COL, type Ctx, DEFAULT_FOOTAGE, H, type Kit, type SceneFn, type SceneFrame, TONE, W, cropRect } from './kit';
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
+import { scenes3 } from './scenes3';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTime, scenesOf } from './timeline';
 
 export { W, H };
 
 /** 가사를 장면이 직접 크게 그리는 곳 — 일본어 자막은 숨기고 번역만(장면을 그리면서 채운다) */
-const OWN_JA = new Set<string>(['curtainType', 'birdsCall']);
+const OWN_JA = new Set<string>(['curtainType', 'birdsCall', 'susuki']);
 
 export interface SceneFonts {
   /** 일본어 가사 (Zen Old Mincho) */
@@ -66,7 +67,7 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
   };
 
   // 장면 그리기는 구간별 파일(scenes1~)로 채운다 — 없으면 콘티
-  const DRAW: Partial<Record<string, SceneFn>> = { ...scenes1(kit), ...scenes2(kit) };
+  const DRAW: Partial<Record<string, SceneFn>> = { ...scenes1(kit), ...scenes2(kit), ...scenes3(kit) };
 
   function drawScene(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
     const f: SceneFrame = {
