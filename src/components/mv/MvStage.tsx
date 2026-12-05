@@ -156,7 +156,8 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     };
     const r = rendererRef.current;
     hook.__mvExport = {
-      duration: work.duration,
+      // 내보내기 길이는 클립 시각 기준 — offset이 음수면(MV 0초보다 앞에서 시작) 그만큼 길어진다. MV 끝은 넘지 않는다.
+      duration: Math.min((clip.endTime ?? Infinity) - clip.startTime, work.duration - offset),
       // offset이 음수면(클립이 MV 0초보다 앞에서 시작) 그 앞 구간도 음수 시각으로 그린다 — 작품이 전주를 채운다
       render: (t, footage) => rendererRef.current?.render(ctx, { t: Math.max(Math.min(0, offset), t + offset), footage }),
       thumbnail: r?.thumbnail ? (portrait) => r.thumbnail?.(ctx, portrait) : null,
@@ -164,7 +165,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     return () => {
       delete hook.__mvExport;
     };
-  }, [exportWidth, ready, work, offset]);
+  }, [exportWidth, ready, work, offset, clip.startTime, clip.endTime]);
 
   // 렌더 루프
   useEffect(() => {
