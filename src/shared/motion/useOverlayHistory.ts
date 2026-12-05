@@ -63,8 +63,10 @@ export function useOverlayHistory(open: boolean, onClose: () => void, { guarded 
     let pendingHref: string | null = null;
 
     const onPop = () => {
-      // 위에 쌓인 다른 오버레이가 닫히며 우리 항목으로 돌아온 경우는 무시
-      if (currentMark() === id) return;
+      // 위에 쌓인 오버레이가 닫히며 우리 항목이나 우리보다 위 오버레이의 항목으로 돌아온 경우는 무시
+      // (예: 상세 > 편집기 > 시트에서 시트만 닫히면 편집기 항목으로 돌아온다 — 상세는 그대로)
+      const cur = currentMark();
+      if (cur && stack.includes(cur) && stack.indexOf(cur) >= stack.indexOf(id)) return;
       if (guarded) {
         // 우리 항목이 빠졌을 때만(그 아래로 내려간 경우) 다시 올리고 닫기를 요청한다
         if (stack[stack.length - 1] !== id) return;

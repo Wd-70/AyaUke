@@ -18,6 +18,7 @@ import { useSongVideos, prefetchSongVideos } from "@/hooks/useSongVideos";
 import PlaylistContextMenu from "./PlaylistContextMenu";
 import SongDetailModal from "./SongDetailModal";
 import { useOverlayHistory } from "@/shared/motion/useOverlayHistory";
+import { hasOverlayAbove } from "@/shared/motion/overlay-stack";
 import { canMorph, morph } from "@/shared/motion/morph";
 import { useClipRangeEditor } from './clip/range/ClipRangeProvider';
 import OfficialCornerFold from "./OfficialCornerFold";
@@ -82,6 +83,8 @@ export default function SongCard({
     if (!isExpanded || rangeEditor.isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // 상세 위에 뜬 창(시트·확인 창)이 있으면 그 창만 닫히게 둔다
+        if (hasOverlayAbove(document.querySelector('[data-song-sheet]'))) return;
         event.preventDefault();
         handleCloseDialog();
       }
