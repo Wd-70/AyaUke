@@ -120,6 +120,18 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
   원본 프레임을 그대로 `--portrait <grab png>`로 넘겨 MV 소재 안의 틀(片っぽ: 서리 유리창을 닦아 낸 둥근 창)에 담는다 — `works/katappo/thumb.ts`.
 - 채널 꼬리표(`drawChannelTag`, 'AyaUke MV')는 모든 작품이 Dela Gothic One — 작품이 그 글꼴을 안 쓰면 꼬리표 글자만 받게 `fonts`에 더한다.
 
+### 그림 재료 만들기 (`gen_image.py`, Codex CLI)
+
+코드로 그리기 어려운 **바탕 재료**(수채 하늘·식물 질감·종이 지도 바탕 등)는 Codex CLI의 내장 이미지 생성으로 한 장씩 받는다
+(lemo-opuscar `core/image/gen_image.py`를 Windows용으로 고친 것, MIT). 계정 규칙 없이 그냥 호출해도 된다(ChatGPT 웹 규칙과 무관).
+```bash
+python scripts/mv/gen_image.py --check
+python scripts/mv/gen_image.py "<영어 프롬프트>" --aspect 16:9 --out D:/cache/ayauke-mv/work/<곡>/gen --name sky-noon [--ref 참고.png] [--edit]
+```
+- 한 장에 1~3분. 결과는 `<name>_<날짜-시각>.png`. 비율이 틀리면 한 번 다시 만들고, 그래도 틀리면 `_wrongaspect.png`로 남긴다.
+- 프롬프트에 '사람·글자·해 원반·빛줄기·빨강 없음'을 넣는다(검수 목록의 붉은 원·방사선 규칙). 인물(아야)은 지금처럼 코드로 그린다.
+- 받은 그림은 작업 폴더에 두고, 작품에 쓸 것만 골라 줄여서(webp) `public/`이 아닌 작품 쪽 재료로 넣는다 — 넣는 방식은 처음 쓰는 곡에서 정한다.
+
 ### 유튜브 올리기 ('아야 뮤비' 채널)
 
 임시본으로만 올린다(공개는 영상이 쌓인 뒤 사용자가 정한다). 업로드 창에서 제목·설명·썸네일·'아동용 아님'을 넣고 '저장 후 닫기'.
