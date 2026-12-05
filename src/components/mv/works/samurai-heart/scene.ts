@@ -29,8 +29,8 @@ const RED_DEEP = '#7a1420';
 const LAV = '#b9a0ea';
 const LAV_DEEP = '#2b1d42';
 
-/** 썸네일 배치 — face는 라이브2D 원본 프레임(1920×1080)에서 얼굴 가운데(2026.07.12 방송), crowdT는 군중이 선 순간 */
-const THUMB = { face: { x: 1200, y: 470 }, scale: 0.8, faceX: 960, faceY: 300, heroX: 620, crowdT: 20 };
+/** 썸네일 배치 — face는 라이브2D 원본 프레임(1920×1080)에서 얼굴 가운데(2026.07.12 방송), crowdT는 군중이 선 순간, drop은 군중 띠를 내리는 만큼 */
+const THUMB = { face: { x: 1200, y: 470 }, scale: 0.74, faceX: 975, faceY: 290, heroX: 470, crowdT: 20, drop: 150 };
 
 export interface SceneFonts {
   /** 굵은 일본어/영문 디스플레이 (Dela Gothic One) */
@@ -1698,9 +1698,12 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
     c.fillStyle = INK;
     c.fillRect(0, 0, W, H);
     drawSky(c, '#0b0a12', '#272233');
+    c.save();
+    c.translate(0, THUMB.drop);
     drawSkyline(c, 0, '#17141d', 1, 0.22);
     c.fillStyle = '#121017';
     c.fillRect(0, 470, W, 400);
+    c.restore();
 
     // 먹 번짐 — 제목 뒤 라벤더, 인물 뒤 주홍
     const blooms = [
@@ -1719,8 +1722,11 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
       c.restore();
     }
 
-    // 먼 군중(작은 두 겹)
+    // 군중(먼 두 겹) — 화면 아래 띠로 내려 제목과 겹치지 않게
+    c.save();
+    c.translate(0, THUMB.drop);
     drawCrowd(c, THUMB.crowdT, { layers: [0, 1], rim: 'rgba(185,160,234,0.55)' });
+    c.restore();
 
     // 라이브2D 아야 — 왼쪽은 주홍, 오른쪽은 라벤더 역광
     if (portrait) {
@@ -1732,16 +1738,13 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
 
     // 붉은 "나" — 군중 속 MV 캐릭터
     const hx = THUMB.heroX;
-    const hg = 600;
+    const hg = 548 + THUMB.drop + 6;
     const glow = c.createRadialGradient(hx, hg - 90, 10, hx, hg - 90, 200);
     glow.addColorStop(0, 'rgba(227,56,63,0.55)');
     glow.addColorStop(1, 'rgba(227,56,63,0)');
     c.fillStyle = glow;
     c.fillRect(hx - 210, hg - 300, 420, 420);
-    drawAya(c, hx, hg, 196, { t: 0, heart: 1, rim: 'rgba(227,56,63,0.8)' });
-
-    // 앞 군중(큰 실루엣) — 인물 아래를 지나간다
-    drawCrowd(c, THUMB.crowdT, { layers: [2] });
+    drawAya(c, hx, hg, 168, { t: 0, heart: 1, rim: 'rgba(227,56,63,0.8)' });
 
     // 가장자리 어둡게
     const vg = c.createRadialGradient(W * 0.55, H * 0.45, H * 0.35, W * 0.55, H * 0.45, W * 0.75);
