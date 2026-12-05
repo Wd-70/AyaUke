@@ -6,6 +6,7 @@ import ClipReport, {
 import SongVideo from './schemas/song-video.schema';
 import User from '@/models/User';
 import { NotFoundError, ConflictError } from '@/shared/api/errors';
+import { recalculateSongStats } from '@/domains/operations/recalc.service';
 
 const isValidId = (id: string) => mongoose.Types.ObjectId.isValid(id);
 
@@ -93,9 +94,11 @@ export async function resolveClipReport(
   if (!report) throw new NotFoundError('신고를 찾을 수 없습니다.');
 
   if (action === 'mark_unavailable') {
-    await SongVideo.findByIdAndUpdate(report.clipId, {
+    const clip = await SongVideo.findByIdAndUpdate(report.clipId, {
       $set: { sourceUnavailable: true, sourceCheckedAt: new Date() },
-    });
+    }).select('songId').lean<{ songId?: string } | null>();
+    // 숨긴 클립은 부른 횟수·최근 부른 날에서 빠진다
+    if (clip?.songId) await recalculateSongStats(String(clip.songId)).catch(() => undefined);
   }
 
   report.status = action === 'dismiss' ? 'dismissed' : 'resolved';

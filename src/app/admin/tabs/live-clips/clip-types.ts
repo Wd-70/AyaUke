@@ -1,3 +1,4 @@
+import { toKstDateString } from "@/shared/utils/stream-date";
 /** 라이브 클립 관리 탭 공용 타입/유틸 */
 
 export interface ClipData {
@@ -155,3 +156,8 @@ export const thumbnailSrc = (clip: { thumbnailUrl?: string; platform?: string; v
   ((clip.platform || 'youtube') === 'youtube'
     ? `https://img.youtube.com/vi/${clip.videoId}/mqdefault.jpg`
     : '/honeyz_pink.png');
+
+/** 부른 날짜(YYYY-MM-DD, 한국 날짜) — 치지직 클립은 KST 자정(전날 15:00Z)으로 저장돼 UTC로 자르면 하루 이르다 */
+export function kstDay(d: string | Date | null | undefined): string {
+  return d ? toKstDateString(new Date(d)) : "";
+}

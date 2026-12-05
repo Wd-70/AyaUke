@@ -1,6 +1,6 @@
 /**
  * 클립 시간 포맷/파싱 — 리스트·플레이어·공유 페이지 공통.
- * (이전엔 LiveClipManager·ClipPlayer·LiveClipEditor에 제각기 중복 정의되어
+ * (이전엔 LiveClipManager·ClipPlayer·옛 LiveClipEditor에 제각기 중복 정의되어
  *  표기가 어긋났다. 단일 출처로 통합한다.)
  */
 

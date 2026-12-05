@@ -44,7 +44,31 @@ async function checkChzzk(videoId: string): Promise<{ status: SourceCheckRow['st
   }
 }
 
-/** 유튜브 영상 가용성: oEmbed 404/401(삭제/비공개)이면 dead */
+/**
+ * oEmbed가 애매하게 답할 때(403 등) YouTube Data API로 다시 본다. API 키로 조회되지 않으면
+ * 비공개·삭제 영상이고, 퍼가기가 막힌 영상도 사이트 플레이어에서는 재생할 수 없다.
+ */
+async function checkYouTubeByApi(videoId: string): Promise<{ status: SourceCheckRow['status']; reason: string; title?: string } | null> {
+  const key = process.env.YOUTUBE_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=${encodeURIComponent(videoId)}&key=${key}`,
+      { signal: AbortSignal.timeout(10000) },
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as { items?: { snippet?: { title?: string }; status?: { embeddable?: boolean; privacyStatus?: string } }[] };
+    const item = data.items?.[0];
+    if (!item) return { status: 'dead', reason: '비공개로 바뀌었거나 삭제된 유튜브 영상' };
+    if (item.status?.embeddable === false) return { status: 'dead', reason: '다른 사이트에서 재생할 수 없게 막힌 영상', title: item.snippet?.title };
+    if (item.status?.privacyStatus === 'private') return { status: 'dead', reason: '비공개 영상', title: item.snippet?.title };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** 유튜브 영상 가용성: oEmbed 404/401(삭제/비공개)이면 dead, 그 밖의 거절은 Data API로 확인 */
 async function checkYouTube(videoId: string): Promise<{ status: SourceCheckRow['status']; reason: string; title?: string }> {
   try {
     const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
@@ -55,7 +79,9 @@ async function checkYouTube(videoId: string): Promise<{ status: SourceCheckRow['
     }
     if (res.status === 404) return { status: 'dead', reason: '유튜브에서 삭제된 영상' };
     if (res.status === 401) return { status: 'dead', reason: '비공개 영상' };
-    return { status: 'unknown', reason: `HTTP ${res.status}` };
+    const byApi = await checkYouTubeByApi(videoId);
+    if (byApi) return byApi;
+    return { status: 'unknown', reason: `유튜브가 확인을 거절함 (HTTP ${res.status})` };
   } catch (e) {
     return { status: 'unknown', reason: e instanceof Error ? e.message : '확인 실패' };
   }

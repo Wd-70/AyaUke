@@ -173,7 +173,14 @@ interface PlayerAdapter {
   setMuted: (muted: boolean) => void;
 }
 
-// window.YT / onYouTubeIframeAPIReady 전역 선언은 LiveClipEditor.tsx에 이미 존재
+// 유튜브 IFrame API 전역 — 이 파일의 loadYouTubeApi가 불러온다
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    YT: any;
+    onYouTubeIframeAPIReady: () => void;
+  }
+}
 
 export function loadYouTubeApi(): Promise<void> {
   return new Promise((resolve) => {

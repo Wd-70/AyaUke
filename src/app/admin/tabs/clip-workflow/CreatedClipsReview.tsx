@@ -1,4 +1,5 @@
 "use client";
+import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
 
 /**
  * 생성된 클립 확인·재생·즉시 편집 다이얼로그 (클립 만들기/yt-clip-builder 공용).
@@ -272,7 +273,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   {selected.isVerified && <span className="ml-2 text-xs text-blue-500">검증됨</span>}
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">
-                  {selected.sungDate?.slice(0, 10)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
+                  {kstDay(selected.sungDate)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
                 </div>
                 <EditPlayer
                   key={`${platform}-${selected.videoId}`}
@@ -293,6 +294,8 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                     void onChanged?.();
                   }} />
                 <ClipTimeEditor
+                  previewId={selected._id}
+                  active={!mobile || editing}
                   mobileControls={mobile}
                   startTime={editData.startTime}
                   endTime={editData.endTime}
@@ -304,11 +307,13 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   savingDefault={savingDefault}
                   onChange={(patch) => setEditData((p) => ({ ...p, startTime: patch.startTime ?? p.startTime, endTime: patch.endTime !== undefined ? patch.endTime : p.endTime }))}
                 />
-                <input
+                <textarea
                   value={editData.description}
                   onChange={(e) => setEditData((p) => ({ ...p, description: e.target.value }))}
                   placeholder="설명"
-                  className="min-h-11 w-full text-base lg:text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
+                  rows={2}
+                  maxLength={500}
+                  className="min-h-11 w-full resize-y text-base lg:text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
                 />
                 <div className="flex items-center gap-2 flex-wrap [&_button]:min-h-11">
                   <button onClick={() => { void save(); }} disabled={busy} className="px-4 py-1.5 text-sm rounded-lg bg-light-accent dark:bg-dark-accent text-white disabled:opacity-50">{saving ? "저장 중..." : dirty ? "변경 저장" : "저장"}</button>

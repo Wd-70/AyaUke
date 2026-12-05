@@ -149,6 +149,8 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
       </div>
 
       <ClipTimeEditor
+        previewId={item.id}
+        active={active}
         mobileControls={mobile}
         startTime={item.startTimeSeconds}
         endTime={item.endTimeSeconds}

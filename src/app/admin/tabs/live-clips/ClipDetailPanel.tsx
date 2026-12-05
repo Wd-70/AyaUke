@@ -1,20 +1,25 @@
 "use client";
+import { kstDay } from "./clip-types";
 
 /**
  * 클립 상세 패널 — 곡별 보기/전체 목록 공용.
  * 시청 모드: ClipPlayer(구간 전용). 편집 모드: 전체 영상 플레이어 + 시간 편집기.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   XMarkIcon,
   PencilIcon,
   TrashIcon,
+  ArrowsRightLeftIcon,
+  NoSymbolIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
-import ClipPlayer, { loadYouTubeApi } from "@/components/clip/ClipPlayer";
-import ChzzkPlayer, { type ChzzkPlayerHandle } from "@/components/video/ChzzkPlayer";
+import ClipPlayer from "@/components/clip/ClipPlayer";
+import EditVideoPlayer from "@/components/clip/edit/EditVideoPlayer";
+import MoveClipDialog from "@/components/clip/edit/MoveClipDialog";
+import ClipSourceDialog from "@/components/clip/edit/ClipSourceDialog";
 import { useToast } from "@/components/Toast";
 import { useConfirm } from "@/components/ConfirmDialog";
 import ClipTimeEditor from "./ClipTimeEditor";
@@ -54,7 +59,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
   const [publishing, setPublishing] = useState(false);
   const [editData, setEditData] = useState<EditData>(() => ({
     videoUrl: clip.videoUrl,
-    sungDate: clip.sungDate?.slice(0, 10) || "",
+    sungDate: kstDay(clip.sungDate) || "",
     startTime: clip.startTime || 0,
     endTime: clip.endTime ?? null,
     description: clip.description || "",
@@ -72,10 +77,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
   const [adapter, setAdapter] = useState<EditPlayerAdapter | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const ytMountRef = useRef<HTMLDivElement>(null);
-  const ytPlayerRef = useRef<{ destroy?: () => void } | null>(null);
-
-  const isChzzk = (clip.platform || "youtube") === "chzzk";
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
 
   // 클립 변경 시 편집 상태 초기화
   useEffect(() => {
@@ -83,77 +86,12 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
     setAdapter(null);
     setEditData({
       videoUrl: clip.videoUrl,
-      sungDate: clip.sungDate?.slice(0, 10) || "",
+      sungDate: kstDay(clip.sungDate) || "",
       startTime: clip.startTime || 0,
       endTime: clip.endTime ?? null,
       description: clip.description || "",
     });
   }, [clip._id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 편집 모드(유튜브): 전체 영상 접근 가능한 YT 플레이어 생성
-  useEffect(() => {
-    if (!editing || isChzzk) return;
-
-    let cancelled = false;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    loadYouTubeApi().then(() => {
-      if (cancelled || !ytMountRef.current) return;
-      const player = new window.YT.Player(ytMountRef.current, {
-        videoId: clip.videoId,
-        playerVars: {
-          controls: 1,
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          start: Math.floor(clip.startTime || 0),
-        },
-        events: {
-          onReady: (e: { target: Record<string, (...args: never[]) => unknown> }) => {
-            if (cancelled) return;
-            ytPlayerRef.current = e.target as { destroy?: () => void };
-            setAdapter({
-              getCurrentTime: () => (e.target.getCurrentTime as () => number)?.() ?? 0,
-              seekTo: (s) => (e.target.seekTo as (s: number, b: boolean) => void)(s, true),
-              play: () => (e.target.playVideo as () => void)(),
-              pause: () => (e.target.pauseVideo as () => void)(),
-            });
-            interval = setInterval(() => {
-              const t = (e.target.getCurrentTime as () => number)?.() ?? 0;
-              setCurrentTime(t);
-              setIsPlaying((e.target.getPlayerState as () => number)?.() === 1);
-            }, 200);
-          },
-        },
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      if (interval) clearInterval(interval);
-      try {
-        ytPlayerRef.current?.destroy?.();
-      } catch {
-        /* iframe 이미 제거됨 */
-      }
-      ytPlayerRef.current = null;
-      setAdapter(null);
-    };
-  }, [editing, isChzzk, clip.videoId, clip.startTime]);
-
-  // 편집 모드(치지직): ChzzkPlayer 핸들을 어댑터로
-  const chzzkRef = useCallback((handle: ChzzkPlayerHandle | null) => {
-    if (handle) {
-      setAdapter({
-        getCurrentTime: handle.getCurrentTime,
-        seekTo: handle.seekTo,
-        play: handle.play,
-        pause: handle.pause,
-      });
-    } else {
-      setAdapter(null);
-    }
-  }, []);
 
   // ── 뮤테이션 ────────────────────────────────────────────────────
 
@@ -187,7 +125,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
       const result = await res.json();
 
       // 날짜 변경은 별도 라우트(PATCH admin/clips는 sungDate 미지원)
-      if (editData.sungDate && editData.sungDate !== clip.sungDate?.slice(0, 10)) {
+      if (editData.sungDate && editData.sungDate !== kstDay(clip.sungDate)) {
         const dateRes = await fetch(`/api/videos/${clip._id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -256,7 +194,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
   };
 
   return (
-    <div className="bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm rounded-xl border border-light-primary/20 dark:border-dark-primary/20 overflow-hidden">
+    <div className="rounded-2xl border border-light-primary/20 bg-white/80 shadow-sm dark:border-dark-primary/20 dark:bg-gray-900/70 overflow-hidden">
       {/* 헤더 */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-light-primary/15 dark:border-dark-primary/15">
         <div className="min-w-0 flex items-center gap-2">
@@ -291,21 +229,18 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             extendedControls
             className="max-w-2xl mx-auto"
           />
-        ) : isChzzk ? (
-          <ChzzkPlayer
-            key={`edit-chzzk-${clip._id}`}
-            ref={chzzkRef}
+        ) : (
+          <EditVideoPlayer
+            key={`edit-${clip._id}`}
+            platform={clip.platform === "chzzk" ? "chzzk" : "youtube"}
+            videoId={clip.videoId}
             videoUrl={clip.videoUrl}
-            videoNo={parseInt(clip.videoId, 10)}
             startTime={editData.startTime}
-            onTimeUpdate={setCurrentTime}
-            onPlayStateChange={setIsPlaying}
+            onAdapter={setAdapter}
+            onTime={setCurrentTime}
+            onPlaying={setIsPlaying}
             className="max-w-2xl mx-auto"
           />
-        ) : (
-          <div className="max-w-2xl mx-auto aspect-video bg-black rounded-xl overflow-hidden [&>div]:w-full [&>div]:h-full [&_iframe]:w-full [&_iframe]:h-full">
-            <div ref={ytMountRef} />
-          </div>
         )}
 
         {!editing ? (
@@ -323,7 +258,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
                 )}
               </div>
               <div className="text-xs">
-                {clip.sungDate?.slice(0, 10)} · 등록자 {clip.addedByName}
+                {kstDay(clip.sungDate)} · 등록자 {clip.addedByName}
                 {clip.description && <span className="ml-2 italic">&ldquo;{clip.description}&rdquo;</span>}
               </div>
             </div>
@@ -335,6 +270,20 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               >
                 <PencilIcon className="w-4 h-4" />
                 편집
+              </button>
+              <button
+                onClick={() => setMoveOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-light-primary/30 dark:border-dark-primary/30 text-light-text/80 dark:text-dark-text/80 hover:bg-light-primary/10 dark:hover:bg-dark-primary/20 transition-colors"
+              >
+                <ArrowsRightLeftIcon className="w-4 h-4" />
+                곡 바꾸기
+              </button>
+              <button
+                onClick={() => setSourceOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-light-primary/30 dark:border-dark-primary/30 text-light-text/80 dark:text-dark-text/80 hover:bg-light-primary/10 dark:hover:bg-dark-primary/20 transition-colors"
+              >
+                <NoSymbolIcon className="w-4 h-4" />
+                {clip.sourceUnavailable ? "재생 불가 해제" : "재생 불가로 표시"}
               </button>
               <button
                 onClick={handleDelete}
@@ -355,6 +304,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               preview={adapter ? time => { adapter.seekTo(time); adapter.play(); } : undefined}
               onSaved={saved => { const next = { ...displayClip, ...saved } as ClipData; setDisplayClip(next); verify.setVerified(true); onChanged(); }} />
             <ClipTimeEditor
+              previewId={clip._id}
               startTime={editData.startTime}
               endTime={editData.endTime}
               onChange={(patch) => setEditData((prev) => ({ ...prev, ...patch }))}
@@ -389,8 +339,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             </div>
             <div>
               <label className="block text-xs font-medium text-light-text/60 dark:text-dark-text/60 mb-1">설명</label>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={editData.description}
                 onChange={(e) => setEditData((prev) => ({ ...prev, description: e.target.value }))}
                 className="w-full px-2 py-1.5 text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text"
@@ -420,6 +370,20 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
           </div>
         )}
       </div>
+      <MoveClipDialog
+        open={moveOpen}
+        clipIds={[clip._id]}
+        currentSong={{ title: clip.title, artist: clip.artist }}
+        onClose={() => setMoveOpen(false)}
+        onMoved={(result) => { invalidate(); if (result) onClose(); }}
+      />
+      <ClipSourceDialog
+        open={sourceOpen}
+        clipId={clip._id}
+        unavailable={!!clip.sourceUnavailable}
+        onClose={() => setSourceOpen(false)}
+        onChanged={() => invalidate()}
+      />
     </div>
   );
 }

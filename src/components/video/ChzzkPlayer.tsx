@@ -80,6 +80,7 @@ const ChzzkPlayer = forwardRef<ChzzkPlayerHandle, ChzzkPlayerProps>(function Chz
   const [duration, setDuration] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [hlsUrl, setHlsUrl] = useState<string | null>(null);
@@ -110,6 +111,7 @@ const ChzzkPlayer = forwardRef<ChzzkPlayerHandle, ChzzkPlayerProps>(function Chz
       try {
         setLoading(true);
         setError(null);
+        setPlaybackError(null);
 
         const response = await fetch(`/api/clips/chzzk-hls?videoNo=${videoNo}`);
         // 에러여도 본문을 읽어 실제 메시지(만료/삭제 안내 등)를 사용
@@ -266,7 +268,16 @@ const ChzzkPlayer = forwardRef<ChzzkPlayerHandle, ChzzkPlayerProps>(function Chz
     },
     getCurrentTime: () => videoRef.current?.currentTime ?? 0,
     getDuration: () => videoRef.current?.duration ?? 0,
-    play: () => videoRef.current?.play(),
+    play: () => {
+      const video = videoRef.current;
+      if (!video) return;
+      setPlaybackError(null);
+      void video.play().catch((failure: DOMException) => {
+        // 다른 구간·화질로 이동하거나 사용자가 정지하면 진행 중인 재생 요청이 취소될 수 있다.
+        if (failure.name === "AbortError" || videoRef.current !== video) return;
+        setPlaybackError("재생을 시작하지 못했습니다. 다시 재생해주세요.");
+      });
+    },
     pause: () => videoRef.current?.pause(),
   }), []);
 
@@ -290,6 +301,7 @@ const ChzzkPlayer = forwardRef<ChzzkPlayerHandle, ChzzkPlayerProps>(function Chz
     };
 
     const handlePlay = () => {
+      setPlaybackError(null);
       setIsPlaying(true);
       onPlayStateChange?.(true);
     };
@@ -467,6 +479,7 @@ const ChzzkPlayer = forwardRef<ChzzkPlayerHandle, ChzzkPlayerProps>(function Chz
           </div>
           {QualitySelect}
         </div>
+        {playbackError && <p role="status" className="mt-1 text-xs text-red-600 dark:text-red-400">{playbackError}</p>}
         <p className="text-xs text-light-text/60 dark:text-dark-text/60 mt-1 flex items-center gap-1">
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
