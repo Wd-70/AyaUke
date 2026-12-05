@@ -24,7 +24,6 @@ describe('mobile clip workflow', () => {
         resolveId(id) {
           if (id === 'workflow-fixture') return '\0workflow-fixture.tsx';
           if (id.replaceAll('\\', '/').endsWith('/components/clip/ClipPlayer')) return '\0mock-youtube';
-          if (id.replaceAll('\\', '/').endsWith('/components/video/ChzzkPlayer')) return '\0mock-chzzk';
         },
         load(id) {
           if (id === '\0workflow-fixture.tsx') return `
@@ -35,7 +34,7 @@ describe('mobile clip workflow', () => {
             window.YT = { Player: class {
               constructor(node, options) { window.playerMounts++; this.frame = document.createElement('iframe'); this.frame.title = '테스트 영상'; this.frame.srcdoc = '<body style="background:black;color:white">테스트 영상</body>'; node.replaceWith(this.frame); setTimeout(() => options.events.onReady({ target: this }), 0); }
               getCurrentTime() { return window.playerPosition; }
-              seekTo(value) { window.playerPosition = value; }
+              seekTo(value) { if (window.deferSeek) window.pendingSeek = value; else window.playerPosition = value; }
               getPlayerState() { return window.playerState; }
               playVideo() { window.playerState = 1; }
               pauseVideo() { window.playerState = 2; }
@@ -43,7 +42,6 @@ describe('mobile clip workflow', () => {
             }};
             createRoot(document.getElementById('root')).render(<ClipWorkflowTab />);`;
           if (id === '\0mock-youtube') return 'export const loadYouTubeApi = () => Promise.resolve();';
-          if (id === '\0mock-chzzk') return 'export default function ChzzkPlayer() { return null; }';
         },
       }],
       build: { write: false, minify: false, rollupOptions: { input: 'workflow-fixture', output: { inlineDynamicImports: true } } },
@@ -58,13 +56,28 @@ describe('mobile clip workflow', () => {
   }, 60000);
   afterAll(async () => { await browser?.close(); });
 
-  async function fixture(width = 390, unmatched: boolean | 'all' = false) {
+  async function fixture(width = 390, unmatched: boolean | 'all' = false, mockNativeVideo = false) {
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     page.setDefaultTimeout(5000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    if (mockNativeVideo) await page.addInitScript(() => {
+      let position = 0;
+      let rejectPlay: ((error: DOMException) => void) | undefined;
+      const media = HTMLMediaElement.prototype;
+      Object.defineProperty(media, 'currentTime', { get: () => position, set: (value: number) => { position = value; } });
+      media.play = function () {
+        this.dispatchEvent(new Event('play'));
+        return new Promise<void>((_, reject) => { rejectPlay = reject; });
+      };
+      media.pause = function () {
+        rejectPlay?.(new DOMException('The play() request was interrupted by a call to pause().', 'AbortError'));
+        rejectPlay = undefined;
+        this.dispatchEvent(new Event('pause'));
+      };
+    });
     const song = { id: 'song', artist: '가수', title: '곡', clipDuration: 240 };
-    const items: WorkflowItem[] = Array.from({ length: 24 }, (_, index) => ({ id: `item-${index}`, platform: 'youtube', videoId: 'video', videoUrl: 'https://www.youtube.com/watch?v=video', videoTitle: '모바일 작업 영상', date: '2026-10-09', artist: '가수', songTitle: `곡 ${index + 1}`, startTimeSeconds: 10 + index * 300, endTimeSeconds: 250 + index * 300, matchedSongId: 'song', isRelevant: true, isExcluded: false, isTimeVerified: false, commentAuthor: '작성자' }));
+    const items: WorkflowItem[] = Array.from({ length: 24 }, (_, index) => ({ id: `item-${index}`, platform: mockNativeVideo ? 'chzzk' : 'youtube', videoId: 'video', videoUrl: 'https://www.youtube.com/watch?v=video', videoTitle: '모바일 작업 영상', date: '2026-10-09', artist: '가수', songTitle: `곡 ${index + 1}`, startTimeSeconds: 10 + index * 300, endTimeSeconds: 250 + index * 300, matchedSongId: 'song', isRelevant: true, isExcluded: false, isTimeVerified: false, commentAuthor: '작성자' }));
     items[23] = { ...items[23], videoId: 'other-video', videoTitle: '다른 작업 영상', videoUrl: 'https://www.youtube.com/watch?v=other-video' };
     if (unmatched) items[0] = { ...items[0], artist: '미등록 가수', songTitle: '미등록 노래', matchedSongId: undefined };
     if (unmatched === 'all') {
@@ -79,6 +92,8 @@ describe('mobile clip workflow', () => {
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script type="module">${javascript}</script></body></html>` });
       let data: unknown = {};
       if (url.pathname.endsWith('/songs')) data = { songs: [song] };
+      else if (url.pathname.endsWith('/chzzk-hls')) data = { streamType: 'mp4', streamUrl: '/mock.mp4', duration: 7200 };
+      else if (url.pathname === '/mock.mp4') return route.fulfill({ status: 204 });
       else if (url.pathname.endsWith('/videos')) data = { videos: Array.from({ length: 30 }, (_, index) => ({ platform: url.searchParams.get('platform'), videoId: index ? `video-${index}` : 'video', title: index ? `다른 영상 ${index}` : '모바일 작업 영상', date: '2026-10-09', timelineCommentCount: 1, parsedCount: index === 28 ? 0 : 24, matchedCount: index === 27 || index === 28 ? 0 : 24, verifiedCount: 0, clipCount: index === 29 ? 24 : 2 })) };
       else if (url.pathname.endsWith('/video')) data = { comments: [], items, existingClips: [] };
       else if (url.pathname.endsWith('/song-statuses')) data = { statuses: [{ songId: 'song', occurrences: 24, clips: 2 }] };
@@ -122,6 +137,49 @@ describe('mobile clip workflow', () => {
   async function scrollContainers(page: Page) {
     return page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('*')).filter((element) => element.getClientRects().length && ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1).length);
   }
+
+  it('plays both preview edges after a delayed seek and stops at the new boundary', async () => {
+    const { page, errors } = await fixture(1280);
+    type Player = { playerPosition: number; playerState: number; deferSeek: boolean; pendingSeek: number };
+    const seek = (position: number) => page.evaluate((value) => { (window as unknown as Player).playerPosition = value; }, position);
+    await seek(100);
+    await page.getByText('00:01:40.0', { exact: true }).waitFor();
+    await page.evaluate(() => { (window as unknown as Player).deferSeek = true; });
+    for (const [label, from, to] of [['시작부터', 10, 20], ['끝 직전', 240, 250]] as const) {
+      await page.getByRole('button', { name: `${label} 10초 듣기`, exact: true }).click();
+      await page.waitForFunction(() => (window as unknown as Player).playerState === 1);
+      // Until YouTube reports the new position, even a time past the new end must not stop playback.
+      await seek(to + 60);
+      await page.getByText(to === 20 ? '00:01:20.0' : '00:05:10.0', { exact: true }).waitFor();
+      expect(await page.evaluate(() => (window as unknown as Player).playerState)).toBe(1);
+      expect(await page.evaluate(() => (window as unknown as Player).pendingSeek)).toBe(from);
+      await seek(from);
+      await page.getByText(from === 10 ? '00:00:10.0' : '00:04:00.0', { exact: true }).waitFor();
+      await seek(to);
+      await page.waitForFunction(() => (window as unknown as Player).playerState === 2);
+    }
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 30000);
+
+  it('starts a native preview despite a stale displayed time and handles interrupted play', async () => {
+    const { page, errors } = await fixture(1280, false, true);
+    const video = page.locator('video[src]');
+    await video.evaluate((element: HTMLVideoElement) => element.dispatchEvent(new Event('loadedmetadata')));
+    await video.evaluate((element: HTMLVideoElement) => {
+      element.currentTime = 100;
+      element.dispatchEvent(new Event('timeupdate'));
+    });
+    await page.getByText('00:01:40.0', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '시작부터 10초 듣기', exact: true }).click();
+    const pause = page.getByTitle('일시정지', { exact: true });
+    await pause.waitFor();
+    expect(await video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBe(10);
+    await pause.click();
+    await page.getByTitle('재생', { exact: true }).waitFor();
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 30000);
 
   it('uses one scroller, restores the list, keeps the player and waits for saves', async () => {
     const { page, errors, control } = await fixture();

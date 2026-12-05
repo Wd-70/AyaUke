@@ -19,7 +19,7 @@ import {
   BookmarkIcon,
 } from "@heroicons/react/24/outline";
 import { type EditPlayerAdapter, formatTime, captureTime } from "./clip-types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RangeControls from '@/components/clip/range/RangeControls';
 
 
@@ -30,6 +30,9 @@ interface ClipTimeEditorProps {
   adapter: EditPlayerAdapter | null;
   currentTime: number;
   isPlaying: boolean;
+  /** 같은 플레이어에서 다른 항목으로 이동해도 이전 미리듣기가 남지 않게 한다. */
+  previewId: string;
+  active?: boolean;
   /** 곡의 현재 기본 클립 길이 (표시용) */
   songClipDuration?: number | null;
   /** "이 길이를 곡 기본값으로" 클릭 시 (관리자) */
@@ -46,22 +49,43 @@ export default function ClipTimeEditor({
   adapter,
   currentTime,
   isPlaying,
+  previewId,
+  active = true,
   songClipDuration,
   onSetDefaultDuration,
   savingDefault = false,
   mobileControls = false,
 }: ClipTimeEditorProps) {
   const [seekStep, setSeekStep] = useState(1);
-  const [previewEnd, setPreviewEnd] = useState<number | null>(null);
+  const previewRef = useRef<{ from: number; to: number; started: boolean } | null>(null);
+  useEffect(() => () => { previewRef.current = null; }, [adapter, previewId, active]);
   useEffect(() => {
-    if (previewEnd !== null && currentTime >= previewEnd) { adapter?.pause(); setPreviewEnd(null); }
-  }, [currentTime, previewEnd, adapter]);
+    const preview = previewRef.current;
+    if (!active || !adapter || !preview) return;
+    // currentTime은 화면 갱신용이다. 이전 위치가 남거나 플랫폼 시킹이 비동기일 수 있다.
+    const position = adapter.getCurrentTime();
+    if (!preview.started) {
+      const startTolerance = Math.min(2, (preview.to - preview.from) / 2);
+      if (position < preview.from - 0.25 || position > preview.from + startTolerance) return;
+      preview.started = true;
+    }
+    if (position >= preview.to) {
+      previewRef.current = null;
+      adapter.pause();
+    }
+  }, [currentTime, isPlaying, adapter, active]);
   const duration = endTime != null && endTime > startTime ? endTime - startTime : null;
 
   const seekRelative = (delta: number) => {
-    setPreviewEnd(null);
+    previewRef.current = null;
     if (!adapter) return;
     adapter.seekTo(Math.max(0, adapter.getCurrentTime() + delta));
+  };
+
+  const togglePlayback = () => {
+    previewRef.current = null;
+    if (isPlaying) adapter?.pause();
+    else adapter?.play();
   };
 
   const seekButton =
@@ -74,9 +98,11 @@ export default function ClipTimeEditor({
     <div className={`space-y-3 ${mobileControls ? '[&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11' : ''}`}>
       <RangeControls value={{ startTime, endTime: endTime ?? null }} onChange={onChange}
         capture={adapter ? () => captureTime(adapter.getCurrentTime()) : undefined}
-        preview={adapter ? edge => {
+        preview={adapter && active ? edge => {
           const from = edge === 'start' ? startTime : Math.max(startTime, (endTime ?? startTime) - 10);
-          setPreviewEnd(Math.min(endTime ?? from + 10, from + 10)); adapter.seekTo(from); adapter.play();
+          adapter.seekTo(from);
+          previewRef.current = { from, to: Math.min(endTime ?? from + 10, from + 10), started: adapter.getCurrentTime() === from };
+          adapter.play();
         } : undefined} />
       {/* 현재 시간 + 재생 컨트롤 */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-3">
@@ -90,7 +116,7 @@ export default function ClipTimeEditor({
         {mobileControls && <div className="w-full space-y-2">
           <div className="grid grid-cols-3 gap-2">
             <button type="button" className={seekButton} disabled={!adapter} onClick={() => seekRelative(-seekStep)} aria-label={`${seekStep}초 뒤로`}>− {seekStep}초</button>
-            <button type="button" disabled={!adapter} onClick={() => isPlaying ? adapter?.pause() : adapter?.play()} className="rounded-lg bg-light-accent dark:bg-dark-accent text-white disabled:opacity-40" aria-label={isPlaying ? '일시정지' : '재생'}>{isPlaying ? '일시정지' : '재생'}</button>
+            <button type="button" disabled={!adapter} onClick={togglePlayback} className="rounded-lg bg-light-accent dark:bg-dark-accent text-white disabled:opacity-40" aria-label={isPlaying ? '일시정지' : '재생'}>{isPlaying ? '일시정지' : '재생'}</button>
             <button type="button" className={seekButton} disabled={!adapter} onClick={() => seekRelative(seekStep)} aria-label={`${seekStep}초 앞으로`}>+ {seekStep}초</button>
           </div>
           <label className="flex items-center justify-between gap-2 text-sm text-light-text dark:text-dark-text">이동 간격
@@ -116,7 +142,7 @@ export default function ClipTimeEditor({
           </div>
           <button
             type="button"
-            onClick={() => (isPlaying ? adapter?.pause() : adapter?.play())}
+            onClick={togglePlayback}
             disabled={!adapter}
             className="p-2 rounded-full bg-light-accent dark:bg-dark-accent text-white hover:shadow-md disabled:opacity-40 transition-all"
             title={isPlaying ? "일시정지" : "재생"}

@@ -355,6 +355,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               preview={adapter ? time => { adapter.seekTo(time); adapter.play(); } : undefined}
               onSaved={saved => { const next = { ...displayClip, ...saved } as ClipData; setDisplayClip(next); verify.setVerified(true); onChanged(); }} />
             <ClipTimeEditor
+              previewId={clip._id}
               startTime={editData.startTime}
               endTime={editData.endTime}
               onChange={(patch) => setEditData((prev) => ({ ...prev, ...patch }))}

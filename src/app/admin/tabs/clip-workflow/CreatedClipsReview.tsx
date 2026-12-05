@@ -293,6 +293,8 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                     void onChanged?.();
                   }} />
                 <ClipTimeEditor
+                  previewId={selected._id}
+                  active={!mobile || editing}
                   mobileControls={mobile}
                   startTime={editData.startTime}
                   endTime={editData.endTime}
