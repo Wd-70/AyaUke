@@ -50,6 +50,18 @@ export interface MvFrame {
 export interface MvClipContext {
   /** 부른 날짜 (KST, YYYY.MM.DD) */
   sungDateLabel: string | null;
+  /** 이 클립 방송의 아바타 자리 — 방송마다 배치·오버레이가 달라 클립별로 정한다(approved-clips.json). 없으면 작품 기본값 */
+  footage?: MvFootageRegion;
+}
+
+/** 원본 방송 화면에서 잘라 쓸 영역. 모두 화면 너비/높이 비율(0~1) */
+export interface MvFootageRegion {
+  /** 잘라도 되는 가로 범위(채팅창·후원 알림·곡 제목 글자 제외) 시작과 너비 */
+  x: number;
+  w: number;
+  /** 자르기 중심(얼굴) */
+  faceX: number;
+  faceY: number;
 }
 
 export interface MvRenderer {

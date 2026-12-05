@@ -323,10 +323,11 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const zoom = opts.zoom ?? 1;
-    const regionX = vw * 0.285;
-    const regionW = vw * 0.555;
-    const faceX = vw * 0.555;
-    const faceY = vh * 0.42;
+    const region = clip.footage ?? { x: 0.285, w: 0.555, faceX: 0.555, faceY: 0.42 };
+    const regionX = vw * region.x;
+    const regionW = vw * region.w;
+    const faceX = vw * region.faceX;
+    const faceY = vh * region.faceY;
     const aspect = w / h;
     let sw: number;
     let sh: number;

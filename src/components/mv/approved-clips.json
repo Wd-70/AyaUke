@@ -3,7 +3,12 @@
     "title": "사무라이 하트",
     "duration": 192,
     "clips": [
-      { "shareId": "z1baTcmHs8WJ", "startTime": 9725, "endTime": 9917, "note": "기준 클립 (2026.08.26)" }
+      { "shareId": "z1baTcmHs8WJ", "startTime": 9725, "endTime": 9917, "note": "기준 클립 (2026.08.26)" },
+      {
+        "shareId": "FWrKFFeyqMAL", "startTime": 18557, "endTime": 18749, "offset": 0.26,
+        "footage": { "x": 0.39, "w": 0.42, "faceX": 0.61, "faceY": 0.42 },
+        "note": "2026.07.12 — 같은 반주·편곡(소리 맞대기 결과 0.26초 빠름, 전 구간 ±0.03초). 흰 세일러 의상·마이크, 아바타가 오른쪽으로 치우쳐 있고 왼쪽 위 곡 제목 글자·오른쪽 위 후원 알림을 피해 자른다"
+      }
     ],
     "rejected": [
       { "shareId": "PXGATNnFGwXq", "reason": "4인 합방 — 솔로 커버 아님 (2025.06.22)" }

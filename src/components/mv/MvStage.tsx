@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowsPointingOutIcon, FilmIcon } from '@heroicons/react/24/outline';
 import ClipPlayer, { type ClipPlayerHandle } from '@/components/clip/ClipPlayer';
 import type { VideoPlatform } from '@/shared/utils/video-url';
-import { loadMv } from './registry';
+import { loadMv, mvClipSettings } from './registry';
 import type { MvLyricLine, MvRenderer, MvSection, MvWork } from './types';
 
 export interface MvStageProps {
@@ -44,9 +44,10 @@ const MAX_CANVAS_WIDTH = 1920;
 /**
  * MV 무대: 원본 클립(ClipPlayer)이 소리를 내고, 캔버스는 그 재생 시각에 맞춰 그린다.
  * 클립 시작 시각이 MV의 t=0이다(클립 범위가 곡에 정확히 맞춰져 있다는 전제).
+ * 기준 클립과 조금 어긋난 클립은 approved-clips.json의 offset만큼 옮긴다(MV 시각 = 클립 시각 + offset).
  * 디버그용 쿼리: ?t=40 (그 시각 정지 화면) / ?preview=38 (소리 없이 그 시각부터 재생) / ?debug=1
  * 영상 내보내기: ?export=1920 — 캔버스를 그 너비(16:9)로 고정하고 원본 플레이어 없이 window.__mvExport로 한 장씩 그린다
- * (scripts/mv/export.mjs가 쓴다).
+ * (scripts/mv/export.mjs가 쓴다). 내보내기가 넘기는 시각은 클립 시각이다(소리·원본 화면과 같은 축) — offset은 여기서 더한다.
  * 같은 모드에서 window.__mvExport.thumbnail(라이브2D)로 유튜브 썸네일도 그린다(scripts/mv/thumb.mjs).
  */
 const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip, lyrics, cues }, ref) {
@@ -55,6 +56,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
   const previewT = params.get('preview');
   const debug = params.get('debug') === '1';
   const exportWidth = Number(params.get('export')) || null;
+  const { offset, footage: footageRegion } = mvClipSettings(clip);
 
   const [work, setWork] = useState<MvWork | null>(null);
   const [ready, setReady] = useState(false);
@@ -78,7 +80,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
           w.fonts.map((f) => document.fonts.load(`40px ${f.family}`, f.text).catch(() => [])),
         );
         if (cancelled) return;
-        rendererRef.current = w.createRenderer({ sungDateLabel: clip.sungDateLabel });
+        rendererRef.current = w.createRenderer({ sungDateLabel: clip.sungDateLabel, footage: footageRegion });
         setWork(w);
         setReady(true);
       })
@@ -104,16 +106,16 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
   useImperativeHandle(ref, () => ({
     getTime: () => {
       const abs = playerRef.current?.getCurrentTime?.();
-      return typeof abs === 'number' && Number.isFinite(abs) ? abs - clip.startTime : null;
+      return typeof abs === 'number' && Number.isFinite(abs) ? abs - clip.startTime + offset : null;
     },
     seek: (t) => {
       startedRef.current = true;
-      playerRef.current?.seekTo?.(clip.startTime + Math.max(0, t));
+      playerRef.current?.seekTo?.(clip.startTime + Math.max(0, t - offset));
     },
     play: () => playerRef.current?.play(),
     pause: () => playerRef.current?.pause(),
     isPlaying: () => playerRef.current?.isPlaying() ?? false,
-  }), [clip.startTime]);
+  }), [clip.startTime, offset]);
 
   // 캔버스 해상도 = 표시 크기 × DPR (상한 1920px). 내보내기는 지정한 크기로 고정
   useEffect(() => {
@@ -155,13 +157,13 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     const r = rendererRef.current;
     hook.__mvExport = {
       duration: work.duration,
-      render: (t, footage) => rendererRef.current?.render(ctx, { t, footage }),
+      render: (t, footage) => rendererRef.current?.render(ctx, { t: Math.max(0, t + offset), footage }),
       thumbnail: r?.thumbnail ? (portrait) => r.thumbnail?.(ctx, portrait) : null,
     };
     return () => {
       delete hook.__mvExport;
     };
-  }, [exportWidth, ready, work]);
+  }, [exportWidth, ready, work, offset]);
 
   // 렌더 루프
   useEffect(() => {
@@ -193,7 +195,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
         if (t > work.duration) t = null;
       } else if (startedRef.current) {
         const abs = playerRef.current?.getCurrentTime?.();
-        if (typeof abs === 'number' && Number.isFinite(abs)) t = abs - clip.startTime;
+        if (typeof abs === 'number' && Number.isFinite(abs)) t = Math.max(0, abs - clip.startTime + offset);
       }
       const footage = playerBoxRef.current?.querySelector('video') ?? null;
       rendererRef.current?.render(ctx, { t, footage });
@@ -211,7 +213,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
       delete hook.__mvDuration;
       delete hook.__mvScenes;
     };
-  }, [ready, work, freezeT, previewT, clip.startTime, exportWidth]);
+  }, [ready, work, freezeT, previewT, clip.startTime, exportWidth, offset]);
 
   const onPlayingChange = useCallback((playing: boolean) => {
     if (playing) startedRef.current = true;
