@@ -85,3 +85,29 @@ export function drawPortrait(c: Ctx, portrait: CanvasImageSource, lay: PortraitL
   c.drawImage(washCv, 0, 0);
   c.restore();
 }
+
+// ── 채널 꼬리표 ──────────────────────────────────────
+// 모든 MV 썸네일에 같은 노란 꼬리표. 글꼴은 작품의 영문 디스플레이 글꼴(둘 다 Dela Gothic One).
+export const CHANNEL_TAG = 'AyaUke MV';
+
+/** (x, y)는 꼬리표 왼쪽 위(align 'left') 또는 위 가운데(align 'center') */
+export function drawChannelTag(c: Ctx, family: string, x: number, y: number, align: 'left' | 'center' = 'left') {
+  const px = c.getTransform().a;
+  c.save();
+  c.font = `400 25px ${family}`;
+  c.textBaseline = 'middle';
+  c.textAlign = 'left';
+  const h = 44;
+  const tw = c.measureText(CHANNEL_TAG).width + 40;
+  c.translate(align === 'center' ? x - tw / 2 : x, y);
+  c.fillStyle = '#ffe14a';
+  c.shadowColor = 'rgba(255,225,74,0.5)';
+  c.shadowBlur = 16 * px;
+  c.beginPath();
+  c.roundRect(0, 0, tw, h, 8);
+  c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = '#0b0910';
+  c.fillText(CHANNEL_TAG, 20, 23);
+  c.restore();
+}

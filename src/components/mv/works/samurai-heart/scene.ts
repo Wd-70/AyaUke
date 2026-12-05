@@ -9,7 +9,7 @@ import {
   setFont, smooth, splatter,
 } from '../../engine';
 import { drawAya } from '../../aya';
-import { drawPortrait } from '../../thumb-portrait';
+import { drawChannelTag, drawPortrait } from '../../thumb-portrait';
 import { type Hair, type PedestrianStyle, drawFan, drawPedestrian, pickPedestrianStyle } from '../../people';
 import { ENVELOPE } from './envelope';
 import {
@@ -1774,21 +1774,8 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
     c.fillText('SPYAIR', tx + 4, 456);
     c.shadowBlur = 0;
 
-    // 꼬리표 — 시리즈 공통(踊 썸네일과 같은 노란 표)
-    setFont(c, 25, fonts.display);
-    const tag = 'AyaUke CLIP MV';
-    const tw = c.measureText(tag).width + 40;
-    c.translate(tx + 4, 500);
-    c.fillStyle = '#ffe14a';
-    c.shadowColor = 'rgba(255,225,74,0.5)';
-    c.shadowBlur = 16 * px;
-    c.beginPath();
-    c.roundRect(0, 0, tw, 44, 8);
-    c.fill();
-    c.shadowBlur = 0;
-    c.fillStyle = '#0b0910';
-    c.fillText(tag, 20, 23);
     c.restore();
+    drawChannelTag(c, fonts.display, tx + 4, 500);
   }
 
   // ── 메인 ────────────────────────────────────────────

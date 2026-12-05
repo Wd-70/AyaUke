@@ -2,7 +2,7 @@
 // 왼쪽엔 MV를 여닫는 분홍 네온 「踊」. 라이브2D는 scripts/mv/thumb.mjs가 원본 프레임에서 배경을 지워 넘긴다.
 import { hash, setFont } from '../../engine';
 import { rgba } from '../../paint';
-import { drawPortrait } from '../../thumb-portrait';
+import { drawChannelTag, drawPortrait } from '../../thumb-portrait';
 import { BG, type Ctx, H, NEON, PARTY, W, cone, glow } from './kit';
 import { AYA_LIT, POSE, fan, figure } from './pose';
 import type { SceneFonts } from './scene';
@@ -137,21 +137,6 @@ export function drawThumb(c: Ctx, fonts: SceneFonts, portrait: CanvasImageSource
   c.fillText('Ado', tx, 492);
   c.shadowBlur = 0;
 
-  // 꼬리표
-  setFont(c, 25, fonts.display, 400);
-  const tag = 'AyaUke CLIP MV';
-  const tw = c.measureText(tag).width + 40;
-  c.save();
-  c.translate(tx - tw / 2, 532);
-  c.fillStyle = NEON.yellow;
-  c.shadowColor = rgba(NEON.yellow, 0.6);
-  c.shadowBlur = 16 * px;
-  c.beginPath();
-  c.roundRect(0, 0, tw, 44, 8);
-  c.fill();
-  c.shadowBlur = 0;
-  c.fillStyle = '#0b0910';
-  c.textAlign = 'left';
-  c.fillText(tag, 20, 23);
-  c.restore();
+  // 채널 꼬리표
+  drawChannelTag(c, fonts.display, tx, 532, 'center');
 }
