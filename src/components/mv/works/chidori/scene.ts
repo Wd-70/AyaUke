@@ -8,6 +8,7 @@ import { COL, type Ctx, DEFAULT_FOOTAGE, H, type Kit, type SceneFn, type SceneFr
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
 import { scenes3 } from './scenes3';
+import { scenes4 } from './scenes4';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTime, scenesOf } from './timeline';
 
 export { W, H };
@@ -67,7 +68,7 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
   };
 
   // 장면 그리기는 구간별 파일(scenes1~)로 채운다 — 없으면 콘티
-  const DRAW: Partial<Record<string, SceneFn>> = { ...scenes1(kit), ...scenes2(kit), ...scenes3(kit) };
+  const DRAW: Partial<Record<string, SceneFn>> = { ...scenes1(kit), ...scenes2(kit), ...scenes3(kit), ...scenes4(kit) };
 
   function drawScene(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
     const f: SceneFrame = {

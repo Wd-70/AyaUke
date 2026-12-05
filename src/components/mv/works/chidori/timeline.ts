@@ -109,12 +109,12 @@ export const SCENES: SceneDef[] = [
   { id: 'twoPaths', at: [25, 0], what: '내려다본 땅에 지그재그 선 두 개가 얽히며 가고, 흰 꽃보라가 덮음', shot: '높은 부감', tech: ['선화', '입자'], tone: 'reed' },
   { id: 'youAlive', at: [26, 0], what: '두 선이 나란히 · 반주가 멈춘 2초엔 꽃잎이 아주 천천히 떠 있음', shot: '위에서, 천천히 줌아웃', tech: ['입자'], tone: 'reed' },
   // 후렴 2 — 흐렸다 갬
-  { id: 'windCalls2', at: 'chorus2', what: '8번과 같은 올려다보는 구도, 흐린 회청 하늘', shot: '낮은 각도', tech: ['실루엣'], tone: 'cloudy' },
-  { id: 'sunPatches', at: [28, 0], what: '구름 사이 빛 조각들이 땅에 떨어짐(줄 없이 둥근 빛 자국)', shot: '와이드', tech: ['빛'], tone: 'cloudy' },
-  { id: 'puddle', at: [29, 0], what: '물웅덩이에 원본 아야 영상, 빗방울 파문 · 최고음에 큰 빗방울', shot: '바로 위, 웅덩이', tech: ['영상', '반사'], tone: 'cloudy' },
-  { id: 'umbrella', at: [30, 0], what: '우산을 돌리며 빙그르 — 11번과 반대로 기울어지는 카메라', shot: '정면, 반대로 기울임', tech: ['선화'], tone: 'cloudy' },
+  { id: 'windCalls2', at: 'chorus2', what: '8번과 같은 올려다보는 구도, 흐린 회청 하늘', shot: '낮은 각도', tech: ['실루엣'], tone: 'cloudy', capTone: 'paper' },
+  { id: 'sunPatches', at: [28, 0], what: '구름 사이 빛 조각들이 땅에 떨어짐(줄 없이 둥근 빛 자국)', shot: '와이드', tech: ['빛'], tone: 'cloudy', capTone: 'paper' },
+  { id: 'puddle', at: [29, 0], what: '물웅덩이에 원본 아야 영상, 빗방울 파문 · 최고음에 큰 빗방울', shot: '바로 위, 웅덩이', tech: ['영상', '반사'], tone: 'cloudy', capTone: 'paper' },
+  { id: 'umbrella', at: [30, 0], what: '우산을 돌리며 빙그르 — 11번과 반대로 기울어지는 카메라', shot: '정면, 반대로 기울임', tech: ['선화'], tone: 'cloudy', capTone: 'paper' },
   { id: 'upsideDown', at: [31, 0], what: '웅덩이에 거꾸로 비친 구름과 나무', shot: '위에서, 거꾸로', tech: ['반사'], tone: 'cloudy' },
-  { id: 'clearRun', at: [33, 0], what: '비 그침, 젖은 땅이 반짝이고 바람 쪽으로 달림', shot: '옆, 반대 방향', tech: ['스미어'], tone: 'sky' },
+  { id: 'clearRun', at: [33, 0], what: '비 그침, 젖은 땅이 반짝이고 바람 쪽으로 달림', shot: '옆, 반대 방향', tech: ['스미어'], tone: 'sky', capTone: 'paper' },
   { id: 'orchidMoon', at: [34, 0], what: '흰 난초 꽃잎 하나가 선으로 그려지고 그 꽃잎이 낮달이 됨', shot: '클로즈업 → 하늘', tech: ['선화'], tone: 'sky' },
   // 간주 2 — 가장 고요
   { id: 'wisteria', at: 91, what: '등나무 보라 저녁빛, 늘어진 등나무 아래 쉬는 아야 · 무음 끝에 꽃송이가 살짝 흔들림', shot: '등나무 아래, 정면', tech: ['실루엣'], tone: 'wisteria' },
