@@ -5,6 +5,7 @@ import { type FrostSeg, drawFrost, fallingPetal, frostSegments, stampFlower, ste
 import { girl, personBack } from './figure';
 import { dust, petalfall, snowfall } from './fx';
 import { COL, type Ctx, H, type Kit, type SceneFn, W, cam, chunkT, glow, span01, vgrad } from './kit';
+import { BEAT_PERIOD, BEAT_PHASE, INTRO } from './timeline';
 
 type Pt = [number, number];
 
@@ -118,10 +119,13 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
   let frost: FrostSeg[] | null = null;
 
   return {
-    // 00 서리 낀 유리창 — 결정이 자라고, 너머로 흐린 노란 점. 제목
+    // 00 서리 낀 유리창 — 전주 무음엔 밤 유리(너머로 눈), 첫 음부터 한 마디 동안 새벽빛이 들며 결정이 음마다 자라고,
+    // 너머로 흐린 노란 점. 둘째 마디 첫 박에 제목, 높은 음이 들어오면 결정 끝이 반짝인다
     frost(c, f) {
       const { t } = f;
       frost ??= frostSegments(W, H, 7, 18);
+      const dawn = smooth(span01(t, INTRO.music, INTRO.bar2));
+      const sun = smooth(span01(t, INTRO.music + 1.4, INTRO.shimmer));
       cam(c, 1 + f.k * 0.05, W / 2, H / 2, () => {
         c.drawImage(
           washBackdrop('k-frost-out', W, H, '#cdd7e2', [
@@ -132,16 +136,56 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
           0,
           0,
         );
-        glow(c, 870, 440, 130, 'rgba(236,196,96,0.85)', 0.7 + 0.1 * Math.sin(t));
-        glow(c, 870, 440, 52, 'rgba(255,226,140,0.9)', 0.55);
+        if (dawn < 1) {
+          c.fillStyle = `rgba(14,20,33,${0.84 * (1 - dawn)})`;
+          c.fillRect(0, 0, W, H);
+        }
+        // 유리 너머의 눈 — 무음 동안 보이던 것이 밝아지며 안개 속으로 묻힌다
+        snowfall(c, t + 60, { count: 34, seed: 31, speed: [12, 30], size: [1.4, 3.6], wind: 7, alpha: 0.55 * (1 - 0.75 * dawn), blur: true });
+        glow(c, 870, 440, 130, 'rgba(236,196,96,0.85)', (0.7 + 0.1 * Math.sin(t)) * sun);
+        glow(c, 870, 440, 52, 'rgba(255,226,140,0.9)', 0.55 * sun);
       });
       const fog = c.createRadialGradient(W / 2, H / 2, 160, W / 2, H / 2, 760);
       fog.addColorStop(0, 'rgba(240,245,250,0.15)');
       fog.addColorStop(1, 'rgba(240,245,250,0.78)');
+      c.globalAlpha = 0.25 + 0.75 * dawn;
       c.fillStyle = fog;
       c.fillRect(0, 0, W, H);
-      // 장면 끝까지 자란다(감속해서 멈추지 않게 끝 무렵에도 속도가 남음)
-      drawFrost(c, frost, 1 - Math.pow(1 - span01(t, 0.2, f.span.end + 1.5), 2), 'rgba(255,255,255,0.92)');
+      c.globalAlpha = 1;
+      // 결정 — 무음엔 씨앗만, 전주 음마다 한 뼘씩(절반), 나머지는 장면 끝까지 꾸준히(감속해서 멈추지 않게)
+      const notes = INTRO.notes.reduce((s, o) => s + easeOutCubic(clamp((t - o) / 0.7)), 0) / INTRO.notes.length;
+      const steady = 1 - Math.pow(1 - span01(t, INTRO.music, f.span.end + 1.5), 2);
+      const p = 0.03 + 0.97 * (0.5 * notes + 0.5 * steady);
+      drawFrost(c, frost, p, 'rgba(255,255,255,0.92)', 0.55 + 0.45 * dawn);
+      // 높은 음 — 다 자란 결정 끝이 8분음표마다 반짝이고, 첫 가사로 갈수록 세진다
+      // (곡 전체로 정규화한 고역 음량은 전주에선 0에 가까워 박 격자로 맞춘다)
+      const sh = span01(t, INTRO.shimmer - 0.3, INTRO.shimmer + 0.6);
+      if (sh > 0) {
+        const half = BEAT_PERIOD / 2;
+        const ph = (((t - BEAT_PHASE - kit.cues().beatOffset) % half) + half) % half;
+        const hi = Math.exp(-ph * 7) * (0.45 + 0.55 * span01(t, INTRO.shimmer, 8.2));
+        c.save();
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.3;
+        c.lineCap = 'round';
+        for (let i = 0; i < frost.length; i += 17) {
+          const s = frost[i];
+          if (s.b1 > p) continue;
+          const tw = 0.5 + 0.5 * Math.sin(t * 5.3 + hash(i) * TAU);
+          const a = sh * clamp(hi * 1.6) * tw;
+          if (a < 0.05) continue;
+          const r = 3 + 5 * a;
+          c.globalAlpha = a;
+          c.beginPath();
+          c.moveTo(s.x1 - r, s.y1);
+          c.lineTo(s.x1 + r, s.y1);
+          c.moveTo(s.x1, s.y1 - r);
+          c.lineTo(s.x1, s.y1 + r);
+          c.stroke();
+          glow(c, s.x1, s.y1, r * 2.2, 'rgba(255,255,255,0.9)', a * 0.6);
+        }
+        c.restore();
+      }
 
       // 제목 — 유리에 김이 서리듯
       const C = kit.cues();

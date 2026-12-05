@@ -9,7 +9,7 @@ import { COL, type Ctx, H, type Kit, type SceneFn, type SceneFrame, W } from './
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
 import { scenes3 } from './scenes3';
-import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, cutWithin, scenesOf } from './timeline';
+import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, INTRO, LYRICS, type SceneSpan, type Tone, cutWithin, scenesOf } from './timeline';
 
 export { W, H };
 
@@ -362,7 +362,8 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
         main.fillStyle = '#fffaf0';
         main.fillRect(0, 0, main.canvas.width, main.canvas.height);
       }
-      const fade = Math.max(1 - clamp(t / 0.6), clamp((t - C.outro) / 2));
+      // 클립 시작(전주 앞 무음)에서 검은색이 걷힌다 — 9/2는 −6.5, 8/13은 −6.29에서 시작하니 가장 이른 시작 기준
+      const fade = Math.max(1 - clamp((t - (INTRO.lead + 0.1)) / 0.9), clamp((t - C.outro) / 2));
       if (fade > 0) {
         main.globalAlpha = fade;
         main.fillStyle = '#000';
