@@ -24,7 +24,7 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 | 1. 클립 고르기 | 그 곡의 클립 중 솔로인지, 길이, 화면(의상·배경·구도)을 직접 보고 기준 클립을 정한다. 같은 곡 다른 클립에 적용할 후보는 `npm run mv:candidates` | `approved-clips.json`에 `draft: true`로 등록 |
 | 2. 오디오·분리·분석 | `fetch_audio.py` → `separate.py` → `analyze.py` (아래 표) | `envelope.ts`, `analysis.json`, 박·구간·음높이 요약 |
 | 3. 큰 박 확인 | 아래 '큰 박' — 마디 첫 박이 맞는지 킥과 강한 말로 확인 | `BEAT_PHASE` |
-| 4. 인물 자료 | 그 클립 화면을 캡처해 의상·머리 모양을 본다. **사용자에게 전신 그림이 있는지 묻는다**(얼굴만 나오는 방송 화면으로는 옷을 알 수 없다) | PLAN.md '인물' |
+| 4. 인물 자료 | 그 클립 화면을 캡처해 의상·머리 모양을 본다. 전신 그림은 `D:\cache\ayauke-mv\ref\aya-fullbody\`(`fullbody-hq.jpg` 흰 바탕 989×2048 — 기본, `ref.png` 등나무 방 배경 작은 판) — 흰 오프숄더 세일러 원피스. **클립 의상이 이것과 다르면 사용자에게 그 의상 전신 그림을 묻고 같은 폴더에 둔다**(얼굴만 나오는 방송 화면으로는 옷을 알 수 없다) | PLAN.md '인물' |
 | 5. 연출 참고 보드 | `node scripts/mv/refs.mjs`(아래 '연출 참고') — 곡 분위기에 맞는 예시 6~8개를 보고 가져올 기법 3~5개를 고른다 | PLAN.md '참고한 연출' |
 
 | 명령 | 결과 (`D:\cache\ayauke-mv\work\<곡>\`) |
