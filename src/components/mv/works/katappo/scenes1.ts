@@ -157,24 +157,26 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       const steady = 1 - Math.pow(1 - span01(t, INTRO.music, f.span.end + 1.5), 2);
       const p = 0.03 + 0.97 * (0.5 * notes + 0.5 * steady);
       drawFrost(c, frost, p, 'rgba(255,255,255,0.92)', 0.55 + 0.45 * dawn);
-      // 높은 음 — 다 자란 결정 끝이 8분음표마다 반짝이고, 첫 가사로 갈수록 세진다
+      // 높은 음 — 다 자란 결정 끝 몇 군데가 2분음표(마디의 1·3박 — 전주의 센 음과 겹친다)마다 은은하게 반짝인다.
+      // 아직 도입이라 눈에 띄지 않게: 최대 불투명도 0.65(처음 시안의 2/3), 작게, 천천히 사그라든다. 박마다 반짝이는 자리가 바뀐다.
       // (곡 전체로 정규화한 고역 음량은 전주에선 0에 가까워 박 격자로 맞춘다)
       const sh = span01(t, INTRO.shimmer - 0.3, INTRO.shimmer + 0.6);
       if (sh > 0) {
-        const half = BEAT_PERIOD / 2;
-        const ph = (((t - BEAT_PHASE - kit.cues().beatOffset) % half) + half) % half;
-        const hi = Math.exp(-ph * 7) * (0.45 + 0.55 * span01(t, INTRO.shimmer, 8.2));
+        const unit = BEAT_PERIOD * 2;
+        const rel = t - BEAT_PHASE - kit.cues().beatOffset;
+        const n = Math.floor(rel / unit);
+        const ph = rel - n * unit;
+        const hi = Math.exp(-ph * 2.4) * (0.6 + 0.4 * span01(t, INTRO.shimmer, 8.2));
         c.save();
         c.strokeStyle = '#ffffff';
-        c.lineWidth = 1.3;
+        c.lineWidth = 1;
         c.lineCap = 'round';
         for (let i = 0; i < frost.length; i += 17) {
           const s = frost[i];
-          if (s.b1 > p) continue;
-          const tw = 0.5 + 0.5 * Math.sin(t * 5.3 + hash(i) * TAU);
-          const a = sh * clamp(hi * 1.6) * tw;
-          if (a < 0.05) continue;
-          const r = 3 + 5 * a;
+          if (s.b1 > p || hash(i * 7 + n * 131) > 0.4) continue;
+          const a = sh * hi * 0.65;
+          if (a < 0.03) continue;
+          const r = 2.5 + 3 * a;
           c.globalAlpha = a;
           c.beginPath();
           c.moveTo(s.x1 - r, s.y1);
@@ -182,7 +184,7 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
           c.moveTo(s.x1, s.y1 - r);
           c.lineTo(s.x1, s.y1 + r);
           c.stroke();
-          glow(c, s.x1, s.y1, r * 2.2, 'rgba(255,255,255,0.9)', a * 0.6);
+          glow(c, s.x1, s.y1, r * 2.4, 'rgba(255,255,255,0.9)', a * 0.5);
         }
         c.restore();
       }
