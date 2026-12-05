@@ -79,6 +79,9 @@ export default function SourceCheckDialog({ onClose, onApplied }: Props) {
   };
 
   const deadRows = useMemo(() => rows.filter((r) => r.status === "dead"), [rows]);
+  // 플랫폼이 답을 주지 않은 영상 — 직접 확인한 뒤 골라서 숨길 수 있게 한다(기본은 선택 안 함)
+  const unknownRows = useMemo(() => rows.filter((r) => r.status === "unknown"), [rows]);
+  const pickable = useMemo(() => [...deadRows, ...unknownRows], [deadRows, unknownRows]);
   const summary = useMemo(() => ({
     available: rows.filter((r) => r.status === "available").length,
     dead: rows.filter((r) => r.status === "dead").length,
@@ -89,10 +92,10 @@ export default function SourceCheckDialog({ onClose, onApplied }: Props) {
   const allSelected = deadRows.length > 0 && deadRows.every((r) => selected.has(keyOf(r)));
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(deadRows.map(keyOf)));
 
-  const selectedClips = deadRows.filter((r) => selected.has(keyOf(r))).reduce((s, r) => s + r.clips, 0);
+  const selectedClips = pickable.filter((r) => selected.has(keyOf(r))).reduce((s, r) => s + r.clips, 0);
 
   const apply = async () => {
-    const videos = deadRows.filter((r) => selected.has(keyOf(r))).map((r) => ({ platform: r.platform, videoId: r.videoId }));
+    const videos = pickable.filter((r) => selected.has(keyOf(r))).map((r) => ({ platform: r.platform, videoId: r.videoId }));
     if (videos.length === 0) return;
     setApplying(true); setApplyMsg(null);
     try {
@@ -195,19 +198,39 @@ export default function SourceCheckDialog({ onClose, onApplied }: Props) {
                   })}
                 </div>
               )}
-              {summary.unknown > 0 && (
-                <p className="mt-2 text-xs text-light-text/50 dark:text-dark-text/50">※ 미확인 {summary.unknown}개는 일시 오류로 판정 못함 — 변경하지 않습니다(다시 점검 권장).</p>
+              {unknownRows.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-sm font-medium text-light-text dark:text-dark-text">확인하지 못한 영상 {unknownRows.length}개</p>
+                  <p className="mt-0.5 mb-2 text-xs text-light-text/55 dark:text-dark-text/55">
+                    유튜브·치지직이 상태를 알려 주지 않았어요. 원본을 열어 재생이 안 되면 골라서 숨기세요. 일시적인 오류일 수 있어 기본으로는 고르지 않아요.
+                  </p>
+                  <div className="rounded-lg border border-light-primary/15 dark:border-dark-primary/15 overflow-hidden max-h-48 overflow-y-auto">
+                    {unknownRows.map((r) => {
+                      const k = keyOf(r);
+                      const url = r.platform === "chzzk" ? `https://chzzk.naver.com/video/${r.videoId}` : `https://www.youtube.com/watch?v=${r.videoId}`;
+                      return (
+                        <div key={k} className="flex items-center gap-2 px-3 py-1.5 text-sm border-b border-light-primary/10 dark:border-dark-primary/10 hover:bg-light-primary/5">
+                          <input type="checkbox" checked={selected.has(k)} onChange={() => toggle(k)} aria-label={`${r.videoId} 숨기기 대상으로 고르기`} />
+                          <span className={`text-[10px] px-1 rounded ${r.platform === "chzzk" ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" : "bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-300"}`}>{r.platform === "chzzk" ? "CH" : "YT"}</span>
+                          <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-light-accent dark:text-dark-accent underline shrink-0">{r.videoId}</a>
+                          <span className="flex-1 min-w-0 truncate text-light-text/55 dark:text-dark-text/55">{r.reason}</span>
+                          <span className="text-xs text-light-text/50 shrink-0">클립 {r.clips}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           )}
         </div>
 
         {/* 푸터 */}
-        {phase === "done" && deadRows.length > 0 && (
+        {phase === "done" && pickable.length > 0 && (
           <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-light-primary/15 dark:border-dark-primary/15">
             <span className="text-sm text-light-text/60 dark:text-dark-text/60">{applyMsg}</span>
             <button onClick={apply} disabled={applying || selectedClips === 0} className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium disabled:opacity-50">
-              {applying ? "처리 중..." : `선택 숨기기 (영상 ${deadRows.filter((r) => selected.has(keyOf(r))).length} · 클립 ${selectedClips})`}
+              {applying ? "처리 중..." : `선택 숨기기 (영상 ${pickable.filter((r) => selected.has(keyOf(r))).length} · 클립 ${selectedClips})`}
             </button>
           </div>
         )}

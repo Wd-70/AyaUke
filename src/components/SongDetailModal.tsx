@@ -32,6 +32,7 @@ import { isOfficialSong } from "@/shared/utils/song-source";
 import { useToast } from "./Toast";
 import { useSession } from "next-auth/react";
 import { useOverlayHistory } from "@/shared/motion/useOverlayHistory";
+import { hasOverlayAbove } from "@/shared/motion/overlay-stack";
 
 // YouTube 플레이어 타입 정의
 interface YouTubePlayer {
@@ -73,6 +74,8 @@ export default function SongDetailModal({
   const [likePop, setLikePop] = useState(0);
   const { playlists: songPlaylists } = useSongPlaylists(song.id);
   const [isEditMode, setIsEditMode] = useState(false);
+  // 라이브 클립 편집기가 열려 있는지 — Escape를 편집 닫기로 돌린다
+  const [isClipEditing, setIsClipEditing] = useState(false);
   const editFormRef = useRef<SongEditFormHandle>(null);
   // 편집 모드는 시트 위 한 단계 — 뒤로가기는 시트를 닫지 않고 편집 취소를 요청한다
   // (변경이 있으면 확인 → 거절될 수 있어 guarded). 그냥 닫히면 편집 내용이 말없이 사라졌다.
@@ -173,6 +176,8 @@ export default function SongDetailModal({
     if (!isExpanded || rangeEditor.isOpen) return;
     const onKeyDownCapture = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // 위에 뜬 창(옮기기·확인 창 등)이 먼저 처리한다
+      if (hasOverlayAbove(document.querySelector('[data-song-sheet]'))) return;
       if (showPlaylistMenu || showLyricsMenu) {
         setShowPlaylistMenu(false);
         setShowLyricsMenu(false);
@@ -182,12 +187,17 @@ export default function SongDetailModal({
         editFormRef.current?.requestCancel();
         event.stopPropagation();
         event.preventDefault();
+      } else if (isClipEditing) {
+        // 클립 편집 중이면 '← 클립 목록'과 같다 — 편집기의 뒤로가기 처리(저장 안 한 변경 확인)를 탄다
+        history.back();
+        event.stopPropagation();
+        event.preventDefault();
       }
       // 그 외에는 부모(SongCard)가 모달을 닫도록 그대로 둔다.
     };
     document.addEventListener("keydown", onKeyDownCapture, true);
     return () => document.removeEventListener("keydown", onKeyDownCapture, true);
-  }, [isExpanded, showPlaylistMenu, showLyricsMenu, isEditMode, rangeEditor.isOpen]);
+  }, [isExpanded, showPlaylistMenu, showLyricsMenu, isEditMode, isClipEditing, rangeEditor.isOpen]);
 
   // YouTube 플레이어 이벤트 핸들러
   const onYouTubeReady = useCallback((event: any) => {
@@ -692,11 +702,13 @@ export default function SongDetailModal({
                       <div className="flex-1 min-h-0">
                         <LiveClipManager
                           songId={song.id}
-                          songTitle={song.title}
+                          songTitle={song.titleAlias || song.title}
+                          songArtist={song.artistAlias || song.artist}
                           songVideos={songVideos}
                           setSongVideos={setSongVideos}
                           videosLoading={videosLoading}
                           loadSongVideos={loadSongVideos}
+                          onEditingStateChange={setIsClipEditing}
                         />
                       </div>
                     )}

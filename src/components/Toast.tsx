@@ -19,6 +19,8 @@ export interface Toast {
   title: string;
   message?: string;
   duration?: number;
+  /** 알림 안의 버튼 하나 (예: 되돌리기) — 누르면 실행하고 알림을 닫는다 */
+  action?: { label: string; onClick: () => void };
 }
 
 interface ToastContextType {
@@ -53,7 +55,8 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
       clearTimeout(timerRef.current);
     }
     
-    const duration = toastData.duration !== undefined ? toastData.duration : 4000;
+    // 버튼이 있는 알림은 누를 시간을 넉넉히 준다
+    const duration = toastData.duration !== undefined ? toastData.duration : toastData.action ? 8000 : 4000;
     const newToast: Toast = {
       ...toastData,
       id: `toast-${Date.now()}`,
@@ -195,6 +198,15 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
                   <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                     {toast.message}
                   </p>
+                )}
+                {toast.action && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); toast.action?.onClick(); removeToast(); }}
+                    className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-current/20 bg-white/70 px-3 text-sm font-semibold text-gray-900 hover:bg-white dark:bg-gray-800/70 dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    {toast.action.label}
+                  </button>
                 )}
               </div>
               

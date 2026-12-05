@@ -1,4 +1,5 @@
 "use client";
+import { kstDay } from "./clip-types";
 
 /**
  * 전체 클립 목록 — 서버 페이지네이션 + 필터(검증/플랫폼/검색/등록자/정렬).
@@ -170,7 +171,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                       {formatTime(clip.startTime || 0)}
                       {clip.endTime != null && ` ~ ${formatTime(clip.endTime)}`}
                       <span className="ml-2 font-sans">
-                        {clip.sungDate?.slice(0, 10)} · {clip.addedByName}
+                        {kstDay(clip.sungDate)} · {clip.addedByName}
                       </span>
                     </div>
                   </div>

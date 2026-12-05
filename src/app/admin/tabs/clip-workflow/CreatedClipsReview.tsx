@@ -1,4 +1,5 @@
 "use client";
+import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
 
 /**
  * 생성된 클립 확인·재생·즉시 편집 다이얼로그 (클립 만들기/yt-clip-builder 공용).
@@ -272,7 +273,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   {selected.isVerified && <span className="ml-2 text-xs text-blue-500">검증됨</span>}
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">
-                  {selected.sungDate?.slice(0, 10)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
+                  {kstDay(selected.sungDate)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
                 </div>
                 <EditPlayer
                   key={`${platform}-${selected.videoId}`}

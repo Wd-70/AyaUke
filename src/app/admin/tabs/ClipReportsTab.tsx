@@ -7,9 +7,11 @@ import {
   XMarkIcon,
   NoSymbolIcon,
   ArrowTopRightOnSquareIcon,
+  ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline';
 import { AdminBadge, AdminPageHeader, adminButton, adminDangerButton, adminMuted, adminPanel, adminPrimaryButton } from '@/components/admin/AdminPrimitives';
 import { useToast } from '@/components/Toast';
+import MoveClipDialog from '@/components/clip/edit/MoveClipDialog';
 
 type ReasonKey = 'broken' | 'wrong_song' | 'wrong_time' | 'inappropriate' | 'other';
 type StatusKey = 'pending' | 'resolved' | 'dismissed' | 'all';
@@ -54,6 +56,8 @@ export default function ClipReportsTab() {
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // 다른 곡으로 옮기기 — 옮기면 그 신고도 처리 완료된다
+  const [moving, setMoving] = useState<{ reportId: string; clip: ReportClip } | null>(null);
   const { showSuccess, showError } = useToast();
 
   const load = useCallback(async () => {
@@ -123,7 +127,11 @@ export default function ClipReportsTab() {
       />
 
       {status === "pending" && (
-        <dl className={`${adminPanel} grid gap-3 p-4 text-xs sm:grid-cols-3`}>
+        <dl className={`${adminPanel} grid gap-3 p-4 text-xs sm:grid-cols-2 xl:grid-cols-4`}>
+          <div>
+            <dt className="font-semibold">다른 곡으로 옮기기</dt>
+            <dd className={adminMuted}>다른 곡의 클립일 때. 좋아요·플레이리스트를 그대로 둔 채 옮기고 신고를 닫습니다.</dd>
+          </div>
           <div>
             <dt className="font-semibold">처리 완료</dt>
             <dd className={adminMuted}>클립 정보·구간을 고쳤을 때. 신고만 닫힙니다.</dd>
@@ -199,7 +207,13 @@ export default function ClipReportsTab() {
                   )}
                   {r.status === "pending" && (
                     <>
-                      <button onClick={() => act(r._id, "resolve")} disabled={busy} className={`${adminPrimaryButton} !min-h-10`}>
+                      {clip && (
+                        <button onClick={() => setMoving({ reportId: r._id, clip })} disabled={busy} className={`${r.reason === "wrong_song" ? adminPrimaryButton : adminButton} !min-h-10`}>
+                          <ArrowsRightLeftIcon className="h-4 w-4" />
+                          다른 곡으로 옮기기
+                        </button>
+                      )}
+                      <button onClick={() => act(r._id, "resolve")} disabled={busy} className={`${r.reason === "wrong_song" ? adminButton : adminPrimaryButton} !min-h-10`}>
                         <CheckIcon className="h-4 w-4" />
                         처리 완료
                       </button>
@@ -221,6 +235,14 @@ export default function ClipReportsTab() {
           })}
         </ul>
       )}
+      <MoveClipDialog
+        open={moving !== null}
+        clipIds={moving ? [moving.clip._id] : []}
+        currentSong={{ title: moving?.clip.title ?? '', artist: moving?.clip.artist ?? '' }}
+        reportId={moving?.reportId}
+        onClose={() => setMoving(null)}
+        onMoved={() => { void load(); }}
+      />
     </div>
   );
 }
