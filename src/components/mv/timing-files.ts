@@ -13,4 +13,8 @@ export const TIMING_FILES: Record<string, { lyrics: string; cues?: string }> = {
     lyrics: 'src/components/mv/works/odo/lyrics.json',
     cues: 'src/components/mv/works/odo/cues.json',
   },
+  '6a3ea053f8b2d65ca2e858ec': {
+    lyrics: 'src/components/mv/works/chidori/lyrics.json',
+    cues: 'src/components/mv/works/chidori/cues.json',
+  },
 };
