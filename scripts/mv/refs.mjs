@@ -28,7 +28,7 @@ mkdirSync(DIR, { recursive: true });
 const html = await (await fetch('https://prompt-motion.com/', { headers: { 'user-agent': 'Mozilla/5.0' } })).text();
 const text = html.replaceAll('\\"', '"');
 const cards = new Map();
-const re = /\{"slug":"([^"]+)","title":"([^"]*)","date":"[^"]*","tags":\[[^\]]*\],"contentTags":\[([^\]]*)\][^{}]*?"preview":"([^"]+)"/g;
+const re = /\{"slug":"([^"]+)","title":"([^"]*)","date":"[^"]*",[^{}]*?"contentTags":\[([^\]]*)\][^{}]*?"preview":"([^"]+)"/g;
 for (const m of text.matchAll(re)) {
   if (!cards.has(m[1])) cards.set(m[1], { slug: m[1], title: m[2], tags: [...m[3].matchAll(/"([^"]+)"/g)].map((x) => x[1]), preview: m[4] });
 }
