@@ -1,6 +1,7 @@
 // 千鳥 MV 렌더러.
 // 콘셉트(PLAN.md): 바람이 부르는 쪽으로 비틀비틀 걷는 한여름 낮의 산책 — 끝에서는 내가 바람을 부른다.
 // 관통하는 소재는 쪽빛 지그재그 선(千鳥の線). 아직 그리지 않은 장면은 콘티(장면 바탕색 + 설명 + 마디·박 표시)로 그린다.
+import { drawThumb } from './thumb';
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, decodeEnvelope, fitSize, lineAt, setFont } from '../../engine';
 import { ENVELOPE } from './envelope';
@@ -231,6 +232,14 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, frame) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, fonts, frame);
+    },
     render(main, frame) {
       const s = main.canvas.width / W;
       const reset = (c: Ctx) => {
