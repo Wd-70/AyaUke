@@ -38,6 +38,9 @@ describe('songbook clip editor', () => {
           if (id === '\0mock-likes') return 'export function useBulkClipLikes() { return { loadClipLikes: async () => {} }; }';
           if (id === '\0editor-fixture.tsx') return `
             import React from 'react'; import { createRoot } from 'react-dom/client';
+            import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+            import { ClipPlayerProvider } from '@/components/clip/player/ClipPlayerProvider';
+            const query = new QueryClient();
             import { ToastProvider } from '${path.resolve('src/components/Toast.tsx').replaceAll('\\', '/')}';
             import { ConfirmProvider } from '${path.resolve('src/components/ConfirmDialog.tsx').replaceAll('\\', '/')}';
             import LiveClipManager from '${path.resolve('src/components/LiveClipManager.tsx').replaceAll('\\', '/')}';
@@ -57,7 +60,7 @@ describe('songbook clip editor', () => {
                   songVideos={videos} setSongVideos={setVideos} videosLoading={false} loadSongVideos={async () => {}} />
               </div></ConfirmProvider></ToastProvider>;
             }
-            createRoot(document.getElementById('root')).render(<App />);`;
+            createRoot(document.getElementById('root')).render(<QueryClientProvider client={query}><ClipPlayerProvider><App /></ClipPlayerProvider></QueryClientProvider>);`;
         },
       }],
       build: { write: false, minify: false, rollupOptions: { input: 'editor-fixture', output: { inlineDynamicImports: true } } },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useLayoutEffect, useCallback, useId, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useId, useMemo, type Dispatch, type Ref, type SetStateAction } from 'react';
 import { SongVideo } from '@/types';
 import {
   PlayIcon,
@@ -31,6 +31,7 @@ interface LiveClipManagerProps {
   setSongVideos: Dispatch<SetStateAction<SongVideo[]>>;
   videosLoading: boolean;
   loadSongVideos: () => Promise<void>;
+  continueClipRef?: Ref<() => void>;
   onEditingStateChange?: (isEditing: boolean) => void;
   onLargeViewChange?: (close: (() => void) | null) => void;
 }
@@ -44,6 +45,7 @@ export default function LiveClipManager({
   setSongVideos, 
   videosLoading, 
   loadSongVideos,
+  continueClipRef,
   onEditingStateChange,
   onLargeViewChange,
 }: LiveClipManagerProps) {
@@ -275,6 +277,9 @@ export default function LiveClipManager({
           ) : selectedVideo ? (
             <ClipViewer
               videos={displayVideos}
+              songTitle={songTitle}
+              songArtist={songArtist}
+              continueClipRef={continueClipRef}
               selectedIndex={selectedIndex}
               sort={sortBy}
               rangeSessionId={rangeSessionId}

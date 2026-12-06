@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useRef, useState, type UIEvent } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type UIEvent } from 'react';
 import {
   ArrowsPointingOutIcon, ChevronLeftIcon, ChevronRightIcon, ListBulletIcon,
   PauseIcon, PlayIcon, PlusIcon,
@@ -13,6 +13,10 @@ import ClipRow from '../ClipRow';
 import ResolvedClipPlayer from '../range/ResolvedClipPlayer';
 import type { ClipPlayerHandle } from '../ClipPlayer';
 import NowPlaying from './NowPlaying';
+import ClipListMenu from './ClipListMenu';
+import { useClipPlayer } from '../player/ClipPlayerProvider';
+import { toPlayerClip, type PlayerClip } from '../player/types';
+import { useToast } from '@/components/Toast';
 import { clipDate, clipKey, clipShortDate, getClipNote, readClipViewerPreference, writeClipViewerPreference } from './clip-viewer-utils';
 
 const autoplayKey = 'songbookClipAutoplay';
@@ -27,6 +31,9 @@ export type ClipSort = typeof sorts[number][0];
 
 interface ClipViewerProps {
   videos: SongVideo[];
+  songTitle: string;
+  songArtist: string;
+  continueClipRef?: Ref<() => void>;
   selectedIndex: number;
   sort: ClipSort;
   rangeSessionId: string;
@@ -44,9 +51,11 @@ interface ClipViewerProps {
 const control = 'inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium hover:bg-light-primary/15 disabled:opacity-35 dark:hover:bg-dark-primary/20';
 
 export default function ClipViewer({
-  videos, selectedIndex, sort, rangeSessionId, large, onLargeChange, onSelect, onSort,
+  videos, songTitle, songArtist, continueClipRef, selectedIndex, sort, rangeSessionId, large, onLargeChange, onSelect, onSort,
   canEdit, onEdit, onDelete, deleting, onAdd,
 }: ClipViewerProps) {
+  const { playQueue } = useClipPlayer();
+  const { showError } = useToast();
   const video = videos[selectedIndex];
   const next = videos[selectedIndex + 1];
   const key = clipKey(video);
@@ -65,6 +74,30 @@ export default function ClipViewer({
   const playing = playingKey === playbackKey;
   const editable = Boolean(video._id) && canEdit(video);
   const byYear = videos.length >= 10 && (sort === 'recent' || sort === 'oldest');
+
+  function toQueueClip(item: SongVideo) {
+    return toPlayerClip({ ...item, platform: item.platform ?? 'youtube', title: songTitle, artist: songArtist });
+  }
+
+  useImperativeHandle(continueClipRef, () => () => {
+    const handle = player.current;
+    if (!handle?.isPlaying()) return;
+    const clip = toQueueClip(video);
+    const position = handle.getCurrentTime?.();
+    if (!clip || position == null || !Number.isFinite(position)) return;
+    handle.pause();
+    playQueue([clip], 0, { startPosition: position });
+  });
+
+  function playAll() {
+    const clips = videos.map(toQueueClip).filter((clip): clip is PlayerClip => clip !== null);
+    if (clips.length === 0) {
+      showError('재생할 수 없어요', '재생 가능한 클립이 없습니다.');
+      return;
+    }
+    player.current?.pause();
+    playQueue(clips, 0, { shuffle: false });
+  }
 
   function select(index: number, play = playing) {
     const target = videos[index];
@@ -149,6 +182,7 @@ export default function ClipViewer({
               key={playbackKey}
               ref={player}
               rangeSessionId={rangeSessionId}
+              songbookPlayback
               platform={video.platform ?? 'youtube'}
               videoId={video.videoId}
               startTime={video.startTime ?? 0}
@@ -245,15 +279,18 @@ export default function ClipViewer({
                 ))}
               </div>
             )}
-            {onAdd ? (
-              <button type="button" onClick={onAdd} className={control}>
-                <PlusIcon className="size-4" aria-hidden="true" /> 클립 추가
-              </button>
-            ) : (
-              <a href="/auth/signin" className={control}>
-                <PlusIcon className="size-4" aria-hidden="true" /> 로그인하고 추가
-              </a>
-            )}
+            <div className="ml-auto flex items-center gap-0.5">
+              {onAdd ? (
+                <button type="button" onClick={onAdd} className={control}>
+                  <PlusIcon className="size-4" aria-hidden="true" /> 클립 추가
+                </button>
+              ) : (
+                <a href="/auth/signin" className={control}>
+                  <PlusIcon className="size-4" aria-hidden="true" /> 로그인하고 추가
+                </a>
+              )}
+              <ClipListMenu onPlayAll={playAll} className={control} />
+            </div>
           </div>
           <ul className="space-y-1.5">
             {videos.map((item, index) => {

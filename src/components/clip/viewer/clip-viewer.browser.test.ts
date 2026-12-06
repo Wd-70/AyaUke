@@ -47,7 +47,10 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
             import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
             import { ToastProvider } from '@/components/Toast';
             import { ConfirmProvider } from '@/components/ConfirmDialog';
-            import { ClipRangeProvider } from '@/components/clip/range/ClipRangeProvider';
+            import { ClipPlayerProvider, useClipPlayer } from '@/components/clip/player/ClipPlayerProvider';
+            import MiniPlayer from '@/components/clip/player/MiniPlayer';
+            import ClipPlayer from '@/components/clip/ClipPlayer';
+            import SongCard from '@/components/SongCard';
             import SongDetailModal from '@/components/SongDetailModal';
             import { useSongVideos } from '@/hooks/useSongVideos';
             import { useOverlayHistory } from '@/shared/motion/useOverlayHistory';
@@ -74,12 +77,24 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
                   isMobileScreen={innerWidth < 768} instant {...useSongVideos(song.id, open)} />
               </>;
             }
+            function PlayerIntegration() {
+              const { playQueue } = useClipPlayer();
+              return <>
+                <button onClick={() => playQueue([{ clipId: '2', title: '기존 큐', artist: 'Adele', platform: 'youtube',
+                  videoId: 'abcdefgh002', startTime: 10, endTime: 50 }], 0, { shuffle: true })}>기존 큐 재생</button>
+                <div data-song-card><SongCard song={song} compact /></div>
+                <div data-other-clip className='h-32 w-56'>
+                  <ClipPlayer platform='youtube' videoId='abcdefgh099' startTime={0} endTime={50} />
+                </div>
+                <MiniPlayer />
+              </>;
+            }
             const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
             createRoot(document.getElementById('root')).render(
               <SessionProvider session={session} refetchOnWindowFocus={false}>
-                <QueryClientProvider client={query}><ToastProvider><ConfirmProvider><ClipRangeProvider>
-                  <App />
-                </ClipRangeProvider></ConfirmProvider></ToastProvider></QueryClientProvider>
+                <QueryClientProvider client={query}><ToastProvider><ConfirmProvider><ClipPlayerProvider>
+                  {location.search.includes('integration') ? <PlayerIntegration /> : <App />}
+                </ClipPlayerProvider></ConfirmProvider></ToastProvider></QueryClientProvider>
               </SessionProvider>
             );`;
         },
@@ -100,7 +115,7 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
 
   afterAll(async () => { await browser?.close(); });
 
-  async function fixture(width: number, options: { empty?: boolean; guest?: boolean; blockStorage?: boolean; reducedMotion?: boolean } = {}) {
+  async function fixture(width: number, options: { empty?: boolean; guest?: boolean; blockStorage?: boolean; reducedMotion?: boolean; integration?: boolean; seedQueue?: boolean } = {}) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' });
     page.setDefaultTimeout(5_000);
     const errors: string[] = [];
@@ -121,6 +136,7 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
         }) {
           this.position = config.playerVars.start;
           node.setAttribute('data-video-id', config.videoId);
+          node.setAttribute('data-video-state', String(this.state));
           Reflect.set(window, 'fixtureVideo', this);
           setTimeout(() => {
             if (!node.isConnected) return;
@@ -133,9 +149,13 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
         getPlayerState() { return this.state; }
         private setState(state: number) {
           this.state = state;
+          this.node.setAttribute('data-video-state', String(state));
           this.config.events.onStateChange?.({ data: state });
         }
-        seekTo(position: number) { this.position = position; }
+        seekTo(position: number) {
+          this.position = position;
+          this.node.setAttribute('data-video-position', String(position));
+        }
         getCurrentTime() { return this.position; }
         getDuration() { return 800; }
         setVolume() {}
@@ -177,7 +197,15 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       if (pathname === '/api/user/playlists') return route.fulfill({ json: { success: true, playlists: [] } });
       return route.fulfill({ json: { success: true, data: {} } });
     });
-    await page.goto(`http://viewer.test/${options.guest ? '?guest' : ''}`);
+    const params = new URLSearchParams();
+    if (options.guest) params.set('guest', '1');
+    if (options.integration) params.set('integration', '1');
+    await page.goto(`http://viewer.test/?${params}`);
+    if (options.seedQueue) {
+      await page.getByRole('button', { name: '기존 큐 재생' }).click();
+      await miniStage(page).locator('[data-video-state="1"]').waitFor();
+    }
+    if (options.integration) await page.locator('[data-song-card]').getByText('Hello', { exact: true }).click();
     await page.getByRole('button', { name: '라이브클립 (99)', exact: true }).click();
     respondToList();
     await page.getByRole('button', { name: `라이브클립 (${options.empty ? 0 : clips.length})`, exact: true }).waitFor();
@@ -187,6 +215,9 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
 
   const list = (page: Page) => page.getByRole('region', { name: '클립 목록' });
   const player = (page: Page) => page.locator('[data-clip-video]');
+  const miniBar = (page: Page) => page.getByRole('region', { name: '현재 재생 중' });
+  const miniStage = (page: Page) => page.locator('.mini-player-stage--compact');
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Hello' });
   const current = (page: Page) => list(page).locator('[aria-current="true"]');
   const autoplay = (page: Page) => page.getByRole('switch', { name: '연속 재생' });
   const largeView = (page: Page) => page.getByRole('button', { name: '크게 보기' });
@@ -403,4 +434,103 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       expect(blocked.errors).toEqual([]);
     } finally { await blocked.page.close(); }
   });
+
+  it('exchanges audio focus with the mini player and stops detail for another clip surface', async () => {
+    const { page, errors } = await fixture(1280, { integration: true, seedQueue: true });
+    try {
+      await current(page).press('Space');
+      await player(page).locator('[data-video-state="1"]').waitFor();
+      await miniStage(page).locator('[data-video-state="2"]').waitFor();
+
+      await miniBar(page).getByRole('button', { name: '재생', exact: true }).press('Space');
+      await miniStage(page).locator('[data-video-state="1"]').waitFor();
+      await player(page).locator('[data-video-state="2"]').waitFor();
+
+      await current(page).press('Space');
+      await player(page).locator('[data-video-state="1"]').waitFor();
+      const other = page.locator('[data-other-clip]');
+      await other.getByRole('button', { name: '재생', exact: true }).first().press('Enter');
+      await other.locator('[data-video-state="1"]').waitFor();
+      await player(page).locator('[data-video-state="2"]').waitFor();
+
+      await dialog(page).getByRole('button', { name: '닫기', exact: true }).click();
+      await dialog(page).waitFor({ state: 'hidden' });
+      await miniBar(page).getByText('기존 큐', { exact: true }).waitFor();
+      await miniStage(page).locator('[data-video-id="abcdefgh002"][data-video-state="2"]').waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it.each([
+    { width: 1280, close: 'button' },
+    { width: 390, close: 'Back' },
+    { width: 1280, close: 'Escape' },
+  ])('hands off only the playing clip at its current position on $close', async ({ width, close }) => {
+    const { page, errors } = await fixture(width, { integration: true, seedQueue: true });
+    try {
+      await player(page).getByRole('button', { name: '재생', exact: true }).first().click();
+      await player(page).locator('[data-video-state="1"]').waitFor();
+      await miniStage(page).locator('[data-video-state="2"]').waitFor();
+      await setVideoPosition(page, 43.25);
+      if (close === 'Back') await page.goBack();
+      else if (close === 'Escape') await page.keyboard.press('Escape');
+      else await dialog(page).getByRole('button', { name: '닫기', exact: true }).click();
+      await dialog(page).waitFor({ state: 'hidden' });
+
+      await miniStage(page).locator('[data-video-id="abcdefgh001"][data-video-state="1"][data-video-position="43.25"]').waitFor();
+      expect(await page.locator('[data-video-state="1"]').count()).toBe(1);
+      expect(await miniBar(page).getByRole('button', { name: '다음 곡' }).isDisabled()).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it('keeps an unopened mini player closed when detail is paused and dismissed', async () => {
+    const { page, errors } = await fixture(1280, { integration: true });
+    try {
+      await current(page).press('Space');
+      await current(page).locator('[data-playing-indicator]').waitFor();
+      await current(page).press('Space');
+      await current(page).locator('[data-playing-indicator]').waitFor({ state: 'hidden' });
+      await dialog(page).getByRole('button', { name: '닫기', exact: true }).click();
+      await dialog(page).waitFor({ state: 'hidden' });
+      expect(await miniBar(page).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it('plays all clips from the overflow menu in displayed order and preserves focused button Space', async () => {
+    const { page, errors } = await fixture(1280, { integration: true, seedQueue: true });
+    try {
+      await autoplay(page).press('Space');
+      expect(await autoplay(page).getAttribute('aria-checked')).toBe('false');
+      await miniStage(page).locator('[data-video-state="1"]').waitFor();
+      expect(await current(page).locator('[data-playing-indicator]').count()).toBe(0);
+
+      await list(page).getByRole('button', { name: '오래된순' }).click();
+      const more = list(page).getByRole('button', { name: '클립 목록 더보기' });
+      const playAll = page.getByRole('menuitem', { name: '이 곡 클립 모두 재생' });
+      expect(await playAll.count()).toBe(0);
+      await more.press('Space');
+      await playAll.waitFor();
+      await page.keyboard.press('Escape');
+      await playAll.waitFor({ state: 'hidden' });
+      await dialog(page).waitFor();
+
+      await more.click();
+      await playAll.waitFor();
+      await page.goBack();
+      await playAll.waitFor({ state: 'hidden' });
+      await dialog(page).waitFor();
+
+      await more.click();
+      await playAll.click();
+      await miniStage(page).locator('[data-video-id="abcdefgh012"][data-video-state="1"]').waitFor();
+      await dialog(page).getByRole('button', { name: '닫기', exact: true }).click();
+      await dialog(page).waitFor({ state: 'hidden' });
+      await miniBar(page).getByRole('button', { name: '다음 곡' }).click();
+      await miniStage(page).locator('[data-video-id="abcdefgh011"][data-video-state="1"]').waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
 });
