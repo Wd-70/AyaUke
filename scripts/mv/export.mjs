@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/**
+ * MV를 영상 파일(MP4)로 내보낸다 — 사이트에서 재생되는 것과 같은 그림을 프레임마다 그려 소리와 합친다.
+ * 렌더러는 시각만으로 그림을 정하므로(무작위·실제 시계 없음) 실시간 재생과 같은 결과가 나온다.
+ *
+ * 사용:
+ *   node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> [--fps 60] [--width 1920]
+ *        [--from 0 --to 30] [--crf 16] [--base http://localhost:3001] [--out 파일.mp4]
+ *   예: node scripts/mv/export.mjs maEp3Cz1puEI --song odo --base http://localhost:3001
+ *
+ * 필요한 것: dev 서버(MvStage의 ?export= 모드), D:\cache\ayauke-mv\work\<곡>\source.wav·source.json(fetch_audio.py 결과).
+ * 원본 방송 화면은 처음 한 번 다시보기에서 클립 구간만 30fps JPEG로 받아 둔다(work\<곡>\export\footage30, 약 1.5GB —
+ * 다 뽑은 뒤 지워도 된다). 결과: D:\cache\ayauke-mv\export\<shareId>[-구간].mp4 (H.264 + AAC 256k).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const FOOTAGE_FPS = 30;
+
+function args() {
+  const [id, ...rest] = process.argv.slice(2);
+  if (!id || id.startsWith('--')) {
+    console.error('사용: node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> [--fps 60] [--from s --to e] [--base URL]');
+    process.exit(1);
+  }
+  const o = { id, base: 'http://localhost:3001', fps: '60', width: '1920', crf: '16', batch: '12' };
+  for (let i = 0; i < rest.length; i++) {
+    const k = rest[i].replace(/^--/, '');
+    if (rest[i + 1] === undefined || rest[i + 1].startsWith('--')) o[k] = true;
+    else o[k] = rest[++i];
+  }
+  if (!o.song) {
+    console.error('--song <작업 폴더>가 필요하다(D:\\cache\\ayauke-mv\\work\\<곡>)');
+    process.exit(1);
+  }
+  return o;
+}
+
+const run = (cmd, a) => {
+  const r = spawnSync(cmd, a, { stdio: ['ignore', 'inherit', 'inherit'] });
+  if (r.status !== 0) throw new Error(`${cmd} 실패 (${r.status})`);
+};
+
+/** 다시보기에서 클립 구간 영상을 30fps JPEG로 받아 둔다(이미 있으면 건너뜀) */
+async function ensureFootage(dir, src) {
+  const done = path.join(dir, 'done.json');
+  if (fs.existsSync(done)) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const h = { 'User-Agent': 'Mozilla/5.0', Referer: `https://chzzk.naver.com/video/${src.video}` };
+  const c = (await (await fetch(`https://api.chzzk.naver.com/service/v3/videos/${src.video}`, { headers: h })).json()).content;
+  const pb = await (await fetch(`https://apis.naver.com/neonplayer/vodplay/v2/playback/${c.videoId}?key=${c.inKey}`, { headers: h })).json();
+  const reps = pb.period.flatMap((p) => p.adaptationSet).filter((s) => s.mimeType === 'video/mp4').flatMap((s) => s.representation);
+  const best = reps.filter((r) => Number(r.height) <= 1080).sort((a, b) => Number(b.height) - Number(a.height))[0];
+  if (!best) throw new Error('영상 트랙을 찾지 못했다');
+  console.log(`원본 화면 받는 중: ${best.width}x${best.height} ${best.frameRate}fps, ${(src.end - src.start).toFixed(1)}초 → ${dir}`);
+  run('ffmpeg', [
+    '-y', '-v', 'error', '-stats', '-ss', String(src.start), '-i', best.baseURL[0].value, '-t', String(src.end - src.start),
+    '-an', '-vf', `fps=${FOOTAGE_FPS}`, '-q:v', '3', path.join(dir, '%05d.jpg'),
+  ]);
+  fs.writeFileSync(done, JSON.stringify({ ...src, width: best.width, height: best.height, fps: FOOTAGE_FPS }));
+}
+
+(async () => {
+  const o = args();
+  const fps = Number(o.fps);
+  const width = Number(o.width);
+  const work = path.join('D:/cache/ayauke-mv/work', o.song);
+  const src = JSON.parse(fs.readFileSync(path.join(work, 'source.json'), 'utf8'));
+  const audio = path.join(work, 'source.wav');
+  const footDir = path.join(work, 'export', `footage${FOOTAGE_FPS}`);
+  if (!o['no-footage']) await ensureFootage(footDir, src);
+
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = new Set();
+  page.on('pageerror', (e) => errors.add(String(e)));
+  await page.route('**/__mvexport/footage/*', (route) => {
+    const file = path.join(footDir, path.basename(new URL(route.request().url()).pathname));
+    if (fs.existsSync(file)) route.fulfill({ path: file, contentType: 'image/jpeg' });
+    else route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(`${o.base}/mv/${o.id}?export=${width}`, { waitUntil: 'networkidle', timeout: 180000 });
+  await page.waitForFunction(() => typeof window.__mvExport?.render === 'function', null, { timeout: 180000 });
+  const duration = await page.evaluate(() => window.__mvExport.duration);
+
+  const from = Number(o.from ?? 0);
+  const to = Math.min(Number(o.to ?? duration), duration);
+  const frames = Math.round((to - from) * fps);
+  const tag = o.from !== undefined || o.to !== undefined ? `-${from}-${to}` : '';
+  const out = o.out ?? path.join('D:/cache/ayauke-mv/export', `${o.id}${tag}.mp4`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+
+  const ff = spawn('ffmpeg', [
+    '-y', '-v', 'error',
+    '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+    '-ss', String(src.offset + from), '-t', String(to - from), '-i', audio,
+    '-map', '0:v', '-map', '1:a',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', String(o.crf), '-pix_fmt', 'yuv420p', '-r', String(fps),
+    '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', out,
+  ], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ffDone = new Promise((res, rej) => ff.on('close', (code) => (code === 0 ? res() : rej(new Error(`ffmpeg ${code}`)))));
+  const write = (buf) => new Promise((res) => (ff.stdin.write(buf) ? res() : ff.stdin.once('drain', res)));
+
+  console.log(`${o.id}: ${from}~${to}초, ${fps}fps ${width}px, ${frames}장 → ${out}`);
+  const t0 = Date.now();
+  let lastLog = t0;
+  const batch = Number(o.batch);
+  for (let i = 0; i < frames; i += batch) {
+    const ts = [];
+    for (let k = i; k < Math.min(frames, i + batch); k++) ts.push(from + k / fps);
+    const jpegs = await page.evaluate(
+      async ({ ts, footageFps, useFootage }) => {
+        const canvas = document.querySelector('canvas');
+        const st = (window.__mvExportState ??= { idx: -1, bmp: null });
+        const out = [];
+        for (const t of ts) {
+          let footage = null;
+          if (useFootage) {
+            const idx = Math.floor(t * footageFps + 1e-6) + 1;
+            if (idx !== st.idx) {
+              st.bmp?.close?.();
+              st.bmp = null;
+              st.idx = idx;
+              // Blob을 만들지 않는다(fetch().blob()·toBlob) — 수천 장이 쌓이면 브라우저 Blob 저장소가 차서
+              // 콜백이 영영 안 돌아온다(사무라이 하트 7월 클립이 181초에서 두 번 똑같이 멈췄다)
+              const img = new Image();
+              img.src = `/__mvexport/footage/${String(idx).padStart(5, '0')}.jpg`;
+              const ok = await img.decode().then(() => true, () => false);
+              if (ok) {
+                const bmp = await createImageBitmap(img);
+                // 렌더러는 <video>를 기대한다 — 같은 이름의 값을 붙여 그대로 그리게 한다
+                Object.defineProperties(bmp, {
+                  readyState: { value: 4 },
+                  videoWidth: { value: bmp.width },
+                  videoHeight: { value: bmp.height },
+                });
+                st.bmp = bmp;
+              }
+            }
+            footage = st.bmp;
+          }
+          window.__mvExport.render(t, footage);
+          const url = canvas.toDataURL('image/jpeg', 0.95);
+          out.push(url.slice(url.indexOf(',') + 1));
+        }
+        return out;
+      },
+      { ts, footageFps: FOOTAGE_FPS, useFootage: !o['no-footage'] },
+    );
+    for (const b64 of jpegs) await write(Buffer.from(b64, 'base64'));
+    const now = Date.now();
+    if (now - lastLog > 10000) {
+      lastLog = now;
+      const done = Math.min(frames, i + batch);
+      const rate = done / ((now - t0) / 1000);
+      console.log(`  ${done}/${frames}장 (${(done / fps).toFixed(1)}초 분량), ${rate.toFixed(1)}장/초, 남은 시간 약 ${Math.round((frames - done) / rate)}초`);
+    }
+  }
+  ff.stdin.end();
+  await ffDone;
+  await browser.close();
+  const sec = ((Date.now() - t0) / 1000).toFixed(0);
+  const mb = (fs.statSync(out).size / 2 ** 20).toFixed(1);
+  console.log(`완료: ${out} (${mb}MB, ${sec}초 걸림)`);
+  if (errors.size) console.log(`페이지 오류 ${errors.size}:\n` + [...errors].slice(0, 10).join('\n'));
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

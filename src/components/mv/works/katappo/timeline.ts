@@ -1,4 +1,4 @@
-// 片っぽ (eill) — 아야 커버, 2026.09.02 클립 edPahqLkwmHs (다시보기 14991767, 32752~32972초)
+// 片っぽ (eill) — 아야 커버, 2026.09.02 클립 edPahqLkwmHs (다시보기 14991767, 처음 범위 32752~32972초 = MV 0~220초)
 // 시간은 모두 클립 시작 기준 초. 기획은 PLAN.md — 장면 번호·내용이 그 표와 같다.
 // 가사 원문/번역은 SongDetail DB, 타이밍은 scripts/mv/align_lyrics.py 초안 → 편집기에서 다듬어 lyrics.json에 둔다.
 import type { MvCue, MvLyricLine, MvSection } from '../../types';
@@ -10,6 +10,24 @@ import cuesDoc from './cues.json';
 export const BEAT_PERIOD = 0.73175;
 export const BEAT_PHASE = 0.3;
 export const DURATION = 220;
+
+/**
+ * 전주 — MV 0초는 처음 만든 클립(220초 범위)의 시작이라 전주가 4초쯤 흐른 뒤다. 지금 클립 범위(226초)는 그보다
+ * 6.3~6.5초 앞에서 시작하므로(approved-clips.json의 offset이 음수) MV 시각이 음수인 동안도 그린다.
+ * 시각은 8/13 클립 전주에서 잰 값(같은 반주라 어느 클립이든 MV 시각으로는 같다).
+ */
+export const INTRO = {
+  /** 가장 이른 클립 시작(9/2 새 범위 −6.5) — 첫 장면은 여기서 시작하고, 화면은 검은색에서 밝아진다 */
+  lead: -6.6,
+  /** 무음이 끝나고 전주 첫 음 */
+  music: -4.1,
+  /** 전주 둘째 마디 첫 박 — 새벽빛이 다 들고 제목이 뜬다 */
+  bar2: 0.19,
+  /** 높은 음(찰랑임)이 들어오는 마디 */
+  shimmer: 3.12,
+  /** 전주에서 음이 나는 시각 — 서리 결정이 음마다 한 뼘씩 자란다(전주 앞 4초는 음량 데이터가 없어 직접 적는다) */
+  notes: [-4.08, -3.72, -3.37, -2.26, -0.42, 0.68, 1.77, 2.13, 2.49, 3.22, 3.59, 4.69, 5.43, 7.52],
+};
 
 /** 효과 시각 — cues.json (로컬 편집기 `/mv/[id]/edit`의 "효과" 탭으로 조정) */
 export type Cues = Record<keyof typeof cuesDoc, number>;
@@ -113,7 +131,7 @@ export interface SceneSpan extends MvSection {
 
 /** 장면 시작 시각 — 가사 줄에 붙은 장면은 줄 타이밍을 고치면 같이 움직인다 */
 function sceneStart(def: SceneDef, k: number, lines: MvLyricLine[], c: Cues) {
-  if (def.at === 0) return -1;
+  if (def.at === 0) return INTRO.lead;
   if (typeof def.at === 'number') return (lines[def.at - 1]?.t ?? 0) + c.cutOffset;
   return c[def.at];
 }

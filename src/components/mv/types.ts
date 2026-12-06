@@ -50,6 +50,18 @@ export interface MvFrame {
 export interface MvClipContext {
   /** 부른 날짜 (KST, YYYY.MM.DD) */
   sungDateLabel: string | null;
+  /** 이 클립 방송의 아바타 자리 — 방송마다 배치·오버레이가 달라 클립별로 정한다(approved-clips.json). 없으면 작품 기본값 */
+  footage?: MvFootageRegion;
+}
+
+/** 원본 방송 화면에서 잘라 쓸 영역. 모두 화면 너비/높이 비율(0~1) */
+export interface MvFootageRegion {
+  /** 잘라도 되는 가로 범위(채팅창·후원 알림·곡 제목 글자 제외) 시작과 너비 */
+  x: number;
+  w: number;
+  /** 자르기 중심(얼굴) */
+  faceX: number;
+  faceY: number;
 }
 
 export interface MvRenderer {
@@ -60,6 +72,8 @@ export interface MvRenderer {
   setCues?(cues: Record<string, number>): void;
   /** 지금의 장면 경계 — 검수 도구(scripts/mv/motion.mjs)용 */
   scenes?(): MvSection[];
+  /** 유튜브 썸네일 한 장 — portrait는 원본 방송에서 배경을 지운 라이브2D 프레임(scripts/mv/thumb.mjs) */
+  thumbnail?(ctx: CanvasRenderingContext2D, portrait: CanvasImageSource | null): void;
 }
 
 /** 편집기에서 조정할 수 있는 효과 시각(장면 전환, 칼베기, 섬광 등) */
@@ -91,5 +105,7 @@ export interface MvWork {
   beat?: { period: number; phase: number };
   /** 렌더 전에 로드해 둘 폰트 — family(CSS)와 그 폰트로 그릴 글자 전체 */
   fonts: { family: string; text: string }[];
+  /** 렌더 전에 받아 둘 것(그림 재료 등) — 끝나야 첫 프레임을 그린다(영상 내보내기 첫 프레임부터 같은 그림이 나오게) */
+  preload?(): Promise<unknown>;
   createRenderer(clip: MvClipContext): MvRenderer;
 }

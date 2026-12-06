@@ -95,7 +95,8 @@ def main():
         '',
         'export const ENVELOPE: MvEnvelope = {',
         f'  fps: {FPS},',
-        *[f'  {k}: "{enc(v)}",' for k, v in env.items()],
+        # 문자 코드 92(백슬래시)도 범위 안 — 이스케이프하지 않으면 TS가 '\D'를 'D'로 읽거나(값 손실) '\8'에서 구문 오류
+        *[f'  {k}: "{enc(v).replace(chr(92), chr(92) * 2)}",' for k, v in env.items()],
         '};',
         '',
     ]

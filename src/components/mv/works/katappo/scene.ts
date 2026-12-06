@@ -9,7 +9,8 @@ import { COL, type Ctx, H, type Kit, type SceneFn, type SceneFrame, W } from './
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
 import { scenes3 } from './scenes3';
-import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, cutWithin, scenesOf } from './timeline';
+import { drawThumb } from './thumb';
+import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, INTRO, LYRICS, type SceneSpan, type Tone, cutWithin, scenesOf } from './timeline';
 
 export { W, H };
 
@@ -48,6 +49,8 @@ export interface SceneFonts {
   ja: string;
   /** 한국어 번역·콘티 설명 */
   ko: string;
+  /** 썸네일 채널 꼬리표 — 모든 MV 썸네일이 같은 글꼴(Dela Gothic One) */
+  display: string;
 }
 
 export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): MvRenderer {
@@ -76,7 +79,26 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
   let spare: HTMLCanvasElement[] = [];
   let lastT = -Infinity;
   let nowT = 0;
-  const avatarRect = (vw: number) => [vw * 0.285, vw * 0.555] as const;
+  // 방송 화면에서 아바타 부분(왼쪽 채팅 제외) — 클립마다 다르면 approved-clips.json의 footage로 준다
+  const region = clip.footage;
+  const avatarRect = (vw: number) => (region ? [vw * region.x, vw * region.w] : [vw * 0.285, vw * 0.555]) as readonly [number, number];
+  /**
+   * 원본(또는 기억해 둔 아바타 부분)에서 w×h 칸에 담을 부분. 클립 footage가 있으면 얼굴(faceX·faceY)을 가운데로
+   * — 아바타를 크게 확대한 방송(8/13)은 위쪽만 자르면 머리카락만 나온다. 없으면 처음 클립 그대로(가운데·위쪽 30%).
+   * fx·fy는 src 안 얼굴 위치(px), rx·rw는 쓸 수 있는 가로 범위.
+   */
+  function cropRect(rx: number, rw: number, vh: number, fx: number | null, fy: number | null, aspect: number) {
+    let sw = rw;
+    let sh = rw / aspect;
+    if (sh > vh) {
+      sh = vh;
+      sw = vh * aspect;
+    }
+    if (fx === null || fy === null) return [rx + (rw - sw) / 2, Math.max(0, (vh - sh) * 0.3), sw, sh] as const;
+    const sx = Math.min(Math.max(fx - sw / 2, rx), rx + rw - sw);
+    const sy = Math.min(Math.max(fy - sh / 2, 0), vh - sh);
+    return [sx, sy, sw, sh] as const;
+  }
 
   function remember(video: HTMLVideoElement | null, t: number) {
     nowT = t;
@@ -123,18 +145,16 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
     env: (ch, t) => rawEnv(ch, t - C.beatOffset),
     footage(c, video, x, y, w, h, delay = 0) {
       if (!footageReady(video)) return false;
-      // 방송 화면에서 아바타 부분(왼쪽 채팅 제외, x 0.285~0.84)만, 얼굴이 가운데 오도록
+      // 방송 화면에서 아바타 부분(왼쪽 채팅 제외)만, 얼굴이 가운데 오도록
       const past = delay > 0 ? recalled(nowT - delay) : null;
       const src: CanvasImageSource = past ?? video;
       const [rx, rw] = past ? [0, past.width] : avatarRect(video.videoWidth);
       const vh = past ? past.height : video.videoHeight;
-      let sw = rw;
-      let sh = rw / (w / h);
-      if (sh > vh) {
-        sh = vh;
-        sw = vh * (w / h);
-      }
-      c.drawImage(src, rx + (rw - sw) / 2, Math.max(0, (vh - sh) * 0.3), sw, sh, x, y, w, h);
+      // 얼굴 위치 — 기억해 둔 것은 아바타 부분만 잘라 둔 그림이라 그 안의 좌표로 옮긴다
+      const fx = region ? (past ? ((region.faceX - region.x) / region.w) * past.width : region.faceX * video.videoWidth) : null;
+      const fy = region ? region.faceY * vh : null;
+      const [sx, sy, sw, sh] = cropRect(rx, rw, vh, fx, fy, w / h);
+      c.drawImage(src, sx, sy, sw, sh, x, y, w, h);
       return true;
     },
   };
@@ -298,6 +318,14 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, frame) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, fonts, frame);
+    },
     render(main, frame) {
       ensureBuffers(main);
       const s = main.canvas.width / W;
@@ -362,7 +390,8 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
         main.fillStyle = '#fffaf0';
         main.fillRect(0, 0, main.canvas.width, main.canvas.height);
       }
-      const fade = Math.max(1 - clamp(t / 0.6), clamp((t - C.outro) / 2));
+      // 클립 시작(전주 앞 무음)에서 검은색이 걷힌다 — 9/2는 −6.5, 8/13은 −6.29에서 시작하니 가장 이른 시작 기준
+      const fade = Math.max(1 - clamp((t - (INTRO.lead + 0.1)) / 0.9), clamp((t - C.outro) / 2));
       if (fade > 0) {
         main.globalAlpha = fade;
         main.fillStyle = '#000';

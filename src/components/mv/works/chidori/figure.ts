@@ -1,0 +1,491 @@
+// 千鳥의 아야 — 바람에 날리는 사람. 뼈대(관절·자세)는 踊의 pose.ts를 그대로 쓰고, 옷·머리는 이 곡에 맞게 다시 그린다.
+// 전신 그림 고증(D:\cache\ayauke-mv\ref\aya-fullbody\fullbody-hq.jpg): 흰 오프숄더 세일러 원피스 — 노란 세일러 깃(흰 줄),
+// 연보라 스카프 타이, 어깨 아래 흰 프릴 케이프(금색 테), 비치는 흰 긴소매(금색 프릴 소맷부리), 노란 허리 리본,
+// 흰 주름치마(금색 줄 두 개) + 금색 프릴 밑단, 금색 통굽 샌들. 연보라 긴 생머리(끝이 푸름), 노란 더듬이 머리, 등나무 꽃 머리 장식.
+//
+// 이 곡 움직임의 주인공은 바람이다: 머리카락은 가닥(strand)마다 뿌리에서 끝으로 갈수록 바람 쪽으로 눕고 물결이 끝으로 흘러가며,
+// 치맛자락·스카프 끝·더듬이 머리가 같은 바람을 받는다. 얼굴에 눈·입은 그리지 않는다(검수 목록).
+import { TAU, clamp, lerp } from '../../engine';
+import { type Pose, type Pt, cap, dot, joints, shape } from '../odo/pose';
+import type { Ctx } from './kit';
+
+export interface AyaPalette {
+  hair: string;
+  /** 머리끝(푸른 기) */
+  hairTip: string;
+  skin: string;
+  dress: string;
+  /** 노란 깃 테·허리 리본·소맷부리·밑단 프릴·샌들·더듬이 머리 */
+  accent: string;
+  tie: string;
+  flower: string;
+  flowerCore: string;
+  /** 바깥 윤곽선(쪽빛) */
+  line: string;
+}
+
+/** 한낮 햇빛 아래의 아야 */
+export const AYA_DAY: AyaPalette = {
+  hair: '#c4aef4',
+  hairTip: '#8d9ee6',
+  skin: '#ffe7de',
+  dress: '#fbfaf6',
+  accent: '#f2c94c',
+  tie: '#9b80d8',
+  flower: '#f5efff',
+  flowerCore: '#a98be0',
+  line: '#2b4a7a',
+};
+
+export interface AyaOpts {
+  t: number;
+  /** 바람 — 부는 방향과 세기, 화면 기준(-1 왼쪽으로 ~ 1 오른쪽으로). 0이면 머리가 늘어진다 */
+  wind: number;
+  pal?: AyaPalette;
+  /** 한 색 실루엣(역광) — 주면 옷·머리 색 없이 이 색 하나로 */
+  silhouette?: string;
+  /** 바깥 윤곽선 굵기(키 비율). 기본 0.0045, 0이면 없음 */
+  outline?: number;
+  flip?: boolean;
+  alpha?: number;
+}
+
+/** 아야 한 명. (x, ground)가 발 닿는 바닥, h가 키 */
+export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o: AyaOpts) {
+  const pal = o.pal ?? AYA_DAY;
+  const j = joints(pose, true);
+  const face = j.face;
+  // 뒤집어 그리면 화면 기준 바람도 뒤집어 넣어야 같은 쪽으로 날린다
+  const wind = clamp(o.flip ? -o.wind : o.wind, -1, 1);
+  const aw = Math.abs(wind);
+  const t = o.t;
+  // 펄럭임 속도 — 가장 센 바람에서도 1초에 한 번 남짓(2026-12-06 사용자: 최고 속도가 좀 빠르다)
+  const fl = (seed: number, speed = 6) => Math.sin(t * speed + seed);
+
+  c.save();
+  c.translate(x, ground);
+  if (o.flip) c.scale(-1, 1);
+  c.scale(h, h);
+  c.globalAlpha *= o.alpha ?? 1;
+
+  const hx = j.head[0];
+  const hy = j.head[1];
+  const sideK = 1 - 0.55 * face;
+  const up: Pt = [Math.sin(pose.lean), -Math.cos(pose.lean)];
+  const sd: Pt = [Math.cos(pose.lean), Math.sin(pose.lean)];
+  const spine = Math.hypot(j.neck[0] - j.hip[0], j.neck[1] - j.hip[1]);
+  const waist: Pt = [j.hip[0] + up[0] * spine * 0.4, j.hip[1] + up[1] * spine * 0.4];
+  const wW = 0.04 * lerp(1, 0.8, face);
+  const wl: Pt = [waist[0] - sd[0] * wW, waist[1] - sd[1] * wW];
+  const wr: Pt = [waist[0] + sd[0] * wW, waist[1] + sd[1] * wW];
+  const nw = 1 - 0.6 * face;
+  const B = (u: number, v: number): Pt => [j.neck[0] + sd[0] * u * nw - up[0] * v, j.neck[1] + sd[1] * u * nw - up[1] * v];
+  const limbs = [[j.lhip, j.lk, j.lf, j.lt], [j.rhip, j.rk, j.rf, j.rt]] as const;
+  const armsOf = [[j.ls, j.le, j.lh, j.lhand], [j.rs, j.re, j.rh, j.rhand]] as const;
+
+  // ── 머리카락 ──
+  // 뒷머리는 한 덩어리(매끈한 윤곽 + 갈라진 끝)로 두고, 윤곽의 각 점을 '머리에서 얼마나 내려왔나(u)'만큼 머리 중심을 축으로
+  // 돌려 바람 쪽으로 눕힌다 — 가닥을 따로 그리면 납작한 띠가 늘어선 것처럼 뻣뻣해 보였다. 끝으로 갈수록 물결이 흘러간다.
+  const hairLen = Math.min(hy + 0.56, -0.06) - hy;
+  const pivot: Pt = [hx - face * 0.02, hy - 0.02];
+  const bend = (p0: Pt, give = 1, seed = 0): Pt => {
+    const u = clamp((p0[1] - hy) / hairLen, 0, 1.3); // 긴 끝(1 넘음)은 더 눕는다
+    // 바람이 셀수록 끝쪽이 가운데로 모여 가늘게 흐른다(넓은 채로 돌리면 깃발처럼 보인다)
+    const p: Pt = [hx + (p0[0] - hx) * (1 - 0.45 * aw * give * Math.pow(u, 1.4)), p0[1]];
+    const a =
+      -(wind * give * 0.98 * Math.pow(u, 0.85)) -
+      (0.04 + 0.13 * aw) * give * u * Math.sin(t * (3.4 + 1.4 * aw) + seed - u * 5.5) -
+      0.03 * u * Math.sin(t * 1.3 + seed * 0.5);
+    const dx = p[0] - pivot[0];
+    const dy = p[1] - pivot[1];
+    return [pivot[0] + dx * Math.cos(a) - dy * Math.sin(a), pivot[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+  };
+  /** 바람 없을 때의 뒷머리 윤곽 — 관자놀이에서 어깨 바깥으로 넓어져 허리 아래 일곱 갈래 끝으로 */
+  const hairRest = (): { pts: Pt[]; seeds: number[] } => {
+    const bottom = hy + hairLen;
+    const wB = 0.165 * sideK;
+    const lag = -pose.lean * 0.2 - face * 0.07;
+    const off = -face * 0.03;
+    const pts: Pt[] = [
+      [hx - 0.08 * sideK + off, hy - 0.04],
+      [hx - 0.104 * sideK + off, hy + hairLen * 0.2],
+      [hx - 0.12 * sideK + lag * 0.35 + off, hy + hairLen * 0.6],
+      [hx - wB + lag + off, bottom - 0.03],
+    ];
+    const seeds = [0, 0, 0, 0];
+    const tips = 7;
+    for (let i = 0; i < tips; i++) {
+      const u0 = -wB + (i / tips) * wB * 2;
+      const u1 = -wB + ((i + 1) / tips) * wB * 2;
+      // 끝 길이를 들쭉날쭉하게 — 바람에 누우면 이 차이가 흐름 방향의 길이 차가 된다
+      const drop = 0.012 + 0.03 * [0.35, 0.8, 0.15, 1, 0.5, 0.7, 0.25][i];
+      const tip: Pt = [hx + (u0 + u1) / 2 + lag * 1.1 + off, bottom + drop];
+      pts.push([hx + u0 + lag + off, bottom - 0.008], tip, tip);
+      seeds.push(i * 0.5, i * 0.5 + 0.25, i * 0.5 + 0.25);
+    }
+    pts.push(
+      [hx + wB + lag + off, bottom - 0.03],
+      [hx + 0.12 * sideK + lag * 0.35 + off, hy + hairLen * 0.6],
+      [hx + 0.104 * sideK + off, hy + hairLen * 0.2],
+      [hx + 0.08 * sideK + off, hy - 0.04],
+      [hx + off, hy - 0.095],
+    );
+    seeds.push(0, 0, 0, 0, 0);
+    return { pts, seeds };
+  };
+  const hairBack = () => {
+    const { pts, seeds } = hairRest();
+    shape(c, pts.map((p, i) => bend(p, 1, seeds[i])));
+    dot(c, pivot, 0.09);
+  };
+  /** 뒷머리 결 — 정수리에서 끝으로 흐르는 가는 선 몇 줄(같은 바람으로 휨) */
+  const hairLines = () => {
+    for (let k = 0; k < 6; k++) {
+      const s = (k / 5) * 2 - 1;
+      c.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12;
+        const wx = lerp(0.07, 0.15, u) * sideK * s * 0.8;
+        const p = bend([hx + wx - face * 0.03 - pose.lean * 0.2 * u, hy + 0.02 + u * (hairLen - 0.02)], 1, k * 1.3);
+        if (i) c.lineTo(p[0], p[1]);
+        else c.moveTo(p[0], p[1]);
+      }
+      c.stroke();
+    }
+  };
+  /** 흩날리는 잔머리 — 덩어리 끝에서 더 길게 빠져나온 가는 가닥 몇 올(바람이 셀수록 길다) */
+  const flyaways = () => {
+    for (let k = 0; k < 6; k++) {
+      const s = (k / 5) * 2 - 1;
+      const reach = 1.06 + (0.08 + 0.18 * aw) * (0.5 + 0.5 * Math.sin(k * 2.7 + 1));
+      c.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const u = lerp(0.8, reach, i / 8);
+        const wx = 0.13 * sideK * s * 0.75;
+        const p = bend([hx + wx - face * 0.03 - pose.lean * 0.2 * u, hy + u * hairLen], 1, k * 0.5);
+        if (i) c.lineTo(p[0], p[1]);
+        else c.moveTo(p[0], p[1]);
+      }
+      c.stroke();
+    }
+  };
+  /** 정수리 윤기 — 둥근 머리 위쪽의 밝은 띠 */
+  const crownShine = () => {
+    c.beginPath();
+    c.arc(hx + face * 0.01, hy - 0.012, 0.072, Math.PI * 1.15, Math.PI * 1.85);
+    c.stroke();
+  };
+  /** 옆머리 — 얼굴 바깥에서 가슴 앞으로. 몸 앞이라 바람을 조금 덜 받는다 */
+  const sideLocks = () => {
+    for (const s of [-1, 1]) {
+      if (face > 0.6 && s < 0) continue; // 옆모습이면 앞쪽(오른쪽) 하나만
+      const k = s * sideK;
+      const tip: Pt = [hx + k * 0.086, hy + 0.3];
+      const rest: Pt[] = [
+        [hx + k * 0.07, hy - 0.01], [hx + k * 0.104, hy + 0.05], [hx + k * 0.102, hy + 0.19], tip, tip,
+        [hx + k * 0.078, hy + 0.2], [hx + k * 0.07, hy + 0.06],
+      ];
+      shape(c, rest.map((p) => bend(p, 0.6, 20 + s)));
+    }
+  };
+  /** 정수리~이마 앞머리 — 둥근 가닥 셋(끝을 뾰족하게 내리면 얼굴이 톱니로 잘린다). 바람에 앞머리 끝이 살짝 쏠림 */
+  const fringe = () => {
+    const d = wind * 0.012;
+    const b = (dx: number, dy: number, k = 0): Pt => [hx + dx + d * k + face * 0.012, hy + dy];
+    shape(c, [
+      b(-0.086, 0.035), b(-0.092, -0.035), b(-0.06, -0.09), b(0, -0.102), b(0.06, -0.09), b(0.092, -0.035), b(0.086, 0.035),
+      b(0.07, 0.012, 1), b(0.07, 0.012, 1), b(0.05, 0.022, 1), b(0.03, -0.016), b(0.03, -0.016), b(0.004, 0.024, 1), b(-0.022, -0.016), b(-0.022, -0.016),
+      b(-0.046, 0.022, 1), b(-0.07, 0.012, 1), b(-0.07, 0.012, 1),
+    ]);
+  };
+  /** 더듬이 머리 — 정수리에서 휘어 오르는 한 가닥, 바람에 흔들림 */
+  const ahoge = () => {
+    const sw = wind * 0.9 + 0.25 * aw * fl(3, 6);
+    const a0: Pt = [hx - 0.004, hy - 0.092];
+    const a1: Pt = [hx - 0.05 + sw * 0.03, hy - 0.185];
+    const a2: Pt = [hx + 0.04 + sw * 0.06, hy - 0.15 + Math.abs(sw) * 0.02];
+    const lft: Pt[] = [];
+    const rgt: Pt[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 6;
+      const px = (1 - u) * (1 - u) * a0[0] + 2 * u * (1 - u) * a1[0] + u * u * a2[0];
+      const py = (1 - u) * (1 - u) * a0[1] + 2 * u * (1 - u) * a1[1] + u * u * a2[1];
+      const tx = 2 * (1 - u) * (a1[0] - a0[0]) + 2 * u * (a2[0] - a1[0]);
+      const ty = 2 * (1 - u) * (a1[1] - a0[1]) + 2 * u * (a2[1] - a1[1]);
+      const n = Math.hypot(tx, ty) || 1;
+      const w = lerp(0.012, 0.003, u);
+      lft.push([px - (ty / n) * w, py + (tx / n) * w]);
+      rgt.push([px + (ty / n) * w, py - (tx / n) * w]);
+    }
+    shape(c, [...lft, ...rgt.reverse()], false);
+  };
+  // 등나무 꽃 머리 장식 — 오른쪽 위(보는 쪽에서)
+  const flowerAt: Pt = [hx + 0.074 * sideK, hy - 0.05];
+  const flowerAt2: Pt = [hx + 0.088 * sideK, hy - 0.012];
+  const flower = () => {
+    for (const [at, r] of [[flowerAt, 0.017], [flowerAt2, 0.012]] as const) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU - Math.PI / 2;
+        dot(c, [at[0] + Math.cos(a) * r * 1.15, at[1] + Math.sin(a) * r * 1.15], r);
+      }
+    }
+  };
+  const flowerCore = () => {
+    dot(c, flowerAt, 0.008);
+    dot(c, flowerAt2, 0.006);
+  };
+  /** 보라 등나무 귀걸이 — 귀 아래 작은 송이, 바람에 흔들림 */
+  const earrings = () => {
+    for (const s of [-1, 1]) {
+      if (face > 0.6 && s < 0) continue;
+      const ex = hx + s * 0.064 * sideK + wind * 0.006 + face * 0.02;
+      const ey = hy + 0.03;
+      for (let k = 0; k < 3; k++) dot(c, [ex + wind * 0.004 * k, ey + 0.011 * k], 0.0062 - k * 0.0012);
+    }
+  };
+
+  // ── 몸 ──
+  const legs = () => {
+    for (const [hp, k, f] of limbs) {
+      cap(c, hp, k, 0.038, 0.028);
+      cap(c, k, f, 0.028, 0.019);
+    }
+  };
+  const shoes = () => {
+    for (const [, , f, tt] of limbs) {
+      cap(c, f, tt, 0.024, 0.019);
+      cap(c, [f[0], f[1] + 0.006], [tt[0], tt[1] + 0.006], 0.02, 0.017);
+    }
+  };
+  /** 샌들 발등의 연보라 꽃 */
+  const shoeFlowers = () => {
+    for (const [, , f, tt] of limbs) dot(c, [lerp(f[0], tt[0], 0.55), lerp(f[1], tt[1], 0.55) - 0.006], 0.008);
+  };
+  const chest = () => {
+    const nb: Pt = [j.neck[0] + up[0] * 0.004, j.neck[1] + up[1] * 0.004];
+    cap(c, nb, j.ls, 0.017, 0.023);
+    cap(c, nb, j.rs, 0.017, 0.023);
+    shape(c, [nb, j.rs, B(0.07, 0.07), B(-0.07, 0.07), j.ls], false);
+  };
+  const bodice = () => {
+    shape(c, [B(-0.075, 0.06), B(0.075, 0.06), wr, wl], false);
+    cap(c, wl, wr, 0.012, 0.012);
+  };
+  // 치마 — 바람 쪽으로 자락이 밀리고(바람 반대쪽은 다리에 붙음), 단의 물결이 바람에 떤다
+  const sw = wind * 0.055 - pose.lean * 0.09 - face * 0.02;
+  const flare = (pose.dip ?? 0) * 1.4 + aw * 0.018;
+  const hemY = j.hip[1] + 0.115;
+  const skirtHalf = (side: number) => {
+    const base = Math.max(0.15 * lerp(1, 0.8, face), (side < 0 ? j.hip[0] - j.lk[0] : j.rk[0] - j.hip[0]) + 0.07) + flare;
+    return base + (side * wind > 0 ? aw * 0.03 : -aw * 0.035);
+  };
+  const skirtEdge = (side: number, k: number, widen = 0) =>
+    lerp(j.hip[0] + side * (0.1 + flare * 0.5 + widen * 0.4), j.hip[0] + side * (skirtHalf(side) + widen) + sw, k);
+  const skirt = (drop = 0, widen = 0, frills = 7, sagAmp = 0.022) => {
+    const hem = hemY + drop;
+    const x0 = skirtEdge(1, 1, widen);
+    const x1 = skirtEdge(-1, 1, widen);
+    // 바람 쪽 끝자락은 살짝 들린다
+    const lift = (x: number) => -aw * 0.025 * clamp(((x - j.hip[0]) * Math.sign(wind || 1)) / 0.2, 0, 1);
+    const pts: Pt[] = [wl, wl, wr, wr, [skirtEdge(1, 0, widen), j.hip[1] + 0.02], [x0, hem + lift(x0)], [x0, hem + lift(x0)]];
+    for (let i = 0; i < frills; i++) {
+      const a = lerp(x0, x1, (i + 0.5) / frills);
+      const b = lerp(x0, x1, (i + 1) / frills);
+      const sag = sagAmp + sagAmp * 0.45 * Math.sin(i * 1.7) + aw * 0.012 * fl(i * 1.3, 6);
+      const yb = hem + 0.004 * Math.sin(i * 2.3) + lift(b);
+      pts.push([a, hem + sag + lift(a)], [b, yb], [b, yb]);
+    }
+    pts.push([skirtEdge(-1, 0, widen), j.hip[1] + 0.02]);
+    shape(c, pts);
+  };
+  const petticoat = () => skirt(0.026, 0.012, 12, 0.012);
+  const stripes = () => {
+    const top = j.hip[1] + 0.02;
+    for (const off of [0.034, 0.054]) {
+      const y = hemY - off;
+      const k = (y - top) / (hemY - top);
+      const k2 = (y + 0.008 - top) / (hemY - top);
+      shape(c, [[skirtEdge(-1, k), y], [skirtEdge(1, k), y], [skirtEdge(1, k2), y + 0.008], [skirtEdge(-1, k2), y + 0.008]], false);
+    }
+  };
+  /** 어깨 아래 프릴 케이프 — 두 겹 물결, 바람 쪽 끝이 들썩 */
+  const collar = (trim = false) => {
+    const tt = trim ? 0.012 : 0;
+    const pts: Pt[] = [B(-0.098 - tt * 0.3, 0.045), B(-0.098 - tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045)];
+    const n = 5;
+    for (let i = 0; i <= n; i++) {
+      const u = lerp(0.112, -0.112, i / n) * (1 + tt);
+      const v = 0.098 + tt + (i % 2 ? 0.012 : 0) + aw * 0.006 * fl(i * 1.9, 6.5);
+      const p = B(u, v);
+      pts.push([p[0] + wind * 0.012 * (0.5 + 0.5 * Math.sign(u * wind)), p[1]]);
+    }
+    shape(c, pts);
+  };
+  /** 연보라 스카프 타이 — 매듭 아래 두 자락이 바람에 날린다 */
+  const tie = () => {
+    const tail = (s: number): Pt => {
+      const base = B(s * 0.022, 0.15);
+      const k = 0.06 * aw + 0.01;
+      return [base[0] + wind * k * (1.4 + 0.3 * s) + aw * 0.012 * fl(s * 2, 7), base[1] - aw * 0.04 + aw * 0.01 * fl(s * 2 + 1, 7)];
+    };
+    const tl = tail(-1);
+    const tr = tail(1);
+    shape(c, [B(-0.03, 0.05), B(0.03, 0.05), B(0.006, 0.09), tr, tr, [lerp(tl[0], tr[0], 0.5), lerp(tl[1], tr[1], 0.5) - 0.012], tl, tl, B(-0.006, 0.09)]);
+  };
+  const sash = () => {
+    const wl2: Pt = [wl[0] - sd[0] * 0.008, wl[1] - sd[1] * 0.008];
+    const wr2: Pt = [wr[0] + sd[0] * 0.008, wr[1] + sd[1] * 0.008];
+    cap(c, wl2, wr2, 0.015, 0.015);
+    for (const s of [-1, 1]) {
+      const loop: Pt = [waist[0] + sd[0] * s * 0.03, waist[1] + sd[1] * s * 0.03 - 0.004];
+      dot(c, loop, 0.015);
+      // 리본 끈 — 바람에 날림
+      const end: Pt = [waist[0] + s * 0.014 - up[0] * 0.06 + wind * 0.05 + aw * 0.01 * fl(s * 3, 6.5), waist[1] - up[1] * 0.06 - aw * 0.025];
+      cap(c, waist, end, 0.007, 0.005);
+    }
+    dot(c, waist, 0.01);
+  };
+  const arms = () => {
+    for (const [s, e, w, hd] of armsOf) {
+      cap(c, s, e, 0.022, 0.018);
+      cap(c, e, w, 0.018, 0.015);
+      dot(c, hd, 0.02);
+    }
+  };
+  const band = (e: Pt, w: Pt, u0: number, u1: number, r0: number, r1: number) => {
+    const dx = w[0] - e[0];
+    const dy = w[1] - e[1];
+    const n = Math.hypot(dx, dy) || 1;
+    const nx = -dy / n;
+    const ny = dx / n;
+    const a: Pt = [e[0] + dx * u0, e[1] + dy * u0];
+    const b: Pt = [e[0] + dx * u1 + wind * 0.01, e[1] + dy * u1];
+    shape(c, [[a[0] + nx * r0, a[1] + ny * r0], [b[0] + nx * r1, b[1] + ny * r1], [b[0] - nx * r1, b[1] - ny * r1], [a[0] - nx * r0, a[1] - ny * r0]], false);
+  };
+  const SLEEVE_END = 0.9;
+  const sleeves = () => {
+    for (const [s, e, w] of armsOf) {
+      cap(c, [lerp(s[0], e[0], 0.12), lerp(s[1], e[1], 0.12)], e, 0.027, 0.03);
+      band(e, w, 0, SLEEVE_END, 0.03, 0.044);
+    }
+  };
+  const cuffs = () => {
+    for (const [, e, w] of armsOf) band(e, w, SLEEVE_END - 0.09, SLEEVE_END, 0.0405, 0.045);
+  };
+  const headNeck = () => {
+    cap(c, j.neck, j.head, 0.015, 0.015);
+    cap(c, j.head, [hx + face * 0.025, hy + 0.03], 0.066, 0.046);
+  };
+
+  /** 몸 전체(바깥 윤곽·실루엣용) */
+  const all = () => {
+    hairBack();
+    legs();
+    shoes();
+    chest();
+    petticoat();
+    skirt();
+    bodice();
+    collar(true);
+    tie();
+    sash();
+    arms();
+    sleeves();
+    cuffs();
+    headNeck();
+    sideLocks();
+    fringe();
+    ahoge();
+    flower();
+  };
+  const fillPart = (color: string | CanvasGradient, part: () => void) => {
+    c.fillStyle = color;
+    c.beginPath();
+    part();
+    c.fill();
+  };
+
+  // 바깥 윤곽선 — 실루엣을 둘레 여덟 방향으로 조금씩 밀어 찍고 그 위에 색을 칠한다(안쪽 경계에는 선이 생기지 않음)
+  const ol = o.outline ?? 0.0045;
+  if (ol > 0 && !o.silhouette) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      c.save();
+      c.translate(Math.cos(a) * ol, Math.sin(a) * ol);
+      fillPart(pal.line, all);
+      c.restore();
+    }
+  }
+
+  if (o.silhouette) {
+    fillPart(o.silhouette, all);
+    c.restore();
+    return;
+  }
+
+  const hairGrad = c.createLinearGradient(0, hy - 0.1, 0, hy + 0.6);
+  hairGrad.addColorStop(0, pal.hair);
+  hairGrad.addColorStop(0.55, pal.hair);
+  hairGrad.addColorStop(1, pal.hairTip);
+  fillPart(hairGrad, hairBack);
+  c.save();
+  c.lineCap = 'round';
+  c.lineWidth = 0.0035;
+  c.strokeStyle = pal.hairTip;
+  c.globalAlpha *= 0.45;
+  hairLines();
+  c.restore();
+  c.save();
+  c.lineCap = 'round';
+  c.lineWidth = 0.004;
+  c.strokeStyle = pal.hairTip;
+  c.globalAlpha *= 0.85;
+  flyaways();
+  c.restore();
+  fillPart(pal.skin, () => {
+    legs();
+    chest();
+  });
+  fillPart(pal.accent, () => {
+    shoes();
+    petticoat();
+  });
+  fillPart(pal.tie, shoeFlowers);
+  fillPart(pal.dress, () => {
+    skirt();
+    bodice();
+  });
+  fillPart(pal.accent, () => {
+    stripes();
+    collar(true);
+  });
+  fillPart(pal.dress, () => collar());
+  fillPart(pal.tie, tie);
+  fillPart(pal.accent, sash);
+  fillPart(pal.skin, () => {
+    arms();
+    headNeck();
+  });
+  // 비치는 흰 소매 — 살이 살짝 비친다
+  c.save();
+  c.globalAlpha *= 0.86;
+  fillPart(pal.dress, sleeves);
+  c.restore();
+  fillPart(pal.accent, cuffs);
+  fillPart(pal.tie, earrings);
+  fillPart(hairGrad, () => {
+    sideLocks();
+    fringe();
+  });
+  c.save();
+  c.lineCap = 'round';
+  c.lineWidth = 0.011;
+  c.strokeStyle = '#ffffff';
+  c.globalAlpha *= 0.38;
+  crownShine();
+  c.restore();
+  fillPart(pal.accent, ahoge);
+  fillPart(pal.flower, flower);
+  fillPart(pal.flowerCore, flowerCore);
+  c.restore();
+}

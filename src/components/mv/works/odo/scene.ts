@@ -8,6 +8,7 @@ import { BG, type Ctx, H, type Kit, NEON, type SceneFn, type SceneFrame, W, glow
 import { scenes1 } from './scenes1';
 import { scenes2 } from './scenes2';
 import { scenes3 } from './scenes3';
+import { drawThumb } from './thumb';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTime, scenesOf } from './timeline';
 
 export { W, H };
@@ -217,6 +218,14 @@ export function createOdoRenderer(clip: MvClipContext, fonts: SceneFonts): MvRen
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, portrait) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, fonts, portrait);
+    },
     render(main, frame) {
       const s = main.canvas.width / W;
       const reset = (c: Ctx) => {
