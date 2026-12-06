@@ -241,6 +241,12 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       // 옛 자동 문구는 메모가 아니라 출처로 보여 준다
       await nowPlaying.getByText('@몰랑님의 타임라인 댓글로 만든 클립', { exact: true }).waitFor();
       expect(await nowPlaying.getByText('댓글로부터 생성되었습니다', { exact: false }).count()).toBe(0);
+      // 도구: 좋아요는 목록 행에만, 원본 대신 클립 페이지(새 탭)
+      const tools = nowPlaying.getByRole('group', { name: '클립 도구' });
+      expect(await tools.getByRole('button', { name: /좋아요/ }).count()).toBe(0);
+      const clipPage = tools.getByRole('link', { name: '클립 페이지' });
+      expect(await clipPage.getAttribute('href')).toBe('/clip/1');
+      expect(await clipPage.getAttribute('target')).toBe('_blank');
       await nowPlaying.getByText('검증됨').waitFor();
       await current(page).getByText('7:30', { exact: true }).waitFor();
       const details = nowPlaying.getByText('앙코르', { exact: false }).locator('..');

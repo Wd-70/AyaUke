@@ -1,11 +1,10 @@
 
-import { CheckBadgeIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, CheckBadgeIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import type { SongVideo } from '@/types';
 import AddClipToPlaylistButton from '../AddClipToPlaylistButton';
 import ClipLikeButton from '../ClipLikeButton';
 import ClipReportButton from '../ClipReportButton';
 import ClipShareButton from '../ClipShareButton';
-import ClipSourceLink from '../ClipSourceLink';
 import ClipRangeButton from '../range/ClipRangeButton';
 import { clipDate, clipLength, getClipNote, getClipSourceText } from './clip-viewer-utils';
 
@@ -46,14 +45,18 @@ export default function NowPlaying({ video, streamTitle, rangeSessionId, onEdit,
       <div role="group" aria-label="클립 도구" className={`${slim ? '' : 'mt-1'} flex max-w-full shrink-0 gap-0.5 overflow-x-auto md:flex-wrap`}>
         {video._id && (
           <>
-            <ClipLikeButton clipId={video._id} initialCount={video.likeCount ?? 0}
-              className={`${chip} after:content-['좋아요']`} />
+            {/* 좋아요는 목록 행에 있다 — 목록을 숨기는 크게 보기에서만 여기 둔다 */}
+            {slim && <ClipLikeButton clipId={video._id} initialCount={video.likeCount ?? 0}
+              className={`${chip} after:content-['좋아요']`} />}
             <AddClipToPlaylistButton clipId={video._id} className={`${chip} after:content-['담기']`} />
             <ClipShareButton clipId={video._id} shareId={video.shareId} title={video.title} size="label" className={chip} />
           </>
         )}
-        <ClipSourceLink platform={video.platform ?? 'youtube'} videoId={video.videoId} startTime={video.startTime}
-          showLabel className={`${chip} [&>span]:!inline`} />
+        {/* 클립 페이지(원본 영상 링크·공유·설명이 모두 있다). 새 탭이라 지금 재생은 그대로 */}
+        {video._id && <a href={`/clip/${video.shareId || video._id}`} target="_blank" rel="noopener noreferrer"
+          data-transition="off" className={chip}>
+          <ArrowTopRightOnSquareIcon className="size-4" aria-hidden="true" /> 클립 페이지
+        </a>}
         {video._id && (
           <>
             <ClipRangeButton clipId={video._id} sessionId={rangeSessionId} variant="compact" />
