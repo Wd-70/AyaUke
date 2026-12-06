@@ -262,7 +262,9 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
       reset(main);
 
       const line = lineAt(lines, t);
-      if (line && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id), TONE[span.def.capTone ?? span.def.tone]);
+      // 가사가 장면 전환 직전(0.5초 안)에 먼저 시작하면(후렴 첫 줄의 당김음 등) 자막은 전환에 맞춰 새 장면과 함께 띄운다
+      const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= 0.5) : undefined;
+      if (line && t < C.endTitle && !(cut && t < cut.start)) caption(main, t, line, !OWN_JA.has(span.id), TONE[span.def.capTone ?? span.def.tone]);
 
       // 시작/끝 페이드 — 크림 종이로 열고 닫는다
       main.setTransform(1, 0, 0, 1, 0, 0);

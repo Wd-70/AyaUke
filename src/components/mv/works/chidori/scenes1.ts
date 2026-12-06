@@ -85,8 +85,9 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       const WY = 92;
       const WW = 440;
       const WH = 420;
-      // 한 마디 앞(19.4~)부터 커튼이 크게 부풀어 다음 장면(커튼 가득)으로 넘어간다
-      const surge = smooth(span01(t, C.bandIn - 1.2, C.bandIn));
+      // 첫 가사 「風が」 1.2초 앞부터 커튼이 크게 부풀어, 가사가 시작하는 순간 다음 장면(커튼 가득·타자)으로 넘어간다
+      const first = kit.lines()[0]?.t ?? C.bandIn;
+      const surge = smooth(span01(t, first - 1.2, first));
       const billow = clamp(0.12 + 0.9 * smooth(clamp((swell(t) - 0.18) / 0.32)) * 0.7 + surge);
       c.fillStyle = COL.room;
       c.fillRect(0, 0, W, H);

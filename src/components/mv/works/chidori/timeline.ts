@@ -23,7 +23,7 @@ export const CUES: Cues = cuesDoc;
 export const CUE_LABELS: Record<keyof Cues, string> = {
   beatOffset: '박 보정 — 장면 전환·박 연출 전체 (+ 늦게 / − 일찍)',
   titleIn: '제목 「千鳥」가 쓰임 (장면 0)',
-  bandIn: '밴드가 들어오는 당김음 — 커튼이 화면을 덮음 (장면 1)',
+  bandIn: '밴드가 들어오는 당김음 — 1절 구간 시작(커튼 장면은 첫 가사 「風が」에서 시작)',
   stop1: '프리 끝 반주 멈춤 — 점 하나만 숨 쉼',
   chorus1: '후렴1 당김음 — 하늘색으로 터짐 (장면 8)',
   stop2: '프리2 끝 반주 멈춤 — 꽃잎이 떠 있음',
@@ -83,7 +83,7 @@ export interface SceneDef {
 export const SCENES: SceneDef[] = [
   // 전주 · 1절 · 2절 · 프리 — 생성지 크림 + 쪽빛 선
   { id: 'window', at: 'start', what: '어둑한 방, 밝은 창 · 커튼이 관악 프레이즈마다 부풂, 창턱에 쪽빛 점 · 3마디째 「千鳥」', shot: '방 안에서 창 정면', tech: ['실루엣'], tone: 'room' },
-  { id: 'curtainType', at: 'bandIn', what: '흰 커튼 면 위에 커서가 가사를 한 글자씩 · 「呼んでいる」 메아리', shot: '커튼 클로즈업', tech: ['타자'], tone: 'paper' },
+  { id: 'curtainType', at: [1, 0], what: '흰 커튼 면 위에 커서가 가사를 한 글자씩 · 「呼んでいる」 메아리', shot: '커튼 클로즈업', tech: ['타자'], tone: 'paper' },
   { id: 'seaCloth', at: [3, 0], what: '문간의 아야가 어깨의 물결 무늬(波千鳥) 천을 벗자 바람이 채어 감', shot: '전신, 옆', tech: ['선화'], tone: 'paper' },
   { id: 'noonShadows', at: [4, 0], what: '한낮의 짧은 그림자 둘 — 아야와 누군가의 그림자만', shot: '바로 위에서', tech: ['실루엣'], tone: 'paper' },
   { id: 'kazeBirds', at: [5, 0], what: '「風」 한 글자가 화면을 채워 잘리고, 획 사이로 물떼새 떼가 지그재그로 날아오름', shot: '정면, 글자 크게', tech: ['타이포', '입자'], tone: 'paper' },
