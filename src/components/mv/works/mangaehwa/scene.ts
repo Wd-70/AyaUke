@@ -2,8 +2,8 @@
 // 콘셉트(PLAN.md): 먹으로 그린 마른 매화 가지가 노래가 이어지는 동안 다시 꽃을 피워 만개한다 — 홀로 남은 사람이 기억으로 피워 내는 두 번째 봄.
 // 시험판에서 확인한 그림(sheets.ts)은 그대로 그리고, 아직 그리지 않은 장면은 콘티(장면 바탕색 + 설명 + 마디·박 표시)로 그린다.
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
-import { TAU, beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../engine';
-import { COL, type Ctx, H, type SheetFonts, W, createSheets } from './sheets';
+import { TAU, beatGrid, chunksShown, clamp, easeOutCubic, fitSize, lerp, lineAt, setFont } from '../../engine';
+import { COL, type Ctx, DEFAULT_KEYS, H, type Keys, type SheetFonts, W, createSheets } from './sheets';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
@@ -19,6 +19,24 @@ const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: strin
   dusk: { bg: '#e7b9a3', accent: COL.white, text: '#2a2020', halo: 'rgba(250,236,226,0.88)' },
 };
 
+/** 그림이 따라가는 시각 — 장면 경계와 가사 덩어리, 효과 시각에서 */
+export function keysOf(scenes: SceneSpan[], lines: MvLyricLine[], C: Cues): Keys {
+  const s = scenes.map((x) => x.start);
+  const chunk = (line: number, k: number, d: number) => lines[line]?.ja[k]?.t ?? d;
+  return {
+    s,
+    bar0: s[1],
+    stem: s[2],
+    verse: s[3],
+    pink: chunk(1, 1, DEFAULT_KEYS.pink),
+    bleed: s[6],
+    c1: s[7],
+    sungEnd: lines[7]?.end ?? DEFAULT_KEYS.sungEnd,
+    night: s[11],
+    drums: C.drums,
+  };
+}
+
 export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts): MvRenderer {
   let lines = LYRICS;
   let C: Cues = CUES;
@@ -29,7 +47,9 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
   function derive() {
     scenes = scenesOf(lines, C);
     beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
+    sheets.setKeys(keysOf(scenes, lines, C));
   }
+  derive();
 
   const sceneAt = (t: number) => scenes.find((s) => t >= s.start && t < s.end) ?? scenes[scenes.length - 1];
   const footageReady = (v: HTMLVideoElement | null): v is HTMLVideoElement => !!v && v.readyState >= 2 && v.videoWidth > 0;
@@ -190,6 +210,61 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
     c.restore();
   }
 
+  /**
+   * 세로쓰기 가사(1절·브릿지) — 오른쪽 끝 세로 한 줄에 붓으로 한 글자씩 써짐(덩어리 시각에 맞춰).
+   * 다음 줄이 시작되면 앞 줄은 왼쪽으로 한 칸 물러나 옅어진다(오른쪽에서 왼쪽으로 읽는 세로 글).
+   */
+  function verticalCaption(c: Ctx, t: number, tone: (typeof TONE)[Tone]) {
+    const idx = lines.findIndex((l, i) => t >= l.t - 0.05 && (i + 1 >= lines.length || t < lines[i + 1].t));
+    if (idx < 0) return;
+    const X0 = 1196;
+    const column = (li: number, x: number, alpha: number) => {
+      const line = lines[li];
+      // 긴 줄도 화면 안(76~650)에 들어오게 글자 간격을 줄인다
+      const n = line.ja.reduce((s, ch) => s + [...ch.text].filter((g) => g !== ' ').length + [...ch.text].filter((g) => g === ' ').length * 0.45 + 0.45, 0);
+      const STEP = Math.min(40, 574 / Math.max(1, n));
+      let y = 76 + STEP / 2;
+      c.save();
+      setFont(c, Math.round(STEP * 0.8), fonts.lyric, 700);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      line.ja.forEach((ch, ci) => {
+        const next = ci + 1 < line.ja.length ? line.ja[ci + 1].t : line.end;
+        const chars = [...ch.text];
+        const per = Math.min(0.2, (Math.max(0.2, next - ch.t) * 0.8) / Math.max(1, chars.length));
+        chars.forEach((g, gi) => {
+          if (g === ' ') {
+            y += STEP * 0.45;
+            return;
+          }
+          const k = clamp((t - (ch.t + gi * per)) / 0.25);
+          if (k > 0) {
+            const sc = 1 + 0.25 * (1 - k) * (1 - k);
+            c.save();
+            c.globalAlpha = alpha * k;
+            c.translate(x, y);
+            c.scale(sc, sc);
+            c.lineWidth = 6;
+            c.strokeStyle = tone.halo;
+            c.strokeText(g, 0, 0);
+            c.fillStyle = tone.text;
+            c.fillText(g, 0, 0);
+            c.restore();
+          }
+          y += STEP;
+        });
+        y += STEP * 0.45;
+      });
+      c.restore();
+    };
+    const cur = lines[idx];
+    const shift = easeOutCubic(clamp((t - cur.t) / 0.5));
+    const prev = idx > 0 ? lines[idx - 1] : null;
+    if (prev && sceneAt(prev.t + 0.01).def.lyric === 'vertical') column(idx - 1, X0 - 60 * shift, lerp(1, 0.5, shift));
+    column(idx, X0, clamp((cur.end + 2 - t) / 1));
+  }
+
   // ── 메인 ────────────────────────────────────────────
 
   return {
@@ -236,9 +311,13 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       reset(main);
 
       // 그린 장면의 바탕(종이·분홍 하늘)은 밝다 — 자막은 그 장면 바탕색 규칙을 따른다
-      const line = lineAt(lines, t);
-      if (line) caption(main, t, line, TONE[span.def.tone]);
-      if (span.def.drawn) drawnLabel(main, span, t);
+      if (span.def.lyric === 'vertical') verticalCaption(main, t, TONE[span.def.tone]);
+      else if (span.def.lyric !== 'none') {
+        const line = lineAt(lines, t);
+        if (line) caption(main, t, line, TONE[span.def.tone]);
+      }
+      // 아직 더 얹을 것이 남은 그린 장면만 작은 표시(다 만든 장면은 깨끗하게)
+      if (span.def.drawn && span.def.todo) drawnLabel(main, span, t);
 
       // 시작/끝 페이드 — 한지로 열고 닫는다
       main.setTransform(1, 0, 0, 1, 0, 0);

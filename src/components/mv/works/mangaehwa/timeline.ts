@@ -77,6 +77,8 @@ export interface SceneDef {
   drawn?: Drawn;
   /** 확인된 그림 위에 더 얹을 것(제작 때) */
   todo?: string;
+  /** 가사 놓는 법 — 기본은 아래 가운데. 'vertical' = 오른쪽 세로쓰기(1절·브릿지), 'none' = 장면이 직접 씀 */
+  lyric?: 'vertical' | 'none';
 }
 
 /** PLAN.md '장면 표'와 같은 순서·번호(0부터) */
@@ -84,16 +86,16 @@ export const SCENES: SceneDef[] = [
   // 전주 · 1절 — 한지 크림 + 먹. 한 그루를 지우지 않고 화가의 순서로 이어 그린다(시험판 확인)
   { id: 'inkDrop', at: 'start', what: '빈 한지에 먹 한 방울이 떨어져 번짐', shot: '한지 정면, 가득', tech: ['수묵'], tone: 'paper', drawn: 'spring' },
   { id: 'firstStroke', at: 0, what: '2.49 첫 음에 붓이 출발해 갈필로 줄기를 그어 나감 · 세로 제목 「滿開花」', shot: '가까이, 줄기 따라', tech: ['수묵', '세로'], tone: 'paper', drawn: 'spring' },
-  { id: 'bigBranches', at: 2, what: '굵은 가지들이 차례로 뻗음', shot: '조금 물러남', tech: ['수묵'], tone: 'paper', drawn: 'spring', todo: '가지 끝 마른 눈이 녹아 봉오리 하나' },
-  { id: 'verticalVerse', at: [1, 0], what: '잔가지가 퍼지는 동안 1절 가사', shot: '한 그루 쪽으로 천천히', tech: ['수묵', '세로'], tone: 'paper', drawn: 'spring', todo: '가사를 가지 옆 세로쓰기로(붓으로 한 글자씩)' },
-  { id: 'firstPink', at: [2, 0], what: '「다시 피었다」(29.04)에 처음으로 분홍 한 송이', shot: '한 그루 전체로 물러나는 중', tech: ['수묵', '선화'], tone: 'paper', drawn: 'spring', todo: '넓은 여백 아래 작은 아야(먹 선화)가 가지를 올려다봄' },
-  { id: 'scentRise', at: [3, 0], what: '한 그루가 다 그려짐 — 한 그루 전체', shot: '한 그루 전체', tech: ['수묵', '향기선'], tone: 'paper', drawn: 'spring', todo: '한 송이에서 분홍 향기 선이 피어올라 오른쪽(다음 장면 번짐 자리)으로' },
-  { id: 'bleedFootage', at: [4, 0], what: '먹이 번지는 자리에서 원본 아야 · 후렴 첫 박 직전 1.6초에 번짐이 화면을 다 덮음', shot: '오른쪽 번짐 → 화면 가득', tech: ['수묵', '영상'], tone: 'paper', drawn: 'spring' },
+  { id: 'bigBranches', at: 2, what: '굵은 가지들이 차례로 뻗음', shot: '조금 물러남', tech: ['수묵'], tone: 'paper', drawn: 'spring' },
+  { id: 'verticalVerse', at: [1, 0], what: '잔가지가 퍼지는 동안 1절 가사', shot: '한 그루 쪽으로 천천히', tech: ['수묵', '세로'], tone: 'paper', drawn: 'spring', lyric: 'vertical' },
+  { id: 'firstPink', at: [2, 0], what: '「다시 피었다」(29.04)에 처음으로 분홍 한 송이', shot: '한 그루 전체로 물러나는 중', tech: ['수묵', '선화'], tone: 'paper', drawn: 'spring', lyric: 'vertical' },
+  { id: 'scentRise', at: [3, 0], what: '한 그루가 다 그려짐 — 한 그루 전체', shot: '한 그루 전체', tech: ['수묵', '향기선'], tone: 'paper', drawn: 'spring', lyric: 'vertical' },
+  { id: 'bleedFootage', at: [4, 0], what: '먹이 번지는 자리에서 원본 아야 · 후렴 첫 박 직전 1.6초에 번짐이 화면을 다 덮음', shot: '오른쪽 번짐 → 화면 가득', tech: ['수묵', '영상'], tone: 'paper', drawn: 'spring', lyric: 'vertical' },
   // 후렴 1 — 처음 색. 번짐이 걷히면 새 종이
   { id: 'newSheet', at: [5, 0], what: '번짐이 걷히며 새 종이 — 오른쪽 위에서 늘어지는 새 가지를 붓이 그림', shot: '거의 세운 종이', tech: ['수묵', '색'], tone: 'blossom', drawn: 'spring' },
-  { id: 'petalFall', at: [6, 0], what: '꽃이 부른 만큼 핌 · 62.5 C5 정점에 꽃잎이 작게 흩날림', shot: '한 그루 전체로 살짝 물러남', tech: ['입자', '향기선'], tone: 'blossom', drawn: 'spring', todo: '떨어지는 꽃잎 하나를 따라가다 정점에서 흩날림' },
-  { id: 'clothDance', at: [7, 0], what: '가지가 다 그려지고 꽃이 차오름', shot: '한 그루 전체', tech: ['수묵', '선화', '색'], tone: 'blossom', drawn: 'spring', todo: '가지 아래 여백에서 아야(선화)가 두 손의 긴 흰 천으로 춤, 천 끝이 지나간 자리의 꽃이 핌' },
-  { id: 'scentFill', at: [8, 0], what: '향기 선(노래의 음높이)이 흐르고 꽃 많은 쪽으로 천천히 다가감', shot: '꽃 쪽으로 다가감', tech: ['향기선', '색'], tone: 'blossom', drawn: 'spring', todo: '끄는 음 끝에 해가 지며 쪽빛 밤으로' },
+  { id: 'petalFall', at: [6, 0], what: '꽃이 부른 만큼 핌 · 62.5 C5 정점에 꽃잎이 작게 흩날림', shot: '한 그루 전체로 살짝 물러남', tech: ['입자', '향기선'], tone: 'blossom', drawn: 'spring' },
+  { id: 'clothDance', at: [7, 0], what: '가지가 다 그려지고 꽃이 차오름', shot: '한 그루 전체', tech: ['수묵', '선화', '색'], tone: 'blossom', drawn: 'spring' },
+  { id: 'scentFill', at: [8, 0], what: '향기 선(노래의 음높이)이 흐르고 꽃 많은 쪽으로 천천히 다가감', shot: '꽃 쪽으로 다가감', tech: ['향기선', '색'], tone: 'blossom', drawn: 'spring' },
   // 간주 1 · 2절 — 밤 쪽빛 + 반딧불
   { id: 'fireflies', at: 21.5, what: '밤, 꽃잎이 하나씩 떨어지다 땅에 닿는 순간 반딧불로 바뀌어 떠오름 (87.5~93 허밍)', shot: '땅 가까이, 낮게', tech: ['입자'], tone: 'night' },
   { id: 'fadingGrove', at: [9, 0], what: '달빛 아래 매화나무 여러 그루의 먹 그림 — 한 그루씩 먹이 바래 사라지고 한 그루만 남음', shot: '와이드, 지평선 낮게', tech: ['수묵'], tone: 'night' },
