@@ -7,8 +7,9 @@ describe('cues', () => {
   });
 
   it('후렴2 드럼·후렴3 터짐은 마디 첫 박(킥으로 확인한 자리)', () => {
-    expect(barAt(CUES.drums, CUES)).toBeCloseTo(32, 2);
-    expect(barAt(CUES.burst, CUES)).toBeCloseTo(47, 2);
+    // 킥 시각은 따로 맞추므로 박 보정과 반 박(0.125마디) 안쪽이면 된다
+    expect(Math.abs(barAt(CUES.drums, CUES) - 32)).toBeLessThan(0.125);
+    expect(Math.abs(barAt(CUES.burst, CUES) - 47)).toBeLessThan(0.125);
     expect(BAR).toBeCloseTo(3.8707, 4);
   });
 });
@@ -28,14 +29,15 @@ describe('scenesOf', () => {
   it('가사에 붙은 장면은 그 말이 시작하는 시각에, 마디·효과에 붙은 장면은 그 시각에 시작한다', () => {
     const s = scenesOf(LYRICS, CUES);
     const at = (id: string) => s.find((x) => x.id === id)!.start;
-    expect(at('firstStroke')).toBeCloseTo(2.49);
+    expect(at('firstStroke')).toBeCloseTo(barTime(0, CUES));
     expect(at('verticalVerse')).toBe(LYRICS[0].t);
     expect(at('newSheet')).toBe(LYRICS[4].t);
     expect(at('beatBranch')).toBe(CUES.drums);
     expect(at('fullBloom')).toBe(CUES.burst);
+    expect(at('stars')).toBe(LYRICS[24].ja[1].t);
+    expect(at('seal')).toBe(CUES.songEnd);
     expect(barAt(at('fireflies'), CUES)).toBeCloseTo(21.5);
     expect(barAt(at('slowPetal'), CUES)).toBeCloseTo(40);
-    expect(at('seal')).toBeCloseTo(barTime(60, CUES));
   });
 
   it('원본 영상 장면은 네 곳', () => {
@@ -61,8 +63,9 @@ describe('scenesOf', () => {
 });
 
 describe('lyrics', () => {
-  it('공식 가사 26줄, 줄 안 덩어리와 줄 순서가 시간순', () => {
-    expect(LYRICS).toHaveLength(26);
+  it('공식 가사 25줄(끝의 「하늘 위로 날리네」 반복은 아야가 안 불러서 뺌), 줄 안 덩어리와 줄 순서가 시간순', () => {
+    expect(LYRICS).toHaveLength(25);
+    expect(LYRICS[24].ja.map((c) => c.text).join(' ')).toBe('하늘 위로 날리네');
     LYRICS.forEach((l, i) => {
       l.ja.slice(1).forEach((c, k) => expect(c.t).toBeGreaterThan(l.ja[k].t));
       expect(l.end).toBeGreaterThan(l.ja[l.ja.length - 1].t);

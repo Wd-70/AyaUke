@@ -476,28 +476,38 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
   function scentRibbon(c: Ctx, t: number, alpha: number, color: string, baseY = 380) {
     const N = 90;
     const LAG = 2.6; // 화면 왼쪽 끝 = 2.6초 전 목소리
+    const DT = LAG / N;
+    // 점을 화면이 아니라 시간 격자에 고정한다 — 점 하나가 같은 순간의 목소리를 들고 왼쪽으로 흘러간다.
+    // (화면 x에 고정하면 프레임마다 다른 순간을 집어 와서, 아래 '끊기' 판정이 켜졌다 꺼지며 조각이 깜빡였다)
+    const t0 = Math.floor(t / DT) * DT;
+    const xAt = (tt: number) => W + 40 - ((t - tt) / LAG) * (W + 80);
     const top: Pt[] = [];
     const bot: Pt[] = [];
     const mid: Pt[] = [];
+    const pitchY: number[] = [];
     const fades: number[] = [];
-    for (let i = 0; i <= N; i++) {
-      const x = lerp(W + 40, -40, i / N);
-      const tt = t - (i / N) * LAG;
+    for (let i = -1; i <= N + 1; i++) {
+      const tt = i < 0 ? t : t0 - i * DT; // 맨 앞(오른쪽 끝)은 지금 이 순간
+      const x = xAt(tt);
+      const u = clamp((t - tt) / LAG);
       // 숨 쉬는 틈에는 직전 음을 붙잡고 굵기만 0으로 — 선이 아래로 튀지 않고 프레이즈마다 끊긴다
       const m = voice.melody(tt, 0.5);
       const h = m.midi > 0 ? clamp((m.midi - 58) / (voice.top - 58)) : 0.4;
       const lv = voice.levelSmooth(tt, 0.25);
       const vib = voice.vibrato(tt);
-      const y = baseY - (h - 0.5) * 300 + Math.sin(x / 230 + t * 0.6) * 22 + vib * 16 * m.fade;
-      const w = (2 + 30 * lv) * m.fade * (1 - (i / N) * 0.55);
+      const py = baseY - (h - 0.5) * 300 + vib * 16 * m.fade;
+      const y = py + Math.sin(x / 230 + t * 0.6) * 22;
+      const w = (2 + 30 * lv) * m.fade * (1 - u * 0.55);
+      pitchY.push(py);
       fades.push(m.fade);
       mid.push([x, y]);
       top.push([x, y - w]);
       bot.push([x, y + w]);
     }
-    // 음이 크게 뛰는 자리(다음 프레이즈가 다른 높이에서 시작)는 선을 끊는다 — 세로로 꺾인 이음선이 생기지 않게
-    for (let i = 1; i <= N; i++) {
-      if (Math.abs(mid[i][1] - mid[i - 1][1]) > 22) {
+    // 음이 크게 뛰는 자리(다음 프레이즈가 다른 높이에서 시작)는 선을 끊는다 — 세로로 꺾인 이음선이 생기지 않게.
+    // 판정은 음높이만으로(점마다 시각이 고정이라 같은 자리는 프레임이 바뀌어도 같은 결과)
+    for (let i = 1; i < mid.length; i++) {
+      if (Math.abs(pitchY[i] - pitchY[i - 1]) > 22) {
         for (const j of [i - 1, i]) {
           fades[j] = 0;
           top[j] = [mid[j][0], mid[j][1]];

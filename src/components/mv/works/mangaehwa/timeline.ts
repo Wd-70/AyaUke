@@ -26,7 +26,7 @@ export const CUE_LABELS: Record<keyof Cues, string> = {
   drums: '후렴2 드럼 첫 킥 — 빛 가지가 진짜 꽃가지로 (장면 16)',
   stop: '브릿지 앞 거의 무음 — 꽃잎 하나만 느리게 떨어짐 (장면 20)',
   burst: '후렴3 첫 킥(빈 2초 뒤) — 먹 방울이 터지며 만개 (장면 24)',
-  songEnd: '노래 끝 — 꽃잎이 별로 남음 (장면 30)',
+  songEnd: '노래 끝 — 한지로 돌아와 낙관, 무음 꼬리 (장면 31)',
   outro: '페이드 아웃',
 };
 
@@ -118,8 +118,8 @@ export const SCENES: SceneDef[] = [
   // 아웃트로 · 꼬리 — 해 질 녘 → 한지
   { id: 'holdPetals', at: [24, 0], what: '아야가 두 손에 꽃잎을 모아 가슴께에 품음, 손 사이로 빛', shot: '손·가슴 클로즈업', tech: ['선화', '색'], tone: 'dusk' },
   { id: 'skyward', at: [25, 0], what: '손을 펼치자 꽃잎이 하늘로 — 꽃잎이 멀어지며 작아짐 · 가사는 지평선 위에 한 단어씩', shot: '아래서 올려다봄', tech: ['입자', '타이포'], tone: 'dusk' },
-  { id: 'stars', at: [26, 0], what: '해 질 녘 높은 하늘, 꽃잎들이 하나씩 별이 되어 남음', shot: '하늘만', tech: ['입자'], tone: 'dusk' },
-  { id: 'seal', at: 60, what: '한지로 돌아와 만개한 가지 먹그림 · 세로 크레딧 · 작은 네모 낙관이 찍힘 · 꽃잎 하나가 천천히 떨어짐 (무음 12초)', shot: '1절 한 그루와 같은 구도', tech: ['수묵', '세로'], tone: 'paper' },
+  { id: 'stars', at: [25, 1], what: '해 질 녘 높은 하늘, 꽃잎들이 하나씩 별이 되어 남음', shot: '하늘만', tech: ['입자'], tone: 'dusk' },
+  { id: 'seal', at: 'songEnd', what: '한지로 돌아와 만개한 가지 먹그림 · 세로 크레딧 · 작은 네모 낙관이 찍힘 · 꽃잎 하나가 천천히 떨어짐 (무음 12초)', shot: '1절 한 그루와 같은 구도', tech: ['수묵', '세로'], tone: 'paper' },
 ];
 
 export interface SceneSpan extends MvSection {
