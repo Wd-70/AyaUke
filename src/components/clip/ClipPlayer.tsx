@@ -1296,7 +1296,8 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/20 to-black/65" />
           {/* 정보: (치지직)배지·날짜·업로더 + 제목(lazy-load, 받기 전엔 메모) — 양 플랫폼 공통 */}
-          {(posterDate || posterAddedBy || posterDescription || lazyTitle) && (
+          {/* 접힌 작은 막대(hideChrome)에선 글자를 빼고 재생 단추만 작게 */}
+          {!hideChrome && (posterDate || posterAddedBy || posterDescription || lazyTitle) && (
             <div className="absolute top-0 left-0 right-0 px-3 pt-2.5 sm:px-4 sm:pt-3 text-left">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 {platform === "chzzk" && (
@@ -1325,7 +1326,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
             </div>
           )}
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="w-16 h-16 rounded-full bg-gradient-to-br from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple flex items-center justify-center shadow-lg shadow-black/40 transition-transform duration-200 group-hover/facade:scale-110">
+            <span className={`${hideChrome ? 'w-8 h-8 [&>svg]:w-4 [&>svg]:h-4' : 'w-16 h-16'} rounded-full bg-gradient-to-br from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple flex items-center justify-center shadow-lg shadow-black/40 transition-transform duration-200 group-hover/facade:scale-110`}>
               <PlayIcon className="w-8 h-8 text-white translate-x-0.5" />
             </span>
           </span>

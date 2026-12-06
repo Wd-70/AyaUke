@@ -10,7 +10,8 @@ interface ClipShareButtonProps {
   shareId?: string;
   /** 공유 카드 제목(Web Share용) */
   title?: string;
-  size?: 'sm' | 'lg';
+  /** label: 테두리 없이 작은 아이콘 + 이름표(도구 줄용) */
+  size?: 'sm' | 'lg' | 'label';
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export default function ClipShareButton({
   const { showSuccess, showError } = useToast();
   const [copied, setCopied] = useState(false);
   const lg = size === 'lg';
+  const label = size === 'label';
 
   const onShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -58,7 +60,7 @@ export default function ClipShareButton({
       className={`inline-flex items-center gap-1 rounded-full transition-all duration-200 ${
         lg
           ? 'border border-light-primary/30 bg-white/60 px-4 py-2 text-base font-semibold hover:-translate-y-0.5 hover:border-light-accent/50 dark:border-dark-primary/30 dark:bg-gray-800/60 dark:hover:border-dark-accent/50'
-          : 'px-1.5 py-0.5 text-xs'
+          : label ? 'text-xs' : 'px-1.5 py-0.5 text-xs'
       } text-light-text/55 hover:text-light-accent dark:text-dark-text/55 dark:hover:text-dark-accent ${className}`}
     >
       {copied ? (
@@ -66,7 +68,7 @@ export default function ClipShareButton({
       ) : (
         <ShareIcon className={lg ? 'h-5 w-5' : 'h-4 w-4'} />
       )}
-      {lg && <span>{copied ? '복사됨' : '공유'}</span>}
+      {(lg || label) && <span>{copied ? '복사됨' : '공유'}</span>}
     </button>
   );
 }

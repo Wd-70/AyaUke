@@ -17,7 +17,7 @@ import ClipListMenu from './ClipListMenu';
 import { useClipPlayer } from '../player/ClipPlayerProvider';
 import { toPlayerClip, type PlayerClip } from '../player/types';
 import { useToast } from '@/components/Toast';
-import { clipDate, clipKey, clipShortDate, getClipNote, readClipViewerPreference, writeClipViewerPreference } from './clip-viewer-utils';
+import { clipDate, clipKey, clipLength, clipShortDate, getClipNote, readClipViewerPreference, writeClipViewerPreference } from './clip-viewer-utils';
 
 const autoplayKey = 'songbookClipAutoplay';
 const sorts = [
@@ -228,7 +228,15 @@ export default function ClipViewer({
             <button type="button" className={control} disabled={!next} onClick={() => select(selectedIndex + 1)} aria-label="다음 클립">
               <ChevronRightIcon className="size-4" />
             </button>
+            {large && <span className="px-1 text-xs tabular-nums text-light-text/70 dark:text-dark-text/70">{clipShortDate(video)}{clipLength(video) ? ` · ${clipLength(video)}` : ''}</span>}
           </div>
+          {/* 크게 보기: 도구를 이 줄에 붙여 영상에 높이를 더 준다 */}
+          {large && (
+            <div className="min-w-0 flex-1">
+              <NowPlaying slim key={key} video={video} streamTitle={null}
+                rangeSessionId={rangeSessionId} onEdit={editable ? onEdit : undefined} onDelete={editable ? onDelete : undefined} deleting={deleting} />
+            </div>
+          )}
           <div className="flex items-center gap-0.5">
             <button type="button" role="switch" aria-checked={autoplay} onClick={toggleAutoplay} className={control}>
               <span aria-hidden="true" className={`flex w-7 rounded-full p-0.5 ${autoplay
@@ -253,7 +261,7 @@ export default function ClipViewer({
           </div>
         )}
 
-        <div className={`flex min-h-0 flex-col px-0.5 md:max-h-[16cqh] lg:max-h-[26cqh] ${compact ? 'hidden md:flex' : 'max-h-[16dvh]'}`}>
+        <div className={`flex min-h-0 flex-col px-0.5 md:max-h-[16cqh] lg:max-h-[26cqh] ${compact ? 'hidden md:flex' : 'max-h-[16dvh]'} ${large ? '!hidden' : ''}`}>
           <NowPlaying key={key} video={video} streamTitle={stream?.key === playbackKey ? stream.title : null}
             rangeSessionId={rangeSessionId} onEdit={editable ? onEdit : undefined} onDelete={editable ? onDelete : undefined} deleting={deleting} />
         </div>
