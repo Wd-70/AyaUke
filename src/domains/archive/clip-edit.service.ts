@@ -8,8 +8,10 @@ import ClipPlaylist from '@/domains/engagement/clip-playlist.schema';
 import { applySourceStatus } from './clip-source.service';
 import { recalculateSongStats } from '@/domains/operations/recalc.service';
 import { logMaintenance } from '@/domains/operations/maintenance-log.service';
-import { ForbiddenError, NotFoundError, ValidationError } from '@/shared/api/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/shared/api/errors';
 import { canManageClips } from '@/lib/permissions';
+import type { ClipSourceFields } from '@/shared/utils/clip-source.mjs';
+import { clipSourceMigration } from './clip-source-migration.mjs';
 import { parseVideoUrl } from '@/shared/utils/video-url';
 import { matchSongs, type MatchableSong } from '@/shared/utils/song-match';
 
@@ -37,7 +39,7 @@ export function actorFrom(user: SessionUser | undefined | null): ClipActor {
   };
 }
 
-interface ClipDoc {
+interface ClipDoc extends ClipSourceFields {
   _id: mongoose.Types.ObjectId;
   songId: string;
   title: string;
@@ -426,7 +428,16 @@ export async function updateClip(clipId: string, patch: ClipPatch, actor: ClipAc
   }
   if (Object.keys(set).length === 0) return { ...clip, _id: String(clip._id) };
 
-  const updated = await SongVideo.findByIdAndUpdate(clipId, { $set: set }, { new: true, runValidators: true }).lean();
+  const migration = clipSourceMigration(clip);
+  if (migration) {
+    set.source = migration.source;
+    set.description = patch.description ?? migration.description;
+  }
+
+  // 이전 설명과 출처를 함께 갱신한다. 이 사이에 다른 편집이나 마이그레이션이 끝났으면 덮어쓰지 않는다.
+  const filter = { _id: clip._id, ...(migration && { source: null, description: clip.description }) };
+  const updated = await SongVideo.findOneAndUpdate(filter, { $set: set }, { new: true, runValidators: true }).lean();
+  if (!updated && migration) throw new ConflictError('다른 곳에서 먼저 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.');
   if (!updated) throw new NotFoundError('다른 곳에서 먼저 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.');
   if (patch.sungDate !== undefined) await recalcSongs([clip.songId]);
   return { ...updated, _id: String(updated._id) };

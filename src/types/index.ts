@@ -102,6 +102,14 @@ export interface NotificationSettings {
 }
 
 // 노래 영상 관련 타입들
+export interface ClipSource {
+  kind: 'songbook' | 'timeline' | 'legacy-parser' | 'admin';
+  commentAuthor?: string;
+  timelineItemId?: string;
+  /** 타임라인이 작성된 플랫폼 */
+  timelinePlatform?: 'youtube' | 'chzzk';
+}
+
 export interface SongVideo {
   _id?: string;
   shareId?: string; // 공개 URL용 불투명 식별자(/clip/[shareId])
@@ -112,7 +120,8 @@ export interface SongVideo {
   videoUrl: string; // 유튜브 URL 또는 치지직 다시보기 URL
   videoId: string; // 플랫폼별 영상 ID (치지직은 String(videoNo))
   sungDate: Date; // 부른 날짜
-  description?: string; // 영상에 대한 설명 (옵션)
+  description?: string; // 클립 메모
+  source?: ClipSource;
   startTime?: number; // 시작 시간 (초) - 노래 시작 부분으로 바로 이동
   endTime?: number; // 종료 시간 (초) - 노래 끝나는 부분
   addedBy: string; // 추가한 사용자의 채널 ID

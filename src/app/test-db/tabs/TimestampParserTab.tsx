@@ -11,17 +11,32 @@ import {
   MagnifyingGlassIcon,
   PauseIcon,
   ForwardIcon,
-  BackwardIcon,
-  ArrowRightIcon,
-  ArrowLeftIcon
+  BackwardIcon
 } from '@heroicons/react/24/outline';
 
-// YouTube API 타입 정의
-declare global {
-  interface Window {
-    YT: any;
-    onYouTubeIframeAPIReady: () => void;
-  }
+import { useToast } from '@/components/Toast';
+import { useConfirm } from '@/components/ConfirmDialog';
+
+interface PreviewPlayer {
+  destroy(): void;
+  getCurrentTime(): number;
+  getDuration(): number;
+  pauseVideo(): void;
+  playVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+}
+
+interface SearchableSong {
+  _id: string;
+  title: string;
+  artist: string;
+  titleAlias?: string;
+  titleAliasKor?: string;
+  titleAliasEng?: string;
+  artistAlias?: string;
+  artistAliasKor?: string;
+  artistAliasEng?: string;
+  searchTags?: string[];
 }
 
 interface ParsedTimestamp {
@@ -49,13 +64,9 @@ interface ParsedTimestamp {
   verified?: boolean;
 }
 
-interface VideoInfo {
-  url: string;
-  videoId: string;
-  date: string;
-}
-
 export default function TimestampParserTab() {
+  const { showWarning, showError, showSuccess } = useToast();
+  const confirm = useConfirm();
   const [videoUrl, setVideoUrl] = useState('');
   const [broadcastDate, setBroadcastDate] = useState('');
   const [timestampText, setTimestampText] = useState('');
@@ -69,13 +80,13 @@ export default function TimestampParserTab() {
     errors: []
   });
   const [showCandidates, setShowCandidates] = useState<{ [key: number]: boolean }>({});
-  const [allSongs, setAllSongs] = useState<any[]>([]);
+  const [allSongs, setAllSongs] = useState<SearchableSong[]>([]);
   const [songsLoaded, setSongsLoaded] = useState(false);
   const [showManualSearch, setShowManualSearch] = useState<{ [key: number]: boolean }>({});
   const [manualSearchQuery, setManualSearchQuery] = useState<{ [key: number]: string }>({});
   
-  // 클립 설명 템플릿 관리
-  const [descriptionTemplate, setDescriptionTemplate] = useState('타임스탬프 파서로 자동 등록');
+  // 모든 클립에 적용할 메모
+  const [descriptionTemplate, setDescriptionTemplate] = useState('');
   const [showDescriptionEditor, setShowDescriptionEditor] = useState(false);
   
   // 클립 미리보기
@@ -88,7 +99,7 @@ export default function TimestampParserTab() {
   const [editDescription, setEditDescription] = useState('');
 
   // YouTube 플레이어 관련 상태
-  const youtubePlayerRef = useRef<any>(null);
+  const youtubePlayerRef = useRef<PreviewPlayer | null>(null);
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -148,7 +159,7 @@ export default function TimestampParserTab() {
   const performManualSearch = async (timestampIndex: number) => {
     const query = manualSearchQuery[timestampIndex];
     if (!query || !query.trim()) {
-      alert('검색어를 입력해주세요.');
+      showWarning('검색어를 입력해 주세요.');
       return;
     }
 
@@ -221,7 +232,7 @@ export default function TimestampParserTab() {
   const saveClipEdits = () => {
     if (!previewClip) return;
     
-    const updatedTimestamps = parsedTimestamps.map((timestamp, index) => {
+    const updatedTimestamps = parsedTimestamps.map((timestamp) => {
       if (timestamp === previewClip) {
         const newStartTime = timeToSeconds(editStartTime);
         const newEndTime = editEndTime.trim() ? timeToSeconds(editEndTime) : undefined;
@@ -237,12 +248,12 @@ export default function TimestampParserTab() {
     });
     
     setParsedTimestamps(updatedTimestamps);
-    setDescriptionTemplate(editDescription); // 설명 템플릿도 업데이트
+    setDescriptionTemplate(editDescription);
     closePreview();
   };
 
   // YouTube 플레이어 이벤트 핸들러
-  const onPlayerReady = useCallback((event: any) => {
+  const onPlayerReady = useCallback((event: { target: PreviewPlayer }) => {
     youtubePlayerRef.current = event.target;
     setIsPlayerReady(true);
     setDuration(event.target.getDuration() || 0);
@@ -253,7 +264,7 @@ export default function TimestampParserTab() {
     }
   }, [editStartTime]);
 
-  const onPlayerStateChange = useCallback((event: any) => {
+  const onPlayerStateChange = useCallback((event: { data: number }) => {
     const playerState = event.data;
     setIsPlaying(playerState === 1); // 1 = playing
     
@@ -385,19 +396,6 @@ export default function TimestampParserTab() {
     }
   };
 
-  // 시간을 hh:mm:ss 형식으로 변환 (플레이어 표시용)
-  const formatTime = (seconds: number): string => {
-    const hours = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-    
-    if (hours > 0) {
-      return `${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    } else {
-      return `${mins}:${secs.toString().padStart(2, '0')}`;
-    }
-  };
-
   // YouTube 플레이어 제어 함수들
   const seekToTime = useCallback((seconds: number) => {
     if (youtubePlayerRef.current && isPlayerReady) {
@@ -504,7 +502,7 @@ export default function TimestampParserTab() {
   // 타임스탬프 텍스트 파싱
   const parseTimestamps = () => {
     if (!timestampText.trim()) {
-      alert('타임스탬프 텍스트를 입력해주세요.');
+      showWarning('타임스탬프를 입력해 주세요.');
       return;
     }
 
@@ -581,7 +579,7 @@ export default function TimestampParserTab() {
         console.log(`🔍 검색 정규화: "${title}" -> "${searchTitle}", "${artist}" -> "${searchArtist}"`);
         
         // 모든 곡에 대해 유사도 계산
-        const candidates = allSongs.map((song: any) => {
+        const candidates = allSongs.map((song) => {
           // 기본 제목과 아티스트
           const songTitle = normalizeText(song.title || '');
           const songArtist = normalizeText(song.artist || '');
@@ -781,7 +779,7 @@ export default function TimestampParserTab() {
   // 파싱된 데이터를 DB와 대조하여 검증
   const verifyWithDB = async () => {
     if (parsedTimestamps.length === 0) {
-      alert('먼저 타임스탬프를 파싱해주세요.');
+      showWarning('먼저 타임스탬프를 변환해 주세요.');
       return;
     }
 
@@ -809,7 +807,7 @@ export default function TimestampParserTab() {
       console.log('🔍 DB 검증 완료:', verifiedTimestamps);
     } catch (error) {
       console.error('DB 검증 오류:', error);
-      alert('DB 검증 중 오류가 발생했습니다.');
+      showError('곡을 확인하지 못했어요.');
     } finally {
       setIsVerifying(false);
     }
@@ -818,17 +816,17 @@ export default function TimestampParserTab() {
   // 라이브 클립 일괄 등록 (클라이언트 중복검사 + 배치 업로드)
   const bulkCreateClips = async () => {
     if (!videoUrl.trim() || !broadcastDate) {
-      alert('YouTube URL과 방송 날짜를 입력해주세요.');
+      showWarning('유튜브 주소와 방송 날짜를 입력해 주세요.');
       return;
     }
 
     if (parsedTimestamps.length === 0) {
-      alert('먼저 타임스탬프를 파싱해주세요.');
+      showWarning('먼저 타임스탬프를 변환해 주세요.');
       return;
     }
 
     if (!verificationComplete) {
-      alert('먼저 DB 검증을 완료해주세요.');
+      showWarning('먼저 곡을 확인해 주세요.');
       return;
     }
 
@@ -836,11 +834,17 @@ export default function TimestampParserTab() {
     const matchedTimestamps = parsedTimestamps.filter(t => t.dbMatch?.matched);
     
     if (matchedTimestamps.length === 0) {
-      alert('DB에서 매칭된 곡이 없습니다.');
+      showWarning('연결된 곡이 없어요.');
       return;
     }
 
-    if (!confirm(`총 ${matchedTimestamps.length}곡을 라이브 클립으로 등록하시겠습니까?\n\n설명: "${descriptionTemplate}"\n\n(매칭되지 않은 ${parsedTimestamps.length - matchedTimestamps.length}곡은 제외됩니다)`)) {
+    const memo = descriptionTemplate.trim();
+    const approved = await confirm.confirm({
+      title: `클립 ${matchedTimestamps.length}개를 등록할까요?`,
+      message: memo ? `모든 클립에 이 메모를 남겨요.\n\n${memo}` : '곡이 연결된 클립만 등록해요.',
+      confirmText: '등록',
+    });
+    if (!approved) {
       return;
     }
 
@@ -857,14 +861,13 @@ export default function TimestampParserTab() {
       }
 
       const existingClipsData = await existingClipsResponse.json();
-      const existingClips = existingClipsData.clips || [];
+      const existingClips: { videoId: string; startTime: number }[] = existingClipsData.clips || [];
       
       console.log(`📊 기존 클립 ${existingClips.length}개 로드 완료 (${existingClipsData.meta?.dataSizeMB || 'N/A'}MB)`);
 
       // 2단계: 클라이언트에서 중복검사 수행
       console.log('🔍 클라이언트 중복검사 시작...');
       
-      const videoData = matchedTimestamps[0]; // 첫 번째 타임스탬프에서 videoId 추출
       const videoIdMatch = videoUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/);
       const videoId = videoIdMatch ? videoIdMatch[1] : '';
       
@@ -873,7 +876,7 @@ export default function TimestampParserTab() {
       }
 
       const duplicateCheckResults = matchedTimestamps.map((timestamp, index) => {
-        const isDuplicate = existingClips.some((existing: any) => 
+        const isDuplicate = existingClips.some((existing) =>
           existing.videoId === videoId &&
           Math.abs(existing.startTime - timestamp.startTime) <= 30
         );
@@ -891,7 +894,7 @@ export default function TimestampParserTab() {
       console.log(`🔍 중복검사 완료: 중복 ${duplicateCount}개, 업로드 대상 ${validClips.length}개`);
 
       if (validClips.length === 0) {
-        alert('모든 클립이 중복되어 업로드할 항목이 없습니다.');
+        showWarning('모든 클립이 이미 등록되어 있어요.');
         setResults({ 
           success: 0, 
           failed: 0, 
@@ -906,7 +909,8 @@ export default function TimestampParserTab() {
         songId: timestamp.dbMatch?.songId || '',
         videoUrl: videoUrl,
         sungDate: broadcastDate,
-        description: descriptionTemplate,
+        description: memo || undefined,
+        source: { kind: 'legacy-parser' },
         startTime: timestamp.startTime,
         endTime: timestamp.endTime
       }));
@@ -923,7 +927,7 @@ export default function TimestampParserTab() {
 
       if (!bulkUploadResponse.ok) {
         const errorData = await bulkUploadResponse.json();
-        throw new Error(errorData.error || '배치 업로드에 실패했습니다.');
+        throw new Error(errorData.error?.message || errorData.error || '클립을 등록하지 못했어요.');
       }
 
       const uploadResult = await bulkUploadResponse.json();
@@ -946,7 +950,7 @@ export default function TimestampParserTab() {
       });
 
       if (uploadResult.success) {
-        alert(uploadResult.message || '배치 업로드가 완료되었습니다.');
+        showSuccess(uploadResult.message || '클립을 등록했어요.');
       }
 
     } catch (error) {
@@ -956,7 +960,7 @@ export default function TimestampParserTab() {
         failed: matchedTimestamps.length, 
         errors: [error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.']
       });
-      alert('배치 업로드 중 오류가 발생했습니다.');
+      showError('클립을 등록하지 못했어요.');
     } finally {
       setIsProcessing(false);
     }
@@ -1019,7 +1023,7 @@ export default function TimestampParserTab() {
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-light-accent dark:focus:ring-dark-accent focus:border-transparent resize-none font-mono text-sm"
           />
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            형식: "9:57 새소년 - 난춘" 또는 "01:01:19 Tones And I - Dance Monkey"
+            예시 &quot;9:57 새소년 - 난춘&quot; 또는 &quot;01:01:19 Tones And I - Dance Monkey&quot;
           </p>
         </div>
 
@@ -1090,7 +1094,7 @@ export default function TimestampParserTab() {
                     onClick={() => setShowDescriptionEditor(!showDescriptionEditor)}
                     className="px-3 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors text-sm"
                   >
-                    📝 설명 설정
+                    📝 메모 설정
                   </button>
                   <button
                     onClick={bulkCreateClips}
@@ -1114,22 +1118,23 @@ export default function TimestampParserTab() {
             })()}
           </div>
 
-          {/* 설명 템플릿 설정 패널 */}
+          {/* 메모 설정 패널 */}
           {showDescriptionEditor && (
             <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg">
               <h4 className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-3">
-                라이브 클립 설명 설정
+                클립 메모 설정
               </h4>
               
               <div className="space-y-3">
                 <div>
                   <label className="block text-sm text-blue-800 dark:text-blue-200 mb-1">
-                    모든 클립에 적용될 설명 (여러 줄 입력 가능)
+                    모든 클립에 남길 메모
                   </label>
                   <textarea
                     value={descriptionTemplate}
+                    maxLength={500}
                     onChange={(e) => setDescriptionTemplate(e.target.value)}
-                    placeholder="타임스탬프 파서로 자동 등록&#10;&#10;여러 줄로 설명을 작성할 수 있습니다.&#10;각 줄은 자동으로 개행됩니다."
+                    placeholder="예: 앵콜, 어쿠스틱 버전"
                     rows={4}
                     className="w-full px-3 py-2 border border-blue-300 dark:border-blue-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent text-sm resize-vertical"
                   />
@@ -1137,7 +1142,7 @@ export default function TimestampParserTab() {
                 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setDescriptionTemplate('타임스탬프 파서로 자동 등록')}
+                    onClick={() => setDescriptionTemplate('')}
                     className="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded text-sm hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
                   >
                     기본값으로 재설정
@@ -1494,14 +1499,15 @@ export default function TimestampParserTab() {
                     </div>
                   </div>
                   
-                  {/* 설명 */}
+                  {/* 메모 */}
                   <div>
-                    <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">설명</label>
+                    <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">메모</label>
                     <input
                       type="text"
                       value={editDescription}
+                      maxLength={500}
                       onChange={(e) => setEditDescription(e.target.value)}
-                      placeholder="타임스탬프 파서로 자동 등록"
+                      placeholder="클립에 남길 메모"
                       className="w-full p-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
                     />
                   </div>

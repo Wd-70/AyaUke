@@ -482,7 +482,7 @@ export default function SongbookClipCreator({
                   </span>
                 </label>
                 <label className="block">
-                  <span className={label}>설명 <span className="font-normal">(선택)</span></span>
+                  <span className={label}>메모 <span className="font-normal">(선택)</span></span>
                   <textarea value={draft.description} maxLength={500} rows={2} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={`${field} min-h-[4rem] resize-y leading-relaxed`} placeholder="예: 앵콜, 어쿠스틱, 생일 방송" />
                 </label>
                 <p className="text-xs text-light-text/50 dark:text-dark-text/50">

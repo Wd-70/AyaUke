@@ -4,7 +4,17 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import {
   chzzkBroadcastDate, createClip, dateNeedle, getCreateContext, listRecentSources, resolveSource, startFromUrl, sungDateFor,
 } from './clip-create.service';
+import { NextRequest } from 'next/server';
+import { POST as createBulkClips } from '@/app/api/admin/clips/bulk/route';
+import { getPublicClip, listClips } from './clip.service';
 import type { ClipActor } from './clip-edit.service';
+
+vi.mock('next-auth/next', () => ({
+  getServerSession: async () => ({
+    user: { role: 'super_admin', userId: String(ids.user), displayName: '관리자' },
+  }),
+}));
+vi.mock('@/lib/authOptions', () => ({ authOptions: {} }));
 
 vi.mock('@/shared/db/mongodb', () => ({
   connectDB: async () => {
@@ -109,9 +119,17 @@ describe('creating', () => {
     expect(clip).toMatchObject({
       songId: String(ids.song), platform: 'chzzk', videoId: '100', videoUrl: 'https://chzzk.naver.com/video/100',
       titleAlias: '웬위워영', description: '앵콜', startTime: 5000, endTime: 5230, addedByName: '팬', isVerified: false, thumbnailUrl: 'thumb',
+      source: { kind: 'songbook', commentAuthor: '댓글2', timelineItemId: 'b', timelinePlatform: 'chzzk' },
     });
     const song = await mongoose.connection.db!.collection('songdetails').findOne({ _id: ids.song });
     expect(song).toMatchObject({ sungCount: 5, lastSungDate: '2026-12-01' });
+  });
+
+  it('ignores a timeline line matched to another song and client-supplied attribution', async () => {
+    const forged = { ...input, startTime: 7000, endTime: 7230, source: { kind: 'timeline', commentAuthor: '다른 댓글' } };
+    const clip = await createClip(String(ids.song), forged, fan);
+    expect(clip.source).toEqual({ kind: 'songbook' });
+    expect(await getPublicClip(clip._id)).toMatchObject({ source: { kind: 'songbook' } });
   });
 
   it('refuses the same performance, a bad range and anonymous users', async () => {
@@ -120,4 +138,42 @@ describe('creating', () => {
     await expect(createClip(String(ids.song), { ...input, sungDate: '2099-01-01' }, fan)).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(createClip(String(ids.song), input, { ...fan, userId: undefined })).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
+});
+
+it('validates bulk sources per clip, saves the note and searches by author', async () => {
+  const input = {
+    songId: String(ids.song),
+    videoUrl: 'https://chzzk.naver.com/video/100',
+    sungDate: '2026-12-01',
+    isVerified: true,
+  };
+  const source = { kind: 'timeline', commentAuthor: '@팬', timelineItemId: 'line', timelinePlatform: 'chzzk' };
+  const request = new NextRequest('http://clip.test/api/admin/clips/bulk', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ clips: [
+      { ...input, source, description: '앵콜\n어쿠스틱', startTime: 5000 },
+      { ...input, source: { kind: 'legacy-parser' }, startTime: 6000 },
+      { ...input, source: { kind: 'unknown' }, startTime: 7000 },
+      { ...input, source: { ...source, timelinePlatform: 'unknown' }, startTime: 8000 },
+      { ...input, startTime: 9000 },
+    ] }),
+  });
+  const response = await createBulkClips(request, { params: Promise.resolve({}) });
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({ results: { success: 3, failed: 2, duplicates: 0 } });
+
+  const clips = mongoose.connection.db!.collection('songvideos');
+  expect(await clips.findOne({ startTime: 5000 })).toMatchObject({
+    source, description: '앵콜\n어쿠스틱', verifiedBy: ids.user,
+  });
+  const parserClip = await clips.findOne({ startTime: 6000 });
+  expect(parserClip?.source).toEqual({ kind: 'legacy-parser' });
+  expect(parserClip).not.toHaveProperty('description');
+  expect(await clips.findOne({ startTime: 9000 })).not.toHaveProperty('description');
+  expect(await clips.countDocuments({ startTime: { $in: [7000, 8000] } })).toBe(0);
+
+  const found = await listClips({ page: 1, limit: 10, search: '@팬' });
+  expect(found.clips).toHaveLength(1);
+  expect(found.clips[0].source).toEqual(source);
 });

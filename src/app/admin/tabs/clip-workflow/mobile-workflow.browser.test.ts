@@ -226,11 +226,11 @@ describe('mobile clip workflow', () => {
     const { page, errors } = await fixture(360);
     await page.getByRole('button', { name: '생성된 클립 보기 (2)', exact: true }).click();
     await page.getByRole('button', { name: '클립 1', exact: false }).click();
-    await page.getByPlaceholder('설명', { exact: true }).fill('모바일 편집');
+    await page.getByRole('textbox', { name: '클립 메모', exact: true }).fill('모바일 편집');
     await page.getByRole('button', { name: '다음 클립 →', exact: true }).click();
     await page.getByRole('alertdialog').waitFor();
     await page.getByRole('button', { name: '계속 편집', exact: true }).click();
-    expect(await page.getByPlaceholder('설명', { exact: true }).inputValue()).toBe('모바일 편집');
+    expect(await page.getByRole('textbox', { name: '클립 메모', exact: true }).inputValue()).toBe('모바일 편집');
     await page.getByRole('button', { name: '다음 클립 →', exact: true }).click();
     await page.getByRole('button', { name: '저장하고 이동', exact: true }).click();
     await page.getByText('2 / 2', { exact: true }).waitFor();

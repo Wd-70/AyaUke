@@ -185,6 +185,24 @@ export interface CreateContext {
 
 type SongLean = { _id: mongoose.Types.ObjectId; title: string; artist: string; titleAlias?: string; artistAlias?: string; searchTags?: string[]; clipDuration?: number };
 
+type TimelineLine = {
+  id?: string;
+  startTimeSeconds: number;
+  endTimeSeconds?: number | null;
+  artist?: string;
+  songTitle?: string;
+  commentAuthor?: string;
+  matchedSong?: { songId?: string };
+};
+
+function timelineMatchesSong(line: TimelineLine, songId: string, song: SongLean): boolean {
+  if (line.matchedSong?.songId) return line.matchedSong.songId === songId;
+  const { title, artist, titleAlias, artistAlias, searchTags } = song;
+  return matchSongs(line.artist || '', line.songTitle || '', [
+    { id: songId, title, artist, titleAlias, artistAlias, searchTags },
+  ], { minConfidence: 0.6, limit: 1 }).length > 0;
+}
+
 export async function getCreateContext(songId: string, platform: VideoPlatform, videoId: string): Promise<CreateContext> {
   if (!mongoose.Types.ObjectId.isValid(songId)) throw new NotFoundError('곡을 찾을 수 없습니다.');
   const song = await SongDetail.findById(songId).select('title artist titleAlias artistAlias searchTags clipDuration').lean<SongLean | null>();
@@ -197,7 +215,7 @@ export async function getCreateContext(songId: string, platform: VideoPlatform, 
     SongVideo.find({ songId, endTime: { $ne: null } }).select('startTime endTime').limit(200).lean<{ startTime?: number; endTime?: number | null }[]>(),
     ParsedTimeline.find({ platform: platformFilter(platform), videoId, isExcluded: { $ne: true } })
       .select('startTimeSeconds endTimeSeconds artist songTitle commentAuthor matchedSong').sort({ startTimeSeconds: 1 })
-      .lean<{ startTimeSeconds: number; endTimeSeconds?: number | null; artist?: string; songTitle?: string; commentAuthor?: string; matchedSong?: { songId?: string } }[]>(),
+      .lean<TimelineLine[]>(),
   ]);
 
   const existing = clips.map((c) => ({
@@ -205,13 +223,12 @@ export async function getCreateContext(songId: string, platform: VideoPlatform, 
     addedByName: c.addedByName || '', isVerified: !!c.isVerified, hidden: !!c.sourceUnavailable,
   }));
 
-  const matchable = [{ id: String(song._id), title: song.title, artist: song.artist, titleAlias: song.titleAlias, artistAlias: song.artistAlias, searchTags: song.searchTags }];
   const timeline: CreateContext['timeline'] = [];
   const seen = new Set<number>();
   for (const it of items) {
     const exact = it.matchedSong?.songId === songId;
     // 다른 곡으로 매칭된 줄은 건너뛰고, 매칭 안 된 줄은 이름이 닮았을 때만
-    if (!exact && (it.matchedSong?.songId || matchSongs(it.artist || '', it.songTitle || '', matchable, { minConfidence: 0.6, limit: 1 }).length === 0)) continue;
+    if (!timelineMatchesSong(it, songId, song)) continue;
     const start = Math.round(it.startTimeSeconds);
     if ([...seen].some((s) => Math.abs(s - start) <= 5)) continue; // 여러 댓글의 같은 자리
     seen.add(start);
@@ -245,7 +262,7 @@ export interface CreateClipInput {
 export async function createClip(songId: string, input: CreateClipInput, actor: ClipActor) {
   if (!actor.userId || !mongoose.Types.ObjectId.isValid(actor.userId)) throw new UnauthorizedError('로그인이 필요합니다.');
   if (!mongoose.Types.ObjectId.isValid(songId)) throw new NotFoundError('곡을 찾을 수 없습니다.');
-  const song = await SongDetail.findById(songId).select('title artist titleAlias artistAlias').lean<SongLean | null>();
+  const song = await SongDetail.findById(songId).select('title artist titleAlias artistAlias searchTags').lean<SongLean | null>();
   if (!song) throw new NotFoundError('곡을 찾을 수 없습니다.');
 
   const parsed = parseVideoUrl(input.videoUrl.trim());
@@ -268,6 +285,16 @@ export async function createClip(songId: string, input: CreateClipInput, actor: 
   }
   const videoUrl = parsed.platform === 'chzzk' ? buildChzzkVideoUrl(parsed.videoNo!) : `https://www.youtube.com/watch?v=${parsed.videoId}`;
 
+  const nearbyLines = await ParsedTimeline.find({
+    videoId: parsed.videoId,
+    platform: platformFilter(parsed.platform),
+    isExcluded: { $ne: true },
+    startTimeSeconds: { $gte: start - SAME_PERFORMANCE_SECONDS, $lte: start + SAME_PERFORMANCE_SECONDS },
+  }).select('id startTimeSeconds artist songTitle commentAuthor matchedSong').sort({ startTimeSeconds: 1, id: 1 }).lean<TimelineLine[]>();
+  const line = nearbyLines
+    .filter((item) => timelineMatchesSong(item, songId, song))
+    .sort((a, b) => Math.abs(a.startTimeSeconds - start) - Math.abs(b.startTimeSeconds - start))[0];
+
   const clip = await SongVideo.create({
     songId,
     title: song.title,
@@ -279,6 +306,14 @@ export async function createClip(songId: string, input: CreateClipInput, actor: 
     videoId: parsed.videoId,
     sungDate: new Date(input.sungDate),
     description: input.description?.trim() || undefined,
+    source: {
+      kind: 'songbook',
+      ...(line && {
+        commentAuthor: line.commentAuthor?.trim() || undefined,
+        timelineItemId: line.id,
+        timelinePlatform: parsed.platform,
+      }),
+    },
     startTime: Math.round(start * 10) / 10,
     endTime: input.endTime == null ? undefined : Math.round(input.endTime * 10) / 10,
     addedBy: new mongoose.Types.ObjectId(actor.userId),

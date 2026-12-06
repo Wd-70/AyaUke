@@ -1,5 +1,8 @@
 'use client';
 
+import { ClipSourceDetails } from './ClipSourceDetails';
+import { clipNoteOf } from '@/shared/utils/clip-source.mjs';
+
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -35,7 +38,7 @@ import { useOverlayHistory } from '@/shared/motion/useOverlayHistory';
 import { DUR, EASE_IN, SPRING_SHEET } from '@/shared/motion/tokens';
 
 /** 다이얼로그로 열 클립 요약(카드에서 넘어옴). null이면 닫힘. */
-export interface ClipDialogTarget extends PublicClipSummary {}
+export type ClipDialogTarget = PublicClipSummary;
 
 async function fetchClipDetail(id: string): Promise<PublicClipDTO> {
   const res = await fetch(`/api/clips/${id}`);
@@ -170,7 +173,7 @@ function DialogBody({ clip, onClose, instant }: { clip: ClipDialogTarget; onClos
                 posterDate={detail.sungDateLabel ?? undefined}
                 posterAddedBy={detail.uploaderName}
                 posterThumbnail={detail.thumbnailUrl ?? clip.thumbnailUrl ?? undefined}
-                posterDescription={detail.description ?? undefined}
+                posterDescription={clipNoteOf(detail)}
                 trackPlayClipId={detail.id}
                 className="h-full w-full !rounded-none"
               />
@@ -229,11 +232,7 @@ function DialogBody({ clip, onClose, instant }: { clip: ClipDialogTarget; onClos
             </h2>
             <p className="mt-0.5 text-sm text-light-text/60 dark:text-dark-text/60">{clip.artist}</p>
 
-            {detail?.description && (
-              <p className="mt-3 whitespace-pre-line rounded-xl bg-light-primary/5 p-3 text-sm leading-relaxed text-light-text/70 dark:bg-dark-primary/5 dark:text-dark-text/70">
-                {detail.description}
-              </p>
-            )}
+            {detail && <ClipSourceDetails clip={detail} detailed className="mt-3 space-y-1 rounded-xl bg-light-primary/5 p-3 text-sm leading-relaxed text-light-text/70 dark:bg-dark-primary/5 dark:text-dark-text/70" />}
 
             {/* 지금 재생 중인 플레이리스트로 빠르게 담기 */}
             <QuickAddToCurrentPlaylist clipId={clip.id} />

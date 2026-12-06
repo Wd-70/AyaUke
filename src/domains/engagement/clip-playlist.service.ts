@@ -12,7 +12,7 @@ import { AppError, NotFoundError, ConflictError, ValidationError } from '@/share
 
 // 표시용으로 노출할 클립(SongVideo) 필드
 const CLIP_FIELDS =
-  'songId title artist titleAlias artistAlias platform videoUrl videoId sungDate startTime endTime thumbnailUrl description sourceUnavailable likeCount'
+  'songId title artist titleAlias artistAlias platform videoUrl videoId sungDate startTime endTime thumbnailUrl description source sourceUnavailable likeCount'
 
 export interface ClipPlaylistInput {
   name: string

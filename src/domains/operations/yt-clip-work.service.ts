@@ -69,7 +69,7 @@ export async function exportWorkset(): Promise<{ videos: number; timelines: numb
   const ptDocs = await db.collection('parsedtimelines').find({
     platform: 'chzzk', videoId: { $in: videoIdStrs },
   }).project({
-    id: 1, videoId: 1, startTimeSeconds: 1, endTimeSeconds: 1, artist: 1, songTitle: 1, isRelevant: 1, matchedSong: 1, commentAuthor: 1,
+    id: 1, videoId: 1, startTimeSeconds: 1, endTimeSeconds: 1, artist: 1, songTitle: 1, isRelevant: 1, matchedSong: 1, commentAuthor: 1, customDescription: 1,
   }).toArray();
 
   const timelines: WorksetTimeline[] = ptDocs.map((d) => ({
@@ -82,6 +82,7 @@ export async function exportWorkset(): Promise<{ videos: number; timelines: numb
     isRelevant: d.isRelevant !== false,
     matchedSongId: (d.matchedSong as { songId?: string } | undefined)?.songId || undefined,
     commentAuthor: (d.commentAuthor as string) || '',
+    customDescription: (d.customDescription as string) || undefined,
   })).sort((a, b) => a.videoNo - b.videoNo || a.chzzkTime - b.chzzkTime);
 
   // 3) 유튜브 후보 (제목 날짜 파싱)

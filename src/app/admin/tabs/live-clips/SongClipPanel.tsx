@@ -9,6 +9,7 @@ import { kstDay } from "./clip-types";
 import { useSiteSettings } from "@/hooks/useAdminSiteSettings";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ClipSourceDetails } from '@/components/clip/ClipSourceDetails';
 import Image from "next/image";
 import {
   ChevronLeftIcon,
@@ -389,6 +390,7 @@ export default function SongClipPanel({ songId, onClose }: SongClipPanelProps) {
                       <div className="text-xs text-light-text/50 dark:text-dark-text/50 mt-0.5">
                         {kstDay(clip.sungDate)} · {clip.addedByName}
                       </div>
+                      <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {groupOf.has(clip._id) && (

@@ -1,5 +1,7 @@
 'use client';
 
+import { clipNoteOf } from '@/shared/utils/clip-source.mjs';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftIcon, ArrowsRightLeftIcon, ArrowTopRightOnSquareIcon, CheckBadgeIcon,
@@ -31,7 +33,7 @@ const draftOf = (v: SongVideo): Draft => ({
   startTime: v.startTime ?? 0,
   endTime: v.endTime ?? null,
   sungDate: v.sungDate ? toKstDateString(new Date(v.sungDate)) : '',
-  description: v.description ?? '',
+  description: clipNoteOf(v) ?? '',
   videoUrl: v.videoUrl,
   isVerified: !!v.isVerified,
 });
@@ -298,7 +300,7 @@ export default function SongbookClipEditor({
               )}
             </div>
             <label className="block sm:col-span-2 lg:col-span-1">
-              <span className={label}>설명</span>
+              <span className={label}>메모</span>
               <textarea value={draft.description} maxLength={500} rows={3} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} className={`${field} min-h-[5.5rem] resize-y leading-relaxed`} placeholder="예: 앵콜, 어쿠스틱 버전 — 여러 줄로 적어도 돼요" />
             </label>
           </div>
