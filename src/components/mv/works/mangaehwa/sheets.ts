@@ -819,6 +819,23 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
+  /** 연분홍 봄 하늘 + 흐린 먼 매화 숲(후렴2) — camX만큼 옆으로 흐름(시차) */
+  function springSky(c: Ctx, camX: number, forest = 0.5) {
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#f9eef0');
+    sky.addColorStop(1, COL.pinkPale);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, W, H);
+    if (forest <= 0) return;
+    c.save();
+    c.globalAlpha = forest;
+    for (let i = 0; i < 5; i++) {
+      const x = i * 380 - ((((camX * 0.25) % 380) + 380) % 380);
+      drawBlurred(c, farTrees!, x + 120, 300 + (i % 2) * 60, 520, 3.4);
+    }
+    c.restore();
+  }
+
   function chorus2(c: Ctx, t: number) {
     // 연분홍 봄 하늘
     const sky = c.createLinearGradient(0, 0, 0, H);
@@ -876,7 +893,7 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
-  return { ensure, setKeys, keys: () => K, spring, chorus2, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
+  return { ensure, setKeys, keys: () => K, spring, chorus2, springSky, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
 }
 
 export type Sheets = ReturnType<typeof createSheets>;

@@ -55,10 +55,10 @@ export const barAt = (t: number, c: Cues) => (t - BEAT_PHASE - c.beatOffset) / B
 export type Tech = '수묵' | '세로' | '선화' | '실루엣' | '입자' | '타이포' | '영상' | '향기선' | '여백' | '반사' | '색';
 
 /** 장면의 바탕 — PLAN.md 색 규칙(한 장면 = 바탕 하나 + 강조 하나) */
-export type Tone = 'paper' | 'blossom' | 'night' | 'spring' | 'wind' | 'sky' | 'dusk';
+export type Tone = 'paper' | 'blossom' | 'night' | 'spring' | 'wind' | 'sky' | 'dusk' | 'inkSpring';
 
 /** 시험판에서 확인한 그림(sheets.ts) — 이 장면은 콘티 대신 그것을 그린다 */
-export type Drawn = 'spring' | 'night' | 'chorus2';
+export type Drawn = 'spring' | 'night' | 'chorus2' | 'bloom2' | 'bridge' | 'bloom3' | 'outro';
 
 export interface SceneDef {
   id: string;
@@ -104,9 +104,9 @@ export const SCENES: SceneDef[] = [
   { id: 'lightBranch', at: [12, 0], what: '반딧불이 모여 밤하늘에 빛으로 된 매화 가지를 그림(별자리처럼)', shot: '밤하늘 와이드', tech: ['입자'], tone: 'night', drawn: 'night' },
   // 후렴 2 — 드럼, 처음 크게 핌
   { id: 'beatBranch', at: 'drums', what: '드럼 킥에 빛 가지가 진짜 꽃가지로 · 연분홍 하늘을 가로질러 가지가 마디마다 뻗음', shot: '가지 끝을 따라 옆으로', tech: ['수묵', '색'], tone: 'spring', drawn: 'chorus2' },
-  { id: 'scroll', at: [14, 0], what: '위에서 족자가 펼쳐지며 그 안에 원본 아야 영상 · 139~141 C6에 족자 밖으로 꽃잎이 쏟아짐', shot: '족자 정면', tech: ['영상', '입자'], tone: 'spring' },
-  { id: 'danceAbove', at: [15, 0], what: '바로 위에서 내려다본 아야가 돌면 흰 천이 원을 그리고, 그 원을 따라 꽃이 고리처럼 핌', shot: '바로 위', tech: ['선화', '색'], tone: 'spring' },
-  { id: 'hyang', at: [16, 0], what: '「香」 한 글자가 화면을 채워 잘리고, 획 사이로 꽃잎이 쏟아져 차오름', shot: '글자 크게', tech: ['타이포', '입자'], tone: 'spring' },
+  { id: 'scroll', at: [14, 0], what: '위에서 족자가 펼쳐지며 그 안에 원본 아야 영상 · 139~141 C6에 족자 밖으로 꽃잎이 쏟아짐', shot: '족자 정면', tech: ['영상', '입자'], tone: 'spring', drawn: 'bloom2' },
+  { id: 'danceAbove', at: [15, 0], what: '바로 위에서 내려다본 아야가 돌면 흰 천이 원을 그리고, 그 원을 따라 꽃이 고리처럼 핌', shot: '바로 위', tech: ['선화', '색'], tone: 'spring', drawn: 'bloom2' },
+  { id: 'hyang', at: [16, 0], what: '「香」 한 글자가 화면을 채워 잘리고, 획 사이로 꽃잎이 쏟아져 차오름', shot: '글자 크게', tech: ['타이포', '입자'], tone: 'inkSpring', drawn: 'bloom2' },
   // 멈춤 · 브릿지 — 색을 걷어 냄
   { id: 'slowPetal', at: 40, what: '꽃잎이 공중에 아주 느리게 떠 있고, 소리가 끊긴 동안 꽃잎 하나만 천천히 떨어짐', shot: '회청 여백, 꽃잎 작게', tech: ['여백'], tone: 'wind' },
   { id: 'inkPond', at: [17, 0], what: '꽃잎이 먹물 연못에 닿아 파문, 물에 지난 봄의 매화 숲이 거꾸로 비쳤다 흔들림', shot: '바로 위, 수면', tech: ['수묵', '반사'], tone: 'wind' },

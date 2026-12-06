@@ -5,6 +5,7 @@ import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, easeOutCubic, fitSize, lerp, lineAt, setFont } from '../../engine';
 import { COL, type Ctx, DEFAULT_KEYS, H, type Keys, type SheetFonts, W, createSheets } from './sheets';
 import { createNight } from './night';
+import { createBloom2 } from './bloom2';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
@@ -18,6 +19,8 @@ const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: strin
   wind: { bg: '#9fb3c4', accent: '#ffffff', text: '#1f2630', halo: 'rgba(232,238,242,0.85)' },
   sky: { bg: '#8fc3ea', accent: '#f2a7bd', text: '#ffffff', halo: 'rgba(22,52,84,0.55)' },
   dusk: { bg: '#e7b9a3', accent: COL.white, text: '#2a2020', halo: 'rgba(250,236,226,0.88)' },
+  /** 「香」처럼 큰 먹 글자 위 — 흰 글씨에 먹빛 테(분홍 바탕·먹 획 어디서나 읽힘) */
+  inkSpring: { bg: COL.pinkPale, accent: COL.ink, text: '#ffffff', halo: 'rgba(40,30,34,0.72)' },
 };
 
 /** 그림이 따라가는 시각 — 장면 경계와 가사 덩어리, 효과 시각에서 */
@@ -46,6 +49,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
   let beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
   const sheets = createSheets(clip, fonts);
   const night = createNight(sheets, fonts);
+  const bloom2 = createBloom2(sheets, fonts);
 
   function derive() {
     scenes = scenesOf(lines, C);
@@ -312,7 +316,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       else if (span.def.drawn === 'chorus2') {
         sheets.chorus2(main, t);
         night.handoff(main, t);
-      }
+      } else if (span.def.drawn === 'bloom2') bloom2.draw(main, t, span.index, video);
       else storyboard(main, span, t, video);
       main.restore();
       reset(main);
