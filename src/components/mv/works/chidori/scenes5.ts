@@ -234,19 +234,37 @@ export function scenes5(kit: Kit): Record<string, SceneFn> {
       c.fillRect(0, G, W, H - G);
       const beat = kit.beat();
       const hit = beat.pulse(t, 7);
+      // 박마다 오는 돌풍 — 박 직후 0.1박 동안 부드럽게 차오르고 천천히 풀린다(값이 튀지 않음).
+      // 왼쪽 나무부터 차례로 받아 바람이 화면을 가로질러 지나가는 게 보인다
+      const gustAt = (p: number) => {
+        const q = p - Math.floor(p);
+        return q < 0.12 ? smooth(q / 0.12) : Math.exp(-(q - 0.12) * 4.5);
+      };
       for (let i = 0; i < 7; i++) {
         const x = 80 + i * 190;
         const r = 120 + 50 * hash(i);
-        const bend = 0.35 + 0.15 * Math.sin(t * 3 + i) + 0.15 * hit;
+        const g = gustAt(beat.pos(t) - i * 0.07);
+        // 오른쪽(잎이 날아가는 쪽)으로 휨 — 밑동은 땅에 박혀 있고 위로 갈수록 더 휜다
+        const bend = 0.3 + 0.07 * Math.sin(t * 2.2 - i * 0.6) + 0.14 * g;
+        const h = r * 1.4;
+        const top: Pt = [x + bend * h * 0.75, G - h * (1 - 0.12 * bend)];
         c.fillStyle = COL.ink;
-        c.save();
-        c.translate(x, G);
-        c.transform(1, 0, bend, 1, 0, 0); // 나무 전체가 바람 쪽으로 기울어짐(전단)
-        c.fillRect(-8, -r * 1.4, 16, r * 1.4);
+        c.strokeStyle = COL.ink;
+        c.lineCap = 'round';
+        c.lineWidth = 16;
         c.beginPath();
-        c.arc(0, -r * 1.7, r * 0.62, 0, TAU);
-        c.arc(-r * 0.42, -r * 1.35, r * 0.48, 0, TAU);
-        c.arc(r * 0.45, -r * 1.4, r * 0.5, 0, TAU);
+        c.moveTo(x, G + 6);
+        c.quadraticCurveTo(x + bend * h * 0.12, G - h * 0.55, top[0], top[1]);
+        c.stroke();
+        // 수관 — 줄기 끝을 따라가며 바람 쪽으로 눌려 길쭉해진다
+        c.save();
+        c.translate(top[0], top[1]);
+        c.rotate(bend * 0.55);
+        c.scale(1 + 0.25 * bend, 1 - 0.12 * bend);
+        c.beginPath();
+        c.arc(0, -r * 0.3, r * 0.62, 0, TAU);
+        c.arc(-r * 0.42, r * 0.05, r * 0.48, 0, TAU);
+        c.arc(r * 0.45, 0, r * 0.5, 0, TAU);
         c.fill();
         c.restore();
       }

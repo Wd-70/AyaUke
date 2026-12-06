@@ -119,3 +119,32 @@ export function zoomAt(c: Ctx, zoom: number, px: number, py: number, draw: () =>
   draw();
   c.restore();
 }
+
+/** 화면 크기 오프스크린 한 장(글자 안쪽만 칠하기, 가장자리를 흐리게 지우기 등). 만들 때 한 번 부르고 매 프레임 (c)로 꺼내 쓴다 */
+export function screenLayer() {
+  let cv: HTMLCanvasElement | null = null;
+  return (c: Ctx) => {
+    const w = c.canvas.width;
+    const h = c.canvas.height;
+    if (!cv || cv.width !== w || cv.height !== h) {
+      cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+    }
+    const g = cv.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.setTransform(c.getTransform());
+    return [cv, g] as const;
+  };
+}
+
+/** 오프스크린 한 장을 화면에 그대로 얹는다(지금 c의 클립·알파·합성 방식은 그대로) */
+export function blitLayer(c: Ctx, cv: HTMLCanvasElement) {
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(cv, 0, 0);
+  c.restore();
+}

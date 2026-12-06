@@ -4,30 +4,11 @@ import { pencil } from '../../paint';
 import { type Pose, joints, walkPose } from '../odo/pose';
 import { aya } from './figure';
 import { backdrop, paper, plover } from './fx';
-import { COL, type Ctx, H, type Kit, type SceneFn, W, cam, chunkT, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type SceneFn, W, cam, chunkT, screenLayer, span01, zoomAt } from './kit';
 
 const STAND_SIDE: Pose = { lean: 0.02, air: 0, la: [-0.08, 0.05], ra: [0.1, 0.18], ll: [0.04, 0.02], rl: [-0.06, -0.04], head: -0.05, fold: 0, face: 1 };
 
 type Pt = [number, number];
-
-/** 화면 크기 오프스크린 한 장(글자 안쪽만 칠하기 등) */
-function screenLayer() {
-  let cv: HTMLCanvasElement | null = null;
-  return (c: Ctx) => {
-    const w = c.canvas.width;
-    const h = c.canvas.height;
-    if (!cv || cv.width !== w || cv.height !== h) {
-      cv = document.createElement('canvas');
-      cv.width = w;
-      cv.height = h;
-    }
-    const g = cv.getContext('2d')!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.setTransform(c.getTransform());
-    return [cv, g] as const;
-  };
-}
 
 /** 그 순간까지 쓰인 글자 수 — 덩어리 시작부터 한 글자씩 */
 function typed(chunks: { t: number; text: string }[], t: number, perChar = 0.11) {
@@ -576,21 +557,33 @@ export function scenes1(kit: Kit): Record<string, SceneFn> {
       const note = chunkT(kit.lines(), 9, 0); // 今日も回り道
       const k = clamp(age / dur); // 끝까지 같은 빠르기(끝에서 멈추지 않게)
       // 비틀걸음 길 — 오른쪽 위로 가며 지그재그, 가운데에서 한 바퀴 돌아감
-      const path: Pt[] = [];
       const NP = 44;
-      for (let i = 0; i <= NP; i++) {
-        const u = i / NP;
+      // u(0→1) 자리의 길 — zig=1이면 꼭짓점마다 ±13 비틀걸음(꼭짓점 사이는 곧게), 0이면 가운데 선
+      const at = (u: number, zig = 1): Pt => {
         // 가운데쯤 크게 한 바퀴(回り道) — 원을 그리며 돌아 나온다
         const a = clamp((u - 0.45) / 0.2) * TAU;
         const loop = Math.sin(clamp((u - 0.45) / 0.2) * Math.PI);
-        const x = lerp(170, 1100, u) + loop * (Math.cos(a - Math.PI / 2) * 0 + Math.sin(a) * 120);
-        const y = lerp(600, 150, u) + (i % 2 ? -13 : 13) * (1 - 0.6 * loop) - loop * (1 - Math.cos(a)) * 70;
-        path.push([x, y]);
+        const q = (((u * NP) % 2) + 2) % 2;
+        const tri = 2 * Math.abs(q - 1) - 1; // 짝수 꼭짓점 +1, 홀수 -1
+        const x = lerp(170, 1100, u) + loop * Math.sin(a) * 120;
+        const y = lerp(600, 150, u) + zig * tri * 13 * (1 - 0.6 * loop) - loop * (1 - Math.cos(a)) * 70;
+        return [x, y];
+      };
+      const path: Pt[] = [];
+      for (let i = 0; i <= NP; i++) path.push(at(i / NP));
+      const tip = at(k);
+      // 카메라는 점을 바짝 쫓지 않는다 — 지그재그를 뺀 가운데 선을 조금 늦게(지난 구간 평균) 따라가고,
+      // 처음부터 지도 가운데 쪽으로 반쯤 물러나 있어 고리를 돌 때도 화면이 크게 휘둘리지 않는다
+      let fx = 0;
+      let fy = 0;
+      for (let j = 0; j < 8; j++) {
+        const p = at(Math.max(0, k - j * 0.025), 0);
+        fx += p[0] / 8;
+        fy += p[1] / 8;
       }
-      const n = Math.floor(k * NP);
-      const tip = path[Math.min(NP, n)];
-      const focus: Pt = [lerp(tip[0], 640, k), lerp(tip[1], 360, k)];
-      cam(c, lerp(1.5, 1.0, k), focus[0], focus[1], () => {
+      const follow = 0.55 * (1 - smooth(k));
+      const focus: Pt = [lerp(640, fx, follow), lerp(360, fy, follow)];
+      cam(c, lerp(1.3, 1.0, k), focus[0], focus[1], () => {
         // 지도 — 옅은 격자, 강, 길, 집 블록, 나무
         c.save();
         c.strokeStyle = 'rgba(168,145,94,0.18)';

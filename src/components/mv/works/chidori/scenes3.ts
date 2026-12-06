@@ -4,7 +4,7 @@ import { pencil } from '../../paint';
 import { type Pose, walkPose } from '../odo/pose';
 import { aya } from './figure';
 import { paper, plover } from './fx';
-import { COL, type Ctx, H, type Kit, type SceneFn, W, chunkT, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type SceneFn, W, blitLayer, chunkT, screenLayer, span01, zoomAt } from './kit';
 
 type Pt = [number, number];
 
@@ -55,7 +55,44 @@ function petal(c: Ctx, x: number, y: number, r: number, rot: number, spin: numbe
   c.restore();
 }
 
+/**
+ * 꽃잎 시계 — 평소엔 실제 시간과 같고, 프리 2 반주가 멈추는 동안(stop2~chorus2)만 rate배로 느리게 흐른다.
+ * 빠르기가 smoothstep으로 이어서 바뀌도록 적분해 둔 것(뚝 떨어지거나 튀지 않게).
+ * a~b: 느려짐, b~c: 느린 채, c~d: 다시 빨라짐
+ */
+function slowClock(t: number, a: number, b: number, c: number, d: number, rate: number) {
+  const F = (u: number) => u * u * u - (u * u * u * u) / 2; // ∫ smoothstep
+  let dip: number; // ∫(느려진 정도 0→1)
+  if (t < a) dip = 0;
+  else if (t < b) dip = (b - a) * F((t - a) / (b - a));
+  else if (t < c) dip = (b - a) / 2 + (t - b);
+  else if (t < d) {
+    const u = (t - c) / (d - c);
+    dip = (b - a) / 2 + (c - b) + (d - c) * (u - F(u));
+  } else dip = (b - a) / 2 + (c - b) + (d - c) / 2;
+  return t - (1 - rate) * dip;
+}
+
+/** 꽃보라 한 판 — clk(꽃잎 시계)로 흐른다. 20·21번이 같은 함수·같은 시계라 장면이 바뀌어도 꽃잎 빠르기가 이어진다 */
+function petalField(c: Ctx, clk: number, n: number, keep = n, fade = 0) {
+  for (let i = 0; i < n; i++) {
+    const sp = 40 + 90 * hash(i * 5);
+    const x = ((((hash(i) * W + clk * sp + Math.sin(clk + i) * 30) % (W + 40)) + W + 40) % (W + 40)) - 20;
+    const y = ((((hash(i * 3) * H + clk * sp * 0.6) % (H + 40)) + H + 40) % (H + 40)) - 20;
+    c.globalAlpha = i < keep ? 1 : 1 - fade;
+    if (c.globalAlpha <= 0) continue;
+    petal(c, x, y, 5 + 4 * hash(i * 7), clk * 2 + i, clk * 3 + i, i % 5 ? '#fbfaf6' : '#f6e3e6');
+  }
+  c.globalAlpha = 1;
+}
+
 export function scenes3(kit: Kit): Record<string, SceneFn> {
+  const trainLayer = screenLayer();
+  /** 꽃잎 시계 — 반주가 멈추기 조금 전부터 0.9초에 걸쳐 0.12배로 느려지고, 후렴 2 직전 0.6초에 걸쳐 되돌아온다 */
+  const petalClock = (t: number) => {
+    const C = kit.cues();
+    return slowClock(t, C.stop2 - 0.3, C.stop2 + 0.6, C.chorus2 - 0.6, C.chorus2, 0.12);
+  };
   /** 물결 대신 봄꽃 무늬 천(21) — 2번 천과 같은 방식, 연분홍 바탕에 흰 꽃 */
   function flowerCloth(c: Ctx, anchor: Pt, w: number, h: number, rot: number, bend: number, t: number, flutter: number, shred: number) {
     const at = (u: number, v: number): Pt => {
@@ -157,12 +194,26 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
         c.fillStyle = '#6d6a63';
         c.fillRect(x, WY, 14, WH);
       }
-      // 창유리에 비친 원본 아야 — 옅게(반사). 지난 화면이 아니라 늘 지금 화면
-      c.globalAlpha = 0.3;
-      c.globalCompositeOperation = 'luminosity';
-      kit.footage(c, video, WX + WW * 0.08, WY + 10, WW * 0.42, WH - 20);
-      c.globalCompositeOperation = 'source-over';
-      c.globalAlpha = 1;
+      // 창유리에 비친 원본 아야 — 옅게(반사). 지난 화면이 아니라 늘 지금 화면.
+      // 위아래는 창틀에 닿아 잘리고, 좌우는 가장자리로 갈수록 투명해져 유리에 스며든다(오프스크린에 그려 가로 그라데이션으로 지움)
+      const RX = WX + WW * 0.04;
+      const RW = WW * 0.5;
+      const [rcv, rg] = trainLayer(c);
+      if (kit.footage(rg, video, RX, WY, RW, WH)) {
+        const fade = rg.createLinearGradient(RX, 0, RX + RW, 0);
+        fade.addColorStop(0, 'rgba(0,0,0,0)');
+        fade.addColorStop(0.3, 'rgba(0,0,0,1)');
+        fade.addColorStop(0.7, 'rgba(0,0,0,1)');
+        fade.addColorStop(1, 'rgba(0,0,0,0)');
+        rg.globalCompositeOperation = 'destination-in';
+        rg.fillStyle = fade;
+        rg.fillRect(RX - 2, WY - 2, RW + 4, WH + 4);
+        c.globalAlpha = 0.32;
+        c.globalCompositeOperation = 'luminosity';
+        blitLayer(c, rcv);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 1;
+      }
       c.restore();
       // 창틀·좌석 등받이
       c.strokeStyle = '#8c7b5c';
@@ -443,22 +494,15 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
       pencil(c, path(Math.PI, 680), k, { width: 3.2, color: COL.aoKaze, seed: 22 });
       // 꽃보라 — 「花吹雪」에서 확 늘어난다
       const n = Math.round(lerp(30, 220, smooth(span01(t, storm - 0.6, storm + 0.6))));
-      for (let i = 0; i < n; i++) {
-        const sp = 40 + 90 * hash(i * 5);
-        const x = ((hash(i) * W + age * sp + Math.sin(t + i) * 30) % (W + 40)) - 20;
-        const y = ((hash(i * 3) * H + age * sp * 0.6) % (H + 40)) - 20;
-        petal(c, x, y, 5 + 4 * hash(i * 7), t * 2 + i, t * 3 + i, i % 5 ? '#fbfaf6' : '#f6e3e6');
-      }
+      petalField(c, petalClock(t), n);
     },
 
     /** 23 「たぶんあなたも生きている」 — 두 선이 나란히. 반주가 멈춘 2초엔 꽃잎이 아주 천천히 떠 있다(정지가 아님) */
     youAlive(c: Ctx, f) {
       const { t, age, dur } = f;
-      const C = kit.cues();
-      const z = lerp(1.15, 1.0, clamp(age / dur));
-      // 멈춘 동안 시간이 느리게 흐른다 — 꽃잎 시계
-      const slow = (x: number) => (x < C.stop2 ? x : C.stop2 + (x - C.stop2) * 0.12);
-      const pt = slow(t);
+      const z = lerp(1.08, 1.0, smooth(clamp(age / dur)));
+      // 멈춘 동안 시간이 느리게 흐른다 — 꽃잎 시계(빠르기가 이어져서 줄어든다)
+      const pt = petalClock(t);
       zoomAt(c, z, 640, 360, () => {
         paper(c, COL.reed, 0.55);
         for (const [x0, color, seed] of [[600, COL.ink, 31], [680, COL.aoKaze, 32]] as const) {
@@ -466,12 +510,8 @@ export function scenes3(kit: Kit): Record<string, SceneFn> {
           for (let i = 0; i <= 30; i++) pts.push([x0 + (i % 2 ? -8 : 8), lerp(H + 40, -40, i / 30)]);
           pencil(c, pts, 1, { width: 3, color, seed });
         }
-        for (let i = 0; i < 60; i++) {
-          const sp = 30 + 60 * hash(i * 5);
-          const x = ((hash(i) * W + pt * sp * 0.5) % (W + 40)) - 20;
-          const y = ((hash(i * 3) * H + pt * sp * 0.4) % (H + 40)) - 20;
-          petal(c, x, y, 6 + 4 * hash(i * 7), pt * 2 + i, pt * 3 + i, i % 5 ? '#fbfaf6' : '#f6e3e6');
-        }
+        // 앞 장면의 꽃보라(220장)를 그대로 이어받아, 처음 3초에 걸쳐 70장만 남기고 옅어진다
+        petalField(c, pt, 220, 70, smooth(clamp(age / 3)));
       });
       // 물떼새 둘 — 두 선 끝에 나란히
       plover(c, 600, 160, 34, -Math.PI / 2, 0.2 * Math.sin(pt * 4), COL.ink);
