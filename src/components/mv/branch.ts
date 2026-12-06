@@ -42,6 +42,8 @@ export interface Plum {
   blossoms: Blossom[];
   dots: { x: number; y: number; r: number; born: number }[];
   seed: number;
+  /** 단계(줄기 0, 굵은 가지 1, …)마다 다 자라는 자람 값 — 장면이 '줄기까지', '굵은 가지까지'를 시각에 맞출 때 */
+  levels: number[];
 }
 
 export interface PlumOpts {
@@ -61,6 +63,11 @@ export interface PlumOpts {
   flowerSize?: number;
   /** 도장지(위로 솟는 가는 가지) 많음 0~1. 기본 0.5 */
   shoots?: number;
+  /**
+   * 자라는 순서. 'paint'(기본) = 화가가 그리는 순서 — 줄기를 다 긋고, 굵은 가지, 잔가지 차례로(단계가 조금씩 겹침).
+   * 'organic' = 줄기가 자라는 동안 곁가지도 동시에.
+   */
+  order?: 'paint' | 'organic';
 }
 
 export function growPlum(o: PlumOpts): Plum {
@@ -71,8 +78,14 @@ export function growPlum(o: PlumOpts): Plum {
   const maxDepth = o.depth ?? 4;
   const fl = o.flowers ?? 0.6;
   const fsize = o.flowerSize ?? o.width * 0.9;
+  // 그리는 순서를 다시 매길 때 쓰는 연결(어느 가지의 어디에서 났는가)
+  const parentOf: number[] = [];
+  const atOf: number[] = [];
+  const levelOf: number[] = [];
+  const blossomRef: [number, number][] = [];
+  const dotRef: [number, number][] = [];
 
-  function twig(root: Pt, dir: number, len: number, w0: number, depth: number, born: number, shoot: boolean) {
+  function twig(root: Pt, dir: number, len: number, w0: number, depth: number, born: number, shoot: boolean, parent = -1, pk = 0) {
     // 너무 짧은 잔가지는 만들지 않는다(끝 봉오리만 달린 성냥개비처럼 보인다)
     if (depth > 0 && len < 34) return;
     // 매화 줄기: 마디 3~6개, 마디마다 각지게 꺾임(좌우 번갈아 + 약간 위로)
@@ -102,7 +115,11 @@ export function growPlum(o: PlumOpts): Plum {
     // 자라는 데 걸리는 시간은 길이에 비례(나중에 0~1로 맞춤)
     const dur = len / o.length;
     const t: Twig = { pts, u, w0, w1: Math.max(0.8, w0 * (shoot ? 0.2 : 0.28)), depth, born, done: born + dur, trunk: depth === 0 };
+    const ti = twigs.length;
     twigs.push(t);
+    parentOf.push(parent);
+    atOf.push(pk);
+    levelOf.push(parent < 0 ? 0 : levelOf[parent] + 1);
 
     const at = (k: number): Pt => {
       for (let i = 1; i < pts.length; i++)
@@ -121,6 +138,7 @@ export function growPlum(o: PlumOpts): Plum {
         const [px, py] = at(k);
         const wk = width(k);
         dots.push({ x: px + (r() - 0.5) * wk * 0.9, y: py + (r() - 0.5) * wk * 0.9, r: 0.8 + r() * Math.max(1, wk * 0.12), born: born + dur * k });
+        dotRef.push([ti, k]);
       }
 
     // 꽃·봉오리: 마디 근처에 한두 송이, 끝에 봉오리
@@ -143,10 +161,12 @@ export function growPlum(o: PlumOpts): Plum {
             born: born + dur * k,
             bud: false,
           });
+          blossomRef.push([ti, k]);
         }
       }
     const tip = pts[pts.length - 1];
     blossoms.push({ x: tip[0], y: tip[1], size: fsize * 0.4, rot: a + Math.PI / 2, tilt: 0.5, order: 0, born: born + dur, bud: true });
+    blossomRef.push([ti, 1]);
 
     if (depth >= maxDepth) return;
     // 곁가지: 마디에서 갈라짐(각도 크게), 길이는 남은 길이의 비율
@@ -155,17 +175,48 @@ export function growPlum(o: PlumOpts): Plum {
       const k = u[i];
       const sideA = (r() < 0.5 ? 1 : -1) * (0.45 + r() * 0.6);
       const segDir = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
-      twig(pts[i], segDir + sideA, len * (1 - k) * (0.45 + r() * 0.35), width(k) * 0.6, depth + 1, born + dur * k, false);
+      twig(pts[i], segDir + sideA, len * (1 - k) * (0.45 + r() * 0.35), width(k) * 0.6, depth + 1, born + dur * k, false, ti, k);
     }
     // 도장지: 위로 곧게
     const sh = o.shoots ?? 0.5;
     if (depth <= 2 && r() < sh) {
       const k = 0.3 + r() * 0.5;
-      twig(at(k), -Math.PI / 2 + (r() - 0.5) * 0.35, len * (0.3 + r() * 0.3), width(k) * 0.35, maxDepth, born + dur * k, true);
+      twig(at(k), -Math.PI / 2 + (r() - 0.5) * 0.35, len * (0.3 + r() * 0.3), width(k) * 0.35, maxDepth, born + dur * k, true, ti, k);
     }
   }
 
   twig(o.root, o.dir, o.length, o.width, 0, 0, false);
+
+  // 화가의 순서: 단계마다 시작을 앞 단계의 70% 지점으로 미루고, 가지는 부모가 그 자리를 지난 뒤에 난다
+  const maxLevel = Math.max(...levelOf);
+  const levelEnd: number[] = [];
+  if ((o.order ?? 'paint') === 'paint') {
+    let prevStart = 0;
+    for (let d = 0; d <= maxLevel; d++) {
+      const start = d === 0 ? 0 : prevStart + 0.7 * (levelEnd[d - 1] - prevStart);
+      let lend = start;
+      twigs.forEach((t, i) => {
+        if (levelOf[i] !== d) return;
+        const dur = t.done - t.born;
+        const p = parentOf[i];
+        const fromParent = p < 0 ? 0 : twigs[p].born + (twigs[p].done - twigs[p].born) * atOf[i];
+        t.born = Math.max(start, fromParent);
+        t.done = t.born + dur;
+        lend = Math.max(lend, t.done);
+      });
+      levelEnd.push(lend);
+      prevStart = start;
+    }
+    blossoms.forEach((b, i) => {
+      const [ti, k] = blossomRef[i];
+      b.born = twigs[ti].born + (twigs[ti].done - twigs[ti].born) * k;
+    });
+    dots.forEach((d, i) => {
+      const [ti, k] = dotRef[i];
+      d.born = twigs[ti].born + (twigs[ti].done - twigs[ti].born) * k;
+    });
+  } else
+    for (let d = 0; d <= maxLevel; d++) levelEnd.push(Math.max(...twigs.filter((_, i) => levelOf[i] === d).map((t) => t.done)));
 
   // 자람 단위 0~1로 맞춤
   let end = 0;
@@ -176,10 +227,11 @@ export function growPlum(o: PlumOpts): Plum {
   }
   for (const b of blossoms) b.born /= end;
   for (const d of dots) d.born /= end;
+  const levels = levelEnd.map((v) => v / end);
   // 피는 차례: 대체로 먼저 자란 곳부터, 조금 섞어서
   const ranked = blossoms.map((b, i) => ({ i, k: b.born + hash(o.seed + i * 13) * 0.25 + (b.bud ? 0.4 : 0) })).sort((a, b) => a.k - b.k);
   ranked.forEach((x, n) => (blossoms[x.i].order = n / Math.max(1, ranked.length - 1)));
-  return { twigs, blossoms, dots, seed: o.seed };
+  return { twigs, blossoms, dots, seed: o.seed, levels };
 }
 
 // ── 꽃 그림(스프라이트) ───────────────────────────────
@@ -308,13 +360,20 @@ function drawFlower(g: Ctx, col: FlowerColors, open: number, R: number) {
 /** 꽃 한 송이(단계 open) — 크기 size(px), 회전, 옆으로 기울기(tilt) */
 export function flower(c: Ctx, col: FlowerColors, x: number, y: number, size: number, open: number, rot = 0, tilt = 0) {
   const sp = flowerSprites(col);
-  const i = Math.round(clamp(open) * (STAGES - 1));
+  // 피는 단계 사이를 겹쳐 그려 부드럽게(단계 그림만 바꾸면 열 번에 걸쳐 뚝뚝 열린다)
+  const x01 = clamp(open) * (STAGES - 1);
+  const i = Math.floor(x01);
+  const f = x01 - i;
   c.save();
   c.translate(x, y);
   c.rotate(rot);
   c.scale(1, 1 - tilt * 0.6);
   const d = (size / (S * 0.46)) * (S / 2);
   c.drawImage(sp[i], -d, -d, d * 2, d * 2);
+  if (f > 0.01 && i + 1 < STAGES) {
+    c.globalAlpha *= f;
+    c.drawImage(sp[i + 1], -d, -d, d * 2, d * 2);
+  }
   c.restore();
 }
 
@@ -329,6 +388,8 @@ export interface PlumLook {
   breathe?: (b: Blossom, i: number) => number;
   /** 꽃이 피는 데 걸리는 bloom 폭(기본 0.08) */
   bloomSoft?: number;
+  /** 아직 안 핀 봉오리 색(예: 먹 그림엔 흰 봉오리, 피면 분홍). 없으면 flowers */
+  budFlowers?: FlowerColors;
 }
 
 const trunkPaths = new WeakMap<Twig, Pt[]>();
@@ -420,6 +481,19 @@ export function drawPlum(c: Ctx, p: Plum, grow: number, bloom: number, look: Plu
     let open = b.bud ? 0.12 : clamp((bloom - b.order * (1 - soft)) / soft);
     if (!b.bud && open <= 0) open = 0.1; // 아직 안 핀 꽃은 작은 봉오리로
     const br = look.breathe ? look.breathe(b, i) : 1;
+    // 봉오리 → 꽃으로 넘어갈 때 색도 겹쳐 바뀐다(한 번에 바뀌면 깜빡임)
+    if (look.budFlowers && open < 0.4) {
+      const k = clamp((open - 0.2) / 0.2);
+      const size = b.size * appear * (b.bud ? 1 : lerp(0.42, 1, open)) * br;
+      flower(c, look.budFlowers, b.x, b.y, size, open, b.rot, b.tilt);
+      if (k > 0) {
+        c.save();
+        c.globalAlpha *= k;
+        flower(c, look.flowers, b.x, b.y, size, open, b.rot, b.tilt);
+        c.restore();
+      }
+      return;
+    }
     flower(c, look.flowers, b.x, b.y, b.size * appear * (b.bud ? 1 : lerp(0.42, 1, open)) * br, open, b.rot, b.tilt);
   });
   c.restore();

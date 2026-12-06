@@ -74,6 +74,8 @@ export interface BleedLook {
   edgeWidth?: number;
   /** 전체 알파 */
   alpha?: number;
+  /** 먹 알갱이(농도 얼룩). 기본 true — 가리개로 쓸 땐 false(안쪽이 비쳐 보이지 않게) */
+  grain?: boolean;
 }
 
 /**
@@ -171,7 +173,8 @@ export class InkBleed {
 
   /** 반지름 r(칸)까지 번진 먹 한 장(필드 크기 캔버스). 같은 값이면 다시 계산하지 않는다 */
   layer(r: number, look: BleedLook): HTMLCanvasElement {
-    const key = `${r.toFixed(2)}|${look.color}|${look.core}|${look.edge}|${look.edgeWidth}`;
+    const key = `${r.toFixed(2)}|${look.color}|${look.core}|${look.edge}|${look.edgeWidth}|${look.grain}`;
+    const useGrain = look.grain !== false;
     if (key === this.last || !isClient) return this.cv;
     this.last = key;
     const g = this.cv.getContext('2d')!;
@@ -187,7 +190,7 @@ export class InkBleed {
       let al = 0;
       if (e > 0) {
         // 앞쪽 1.2칸은 부드럽게, 안쪽은 core, 앞 가장자리는 테만큼 진하게
-        al = clamp(e / 1.2) * (core + edge * Math.exp(-e / ew)) * this.grain[i];
+        al = clamp(e / 1.2) * (core + edge * Math.exp(-e / ew)) * (useGrain ? this.grain[i] : 1);
       }
       const j = i * 4;
       px[j] = cr;
@@ -212,7 +215,7 @@ export class InkBleed {
 
   /** 이미 그린 것(c의 지금 내용)을 이 번짐 모양으로만 남긴다 — 원본 영상을 먹 번짐으로 드러낼 때 */
   clip(c: Ctx, x: number, y: number, w: number, h: number, r: number) {
-    const cv = this.layer(r, { color: '#000000', core: 1, edge: 0 });
+    const cv = this.layer(r, { color: '#000000', core: 1, edge: 0, grain: false });
     c.save();
     c.globalCompositeOperation = 'destination-in';
     c.imageSmoothingEnabled = true;
@@ -343,8 +346,22 @@ export function brushStroke(c: Ctx, pts: Pt[], o: BrushOpts, progress = 1): Pt {
   const n = g.pts.length;
   let last = 0;
   while (last < n - 1 && g.u[last + 1] <= p) last++;
-  const tip = g.pts[last];
   if (p <= 0) return g.pts[0];
+  // 붓끝은 점 사이의 정확한 자리까지 — 점(3px) 단위로만 나아가면 프레임마다 갔다 섰다 하며 끊겨 보인다
+  if (last < n - 1 && p > g.u[last]) {
+    const f = (p - g.u[last]) / (g.u[last + 1] - g.u[last] || 1);
+    const a = g.pts[last];
+    const b = g.pts[last + 1];
+    g = {
+      pts: [...g.pts.slice(0, last + 1), [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]],
+      u: [...g.u.slice(0, last + 1), p],
+      nx: [...g.nx.slice(0, last + 1), lerp(g.nx[last], g.nx[last + 1], f)],
+      ny: [...g.ny.slice(0, last + 1), lerp(g.ny[last], g.ny[last + 1], f)],
+      len: g.len,
+    };
+    last++;
+  }
+  const tip = g.pts[last];
 
   // 획은 오프스크린에 그려 한 번에 얹는다: ① 먹 면을 칠하고 ② 붓털 결을 옅게 ③ 마른 붓털 자리를 지워 흰 틈(비백)을 낸다.
   // (붓털을 하나씩 그으면 전선 다발처럼 보였다 — 먹은 한 면이고, 갈필은 '빠진 자리'다)
@@ -365,6 +382,31 @@ export function brushStroke(c: Ctx, pts: Pt[], o: BrushOpts, progress = 1): Pt {
   y0 -= pad;
   x1 += pad;
   y1 += pad;
+  // 화면에 보이는 부분만 작업 판에 그린다 — 화면보다 훨씬 긴 가지를 통째로 그리면 프레임이 밀린다
+  const inv = tr.inverse();
+  const cv = c.canvas;
+  let vx0 = Infinity;
+  let vy0 = Infinity;
+  let vx1 = -Infinity;
+  let vy1 = -Infinity;
+  for (const [px, py] of [
+    [0, 0],
+    [cv.width, 0],
+    [0, cv.height],
+    [cv.width, cv.height],
+  ]) {
+    const x = inv.a * px + inv.c * py + inv.e;
+    const y = inv.b * px + inv.d * py + inv.f;
+    vx0 = Math.min(vx0, x);
+    vy0 = Math.min(vy0, y);
+    vx1 = Math.max(vx1, x);
+    vy1 = Math.max(vy1, y);
+  }
+  x0 = Math.max(x0, vx0 - 2);
+  y0 = Math.max(y0, vy0 - 2);
+  x1 = Math.min(x1, vx1 + 2);
+  y1 = Math.min(y1, vy1 + 2);
+  if (x1 <= x0 || y1 <= y0) return tip;
   const cw = Math.ceil((x1 - x0) * sc);
   const ch = Math.ceil((y1 - y0) * sc);
   if (!scratch) scratch = canvas(cw, ch);

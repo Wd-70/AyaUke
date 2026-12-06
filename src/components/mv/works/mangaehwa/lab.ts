@@ -2,11 +2,11 @@
 // 장면 표(PLAN.md) 그대로가 아니라, 도구가 쓰일 자리(전주·1절·후렴1·후렴2)에서 시험한다. 나머지 구간은 안내 카드.
 // 확인이 끝나면 이 파일은 뼈대(timeline.ts·scene.ts)로 바뀐다.
 import type { MvClipContext, MvFootageRegion, MvLyricLine, MvRenderer, MvSection } from '../../types';
-import { TAU, clamp, easeOutCubic, easeOutExpo, hash, lerp, lineAt, chunksShown, setFont, fitSize } from '../../engine';
+import { TAU, clamp, easeOutCubic, hash, lerp, lineAt, chunksShown, setFont, fitSize } from '../../engine';
 import { InkBleed, type Pt } from '../../ink';
-import { PINK_PLUM, type Plum, WHITE_PLUM, drawPlum, growPlum, growTip } from '../../branch';
+import { PINK_PLUM, type Plum, WHITE_PLUM, drawPlum, growPlum, growTip, plumBounds } from '../../branch';
 import { blurStack, depthPetals, drawBlurred, petalBurst } from '../../depth';
-import { paperGrain } from '../../paint';
+import { mixHex, paperGrain } from '../../paint';
 import { decodeVoice } from '../../voice';
 import { VOICE } from './voice';
 
@@ -100,44 +100,115 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
   }
 
   // ── 재료(처음 한 번) ───────────────────────────────
-  const T1: Plum = growPlum({ seed: 11, root: [230, 650], dir: -0.62, length: 900, width: 30, depth: 3, flowers: 0.55, shoots: 0.7 });
-  const T2: Plum = growPlum({ seed: 23, root: [-80, 600], dir: -0.22, length: 1650, width: 40, depth: 4, flowers: 0.85, flowerSize: 34 });
+  // 전주~후렴1은 한 그루(T1)를 지우지 않고 이어 그린다 — 화가의 순서(줄기 → 굵은 가지 → 잔가지 → 꽃)로 자라고,
+  // 카메라가 그 한 그림 위를 움직이며 장면을 만든다. (처음 시험판은 장면마다 다른 가지를 새로 그려 '그렸다 지웠다'로 보였다)
+  const ROOT: Pt = [430, 720];
+  const T1: Plum = growPlum({ seed: 11, root: ROOT, dir: -1.0, length: 720, width: 30, depth: 4, flowers: 0.8, flowerSize: 26, shoots: 0.3 });
   const T3: Plum = growPlum({ seed: 37, root: [-40, 470], dir: -0.02, length: 3000, width: 36, depth: 3, flowers: 0.9, flowerSize: 36, shoots: 0.8 });
-  const trunk1Done = T1.twigs[0].done;
+  const L1 = T1.levels;
   // 후렴1의 정점(한 옥타브 낮게 부른 C5)
   const c1Peaks = voice.peaksIn(48.68, 86, 0.6, 0.3);
 
-  /** 후렴2 가지 자람 — 마디(126.35부터)마다 첫 0.6초에 확 뻗고 나머지는 조금씩(멈추지 않음) */
+  /** 꺾은선 보간 — 구간마다 속도만 바뀌고 멈추거나 거꾸로 가지 않는다(값이 오름차순일 때) */
+  function piecewise(keys: readonly (readonly [number, number])[], t: number) {
+    if (t <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i++)
+      if (t <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], (t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]));
+    return keys[keys.length - 1][1];
+  }
+
+  /** 한 그루의 자람: 2.49 첫 음부터 줄기(~10.2) → 굵은 가지(~18, 1절 시작) → 나머지(~40.5) */
+  const lv0 = L1[0];
+  const lv1 = Math.max(lv0 + 0.05, L1[1] ?? 0.6);
+  const GROW1 = [
+    [2.49, 0],
+    [10.2, lv0],
+    [18, lv1],
+    [40.5, 1],
+  ] as const;
+  const grow1 = (t: number) => piecewise(GROW1, t);
+
+  /** 꽃: 1절 「다시 피었다」(29.04)에 첫 송이, 후렴1은 '부른 만큼' */
+  function bloom1(t: number) {
+    if (t < 48.68) return piecewise([[29.04, 0], [30.5, 0.06], [48.68, 0.1]], t);
+    const sung = (cumAt(t) - cumAt(48.68)) / Math.max(1e-3, cumAt(80) - cumAt(48.68));
+    return clamp(0.1 + 0.95 * sung);
+  }
+
+  // 카메라(세계 좌표의 화면 가운데 + 확대): 전주는 가까이, 1절 끝에 한 그루 전체로 물러났다가, 후렴1에 꽃 많은 쪽으로 다가감
+  const B1 = plumBounds(T1);
+  const opened = T1.blossoms.filter((b) => !b.bud);
+  const fcx = opened.reduce((s, b) => s + b.x, 0) / Math.max(1, opened.length);
+  const fcy = opened.reduce((s, b) => s + b.y, 0) / Math.max(1, opened.length);
+  const fit = clamp(Math.min(W / (B1.x1 - B1.x0 + 160), H / (B1.y1 - B1.y0 + 160)), 0.42, 1);
+  const CAM1 = [
+    [0, W / 2, H / 2, 1],
+    [18, W / 2 + 20, H / 2 - 30, 1.04],
+    [40, (B1.x0 + B1.x1) / 2, (B1.y0 + B1.y1) / 2, fit],
+    [52, lerp((B1.x0 + B1.x1) / 2, fcx, 0.7), lerp((B1.y0 + B1.y1) / 2, fcy, 0.7), 1.2],
+    [86, fcx + 70, fcy - 30, 1.42],
+  ] as const;
+  /** 카메라는 꺾은선을 앞뒤 1.5초로 평균 내 부드럽게(꺾이는 자리에서 덜컥이지 않고, 멈추지도 않음) */
+  function cam1(t: number): [number, number, number] {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const tt = t + ((i / (n - 1)) * 2 - 1) * 1.5;
+      x += piecewise(CAM1.map((k) => [k[0], k[1]] as const), tt) / n;
+      y += piecewise(CAM1.map((k) => [k[0], k[2]] as const), tt) / n;
+      z += piecewise(CAM1.map((k) => [k[0], k[3]] as const), tt) / n;
+    }
+    return [x, y, z];
+  }
+
+  /** 후렴2 가지 자람 — 멈추지 않고 고르게 자라되, 마디 첫 박마다 조금 빨라졌다가 늦춰짐(박 느낌) */
   function grow2(t: number) {
     const nb = (t - 126.35) / BAR;
     const bars = 8;
-    const fi = Math.floor(clamp(nb, 0, bars));
-    const fr = clamp(nb - fi);
-    const step = nb >= bars ? bars + (nb - bars) * 0.05 : nb < 0 ? 0 : fi + easeOutExpo(clamp((fr * BAR) / 0.6)) * 0.85 + fr * 0.15;
+    const A = 0.55;
+    const step = nb <= 0 ? 0 : nb >= bars ? bars + (nb - bars) * 0.05 : nb + (A / TAU) * Math.sin(TAU * nb);
     return clamp(0.06 + (step / bars) * 0.94);
   }
+  /** 후렴2 카메라 — 가지 끝(박 흔들림을 뺀 고른 자람)을 앞뒤 1.5초 평균으로 */
+  function cam2(t: number): [number, number] {
+    let x = 0;
+    let y = 0;
+    const n = 13;
+    for (let i = 0; i < n; i++) {
+      const tt = t + ((i / (n - 1)) * 2 - 1) * 1.5;
+      const nb = clamp((tt - 126.35) / BAR, 0, 8.6);
+      const [px, py] = growTip(T3, clamp(0.06 + (nb / 8) * 0.94));
+      x += px / n;
+      y += py / n;
+    }
+    return [Math.max(0, x - W * 0.6), clamp(y - H * 0.5, -260, 260) * 0.8];
+  }
 
-  // 먹 한 방울(전주) — 화면 전체 거리장, 가지 밑동에서
   let dropBleed: InkBleed | null = null;
   let titleBleed: InkBleed | null = null;
   let footBleed: InkBleed | null = null;
   let farTrees: HTMLCanvasElement[] | null = null;
+  let grainPattern: CanvasPattern | null = null;
 
-  const FIELD = 320; // 화면 가로 1280 → 4px 한 칸
+  const FIELD = 320; // 세계 1280 폭 → 4px 한 칸
   const cell = W / FIELD;
+  /** 영상이 드러나는 먹 번짐의 가운데(화면 좌표) — 영상의 얼굴도 여기에 맞춘다 */
+  const FOOT_C: Pt = [W * 0.64, H * 0.5];
 
-  function ensure() {
+  function ensure(c: Ctx) {
     if (!dropBleed)
       dropBleed = new InkBleed({ seed: 5, res: FIELD, rough: 7, fiber: 6 }, (g) => {
         g.beginPath();
-        g.arc(230 / cell, 650 / cell, 3, 0, TAU);
+        g.arc(ROOT[0] / cell, ROOT[1] / cell, 3, 0, TAU);
         g.fill();
       });
     if (!footBleed)
       footBleed = new InkBleed({ seed: 8, res: 240, rough: 10, fiber: 7 }, (g, w, h) => {
         g.beginPath();
-        g.arc(w * 0.63, h * 0.46, 4, 0, TAU);
-        g.arc(w * 0.7, h * 0.55, 3, 0, TAU);
+        g.arc((FOOT_C[0] / W) * w - 3, (FOOT_C[1] / H) * h - 2, 4, 0, TAU);
+        g.arc((FOOT_C[0] / W) * w + 4, (FOOT_C[1] / H) * h + 3, 3, 0, TAU);
         g.fill();
       });
     if (!farTrees)
@@ -145,6 +216,7 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
         const p = growPlum({ seed: 91, root: [s * 0.1, s * 0.95], dir: -0.9, length: s * 0.9, width: 16, depth: 3, flowers: 0.9, flowerSize: 18 });
         drawPlum(g, p, 1, 1, { ink: '#6d5560', flowers: PINK_PLUM, dryTrunk: false });
       });
+    if (!grainPattern) grainPattern = c.createPattern(paperGrain(), 'repeat');
   }
 
   function title(c: Ctx, t: number) {
@@ -163,9 +235,9 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
       });
     const k = clamp((t - 4) / 2.2);
     if (k <= 0) return;
-    titleBleed.draw(c, bx, by, bw, bh, lerp(0, 2.2, easeOutCubic(k)) + (t - 6) * 0.05, { color: COL.ink, core: 0.92, edge: 0.08, alpha: clamp(k * 3) });
+    titleBleed.draw(c, bx, by, bw, bh, lerp(0, 2.2, easeOutCubic(k)) + Math.max(0, t - 6) * 0.05, { color: COL.ink, core: 0.92, edge: 0.08, alpha: clamp(k * 3) });
     c.save();
-    c.globalAlpha = clamp((t - 6.5) / 1.5) * 0.75;
+    c.globalAlpha *= clamp((t - 6.5) / 1.5) * 0.75;
     c.fillStyle = COL.ink;
     setFont(c, 19, fonts.lyric, 700);
     c.textAlign = 'center';
@@ -175,86 +247,134 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
     c.restore();
   }
 
+  /** 한지 — 결 무늬는 세계 좌표에 붙어 카메라와 함께 움직인다(먹과 종이가 따로 놀지 않게) */
   function paper(c: Ctx, tint = COL.paper) {
     c.fillStyle = tint;
     c.fillRect(0, 0, W, H);
+  }
+  function grain(c: Ctx, alpha = 0.55) {
+    if (!grainPattern) return;
     c.save();
     c.globalCompositeOperation = 'multiply';
-    c.globalAlpha = 0.55;
-    c.drawImage(paperGrain(), 0, 0, W, H);
+    c.globalAlpha = alpha;
+    c.fillStyle = grainPattern;
+    const inv = c.getTransform().inverse();
+    const cv = c.canvas;
+    const xs = [inv.e, inv.a * cv.width + inv.e, inv.c * cv.height + inv.e, inv.a * cv.width + inv.c * cv.height + inv.e];
+    const ys = [inv.f, inv.b * cv.width + inv.f, inv.d * cv.height + inv.f, inv.b * cv.width + inv.d * cv.height + inv.f];
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    c.fillRect(x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0);
     c.restore();
   }
 
   // ── 장면 ────────────────────────────────────────────
 
-  function intro(c: Ctx, t: number) {
-    paper(c);
-    // 먹 한 방울: 0.25초 동안 떨어져 닿고, 2.49 첫 음까지 번짐, 그 뒤로도 아주 천천히
+  /** 전주·1절·후렴1(0~86초) — 한 그루, 한 카메라 */
+  function spring(c: Ctx, t: number, video: HTMLVideoElement | null) {
+    const chorus = clamp((t - 48.68) / 2.5); // 후렴1로 들어가며 2.5초에 걸쳐 바뀜
+    paper(c, mixHex(COL.paper, '#f1e3df', chorus));
+    // 먼 매화(흐림)·먼 꽃잎 — 후렴1에서 들어옴(심도 맨 뒤)
+    if (chorus > 0) {
+      c.save();
+      c.globalAlpha = 0.55 * chorus;
+      for (let i = 0; i < 3; i++) drawBlurred(c, farTrees!, 260 + i * 420 - (((t - 48.68) * 6) % 420), 330 + (i % 2) * 40, 560, 3.2);
+      c.restore();
+      c.save();
+      c.globalAlpha = chorus;
+      depthPetals(c, t, { seed: 3, count: 26, color: '#f4c0cf', heart: COL.pink, layer: 'far', w: W, h: H, wind: 26, fall: 18, near: 90, far: 9, focus: 0.35 });
+      c.restore();
+    }
+    const [cx, cy, z] = cam1(t);
+    c.save();
+    c.translate(W / 2, H / 2);
+    c.scale(z, z);
+    c.translate(-cx, -cy);
+    grain(c, 0.55);
+    // 먹 한 방울: 0.25초 동안 떨어져 닿고, 2.49 첫 음까지 번지고, 그 뒤로도 아주 천천히(지우지 않음)
     if (t < 0.25) {
       c.fillStyle = COL.ink;
       c.beginPath();
-      c.arc(230, 650 - (1 - t / 0.25) * 260, 5, 0, TAU);
+      c.arc(ROOT[0], ROOT[1] - (1 - t / 0.25) * 260, 5, 0, TAU);
       c.fill();
     } else {
       const k = clamp((t - 0.25) / 2.3);
-      const r = 1 + 13 * easeOutCubic(k) + Math.max(0, t - 2.55) * 0.35;
+      const r = 1 + 13 * easeOutCubic(k) + Math.min(8, Math.max(0, t - 2.55) * 0.25);
       dropBleed!.draw(c, 0, 0, W, H, r, { color: COL.ink, core: 0.5, edge: 0.45, edgeWidth: 3 });
     }
-    // 가지: 2.49부터 줄기(갈필 한 획) → 10.2부터 곁가지
-    const camZoom = 1 + t * 0.004;
-    c.save();
-    c.translate(W / 2, H / 2);
-    c.scale(camZoom, camZoom);
-    c.translate(-W / 2, -H / 2);
-    let g = 0;
-    if (t > 2.49) g = t < 10.2 ? trunk1Done * ((t - 2.49) / (10.2 - 2.49)) : lerp(trunk1Done, 0.55, (t - 10.2) / (18 - 10.2));
-    drawPlum(c, T1, g, 0, { ink: COL.ink, flowers: WHITE_PLUM });
-    c.restore();
-    title(c, t);
-  }
-
-  function verse1(c: Ctx, t: number, video: HTMLVideoElement | null) {
-    paper(c);
-    // 카메라: 일정한 속도로 가지를 따라 오른쪽 위로(끝에서 감속하지 않음)
-    const u = (t - 18) / (48.68 - 18);
-    const camZoom = 1.072 + u * 0.18;
-    const px = lerp(W / 2, W * 0.58, u);
-    const py = lerp(H / 2, H * 0.42, u);
-    c.save();
-    c.translate(W / 2, H / 2);
-    c.scale(camZoom, camZoom);
-    c.translate(-px, -py);
-    const g = lerp(0.55, 1, clamp((t - 18) / 20));
-    // 「다시 피었다」(29.04)에 첫 꽃 — 처음으로 분홍 한 점
-    const bloom = t < 29.04 ? 0 : lerp(0.02, 0.1, clamp((t - 29.04) / 10));
-    drawPlum(c, T1, g, bloom, { ink: COL.ink, flowers: t < 29.04 ? WHITE_PLUM : PINK_PLUM, bloomSoft: 0.05 });
-    c.restore();
-    // 전주의 제목은 1절 첫 줄 동안 옅어지며 물러남(계속 조금씩 번짐)
-    c.save();
-    c.globalAlpha = clamp(1 - (t - 18) / 4);
-    if (c.globalAlpha > 0) title(c, t);
+    const ls = voice.levelSmooth(t, 0.5);
+    drawPlum(c, T1, grow1(t), bloom1(t), {
+      ink: COL.ink,
+      flowers: PINK_PLUM,
+      budFlowers: WHITE_PLUM,
+      bloomSoft: 0.06,
+      breathe: chorus > 0 ? (_b, i) => 1 + chorus * (0.2 * ls * (0.7 + 0.3 * hash(i)) - 0.1) : undefined,
+    });
+    // 후렴1 정점에 터질 꽃(화면 가운데 오른쪽에 가장 가까운 핀 꽃)
+    let burstAt: Pt = [W * 0.62, H * 0.4];
+    if (chorus > 0) {
+      const m = c.getTransform();
+      const s = c.canvas.width / W;
+      let best = Infinity;
+      for (const b of T1.blossoms) {
+        if (b.bud || b.order > bloom1(t)) continue;
+        const sx = (m.a * b.x + m.c * b.y + m.e) / s;
+        const sy = (m.b * b.x + m.d * b.y + m.f) / s;
+        const d = Math.hypot(sx - W * 0.6, sy - H * 0.42);
+        if (d < best) {
+          best = d;
+          burstAt = [sx, sy];
+        }
+      }
+    }
     c.restore();
 
-    // 40.56 「추억하듯 되살려 보네」 — 먹이 번지는 자리에서 원본 아야
-    if (t >= 40.3) {
+    // 제목은 1절 첫 줄 동안 옅어지며 물러남
+    if (t < 22) {
+      c.save();
+      c.globalAlpha = clamp(1 - (t - 18) / 4);
+      title(c, t);
+      c.restore();
+    }
+
+    // 40.3 「추억하듯 되살려 보네」 — 먹이 번지는 자리에서 원본 아야(얼굴을 번짐 가운데에 맞춤), 후렴1 들어가며 걷힘
+    if (t >= 40.3 && t < 51) {
       const k = clamp((t - 40.3) / 7);
       const r = 2 + 62 * k + Math.max(0, t - 47.3) * 2;
       const [cv, g2] = layer(c);
-      if (!footage(g2, video, 0, 0, W, H)) {
-        g2.fillStyle = '#b9a3d8';
-        g2.fillRect(0, 0, W, H);
+      const fh = H;
+      const fw = H * 1.15;
+      g2.fillStyle = '#cbbbe0';
+      g2.fillRect(0, 0, W, H);
+      if (!footage(g2, video, FOOT_C[0] - fw / 2, FOOT_C[1] - fh / 2, fw, fh)) {
         g2.fillStyle = '#ffffff';
         setFont(g2, 26, fonts.ui, 700);
         g2.textAlign = 'center';
-        g2.fillText('(원본 영상 자리 — 재생하면 보입니다)', W * 0.64, H * 0.5);
+        g2.fillText('(원본 영상 자리 — 재생하면 보입니다)', FOOT_C[0], FOOT_C[1]);
       }
       footBleed!.clip(g2, 0, 0, W, H, r);
       c.save();
+      c.globalAlpha = clamp((51 - t) / 2.3);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(cv, 0, 0);
       c.restore();
-      // 가장자리 먹 테
+      c.save();
+      c.globalAlpha = clamp((51 - t) / 2.3);
       footBleed!.draw(c, 0, 0, W, H, r, { color: COL.ink, core: 0, edge: 0.75, edgeWidth: 1.6 });
+      c.restore();
+    }
+
+    if (chorus > 0) {
+      scentRibbon(c, t, chorus * clamp((86 - t) / 2), COL.pinkDeep);
+      // 후렴1은 한 옥타브 낮게(C5) 부른다 — 이 구간의 정점에서 작게 터짐(후렴2·3의 C6보다 작게)
+      for (const pk of c1Peaks) {
+        const age = t - pk.t;
+        if (age >= 0 && age < 4) petalBurst(c, age, { seed: Math.round(pk.t * 10), x: burstAt[0], y: burstAt[1], count: 40, color: '#f7c9d6', heart: COL.pinkDeep, power: 420 });
+      }
+      c.save();
+      c.globalAlpha = chorus;
+      depthPetals(c, t, { seed: 4, count: 7, color: '#f4c0cf', heart: COL.pink, layer: 'near', w: W, h: H, wind: 30, fall: 20, near: 150, far: 9, focus: 0.35 });
+      c.restore();
     }
   }
 
@@ -329,38 +449,6 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
     c.restore();
   }
 
-  function chorus1(c: Ctx, t: number) {
-    paper(c, '#f1e6e0');
-    // 먼 매화(흐림) — 심도 맨 뒤
-    c.save();
-    c.globalAlpha = 0.55;
-    for (let i = 0; i < 3; i++) drawBlurred(c, farTrees!, 260 + i * 420 - ((t - 48.68) * 6) % 420, 330 + (i % 2) * 40, 560, 3.2);
-    c.restore();
-    depthPetals(c, t, { seed: 3, count: 26, color: '#f4c0cf', heart: COL.pink, layer: 'far', w: W, h: H, wind: 26, fall: 18, near: 90, far: 9, focus: 0.35 });
-    // 가지: 처음 7초에 화면을 가로질러 뻗고, 꽃은 '부른 만큼' 핀다
-    const g = lerp(0.3, 1, clamp((t - 48.68) / 7.5));
-    const sung = (cumAt(t) - cumAt(48.68)) / Math.max(1e-3, cumAt(80) - cumAt(48.68));
-    const ls = voice.levelSmooth(t, 0.5);
-    c.save();
-    const z = 1.03 + (t - 48.68) * 0.002;
-    c.translate(W / 2, H / 2);
-    c.scale(z, z);
-    c.translate(-W / 2, -H / 2);
-    drawPlum(c, T2, g, clamp(sung * 1.05), {
-      ink: COL.ink,
-      flowers: PINK_PLUM,
-      breathe: (_b, i) => 0.9 + 0.2 * ls * (0.7 + 0.3 * hash(i)),
-    });
-    c.restore();
-    scentRibbon(c, t, clamp((t - 48.68) / 1.5) * clamp((86 - t) / 2), COL.pinkDeep);
-    // 후렴1은 한 옥타브 낮게(C5) 부른다 — 이 구간의 정점에서 작게 터짐(후렴2·3의 C6보다 작게)
-    for (const pk of c1Peaks) {
-      const age = t - pk.t;
-      if (age >= 0 && age < 4) petalBurst(c, age, { seed: Math.round(pk.t * 10), x: W * 0.62, y: H * 0.4, count: 40, color: '#f7c9d6', heart: COL.pinkDeep, power: 420 });
-    }
-    depthPetals(c, t, { seed: 4, count: 7, color: '#f4c0cf', heart: COL.pink, layer: 'near', w: W, h: H, wind: 30, fall: 20, near: 150, far: 9, focus: 0.35 });
-  }
-
   function chorus2(c: Ctx, t: number) {
     // 연분홍 봄 하늘
     const sky = c.createLinearGradient(0, 0, 0, H);
@@ -373,17 +461,8 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
     const fi = Math.floor(clamp(nb, 0, bars));
     const fr = clamp(nb - fi);
     const g = grow2(t);
-    // 카메라: 가지 끝을 지난 1.6초 평균으로 따라감(끝이 마디마다 튀어도 카메라는 고르게) — 먼 숲은 느리게(시차)
-    let ax = 0;
-    let ay = 0;
-    const K = 8;
-    for (let k = 0; k < K; k++) {
-      const [x, y] = growTip(T3, grow2(t - k * 0.2));
-      ax += x / K;
-      ay += y / K;
-    }
-    const camX = Math.max(0, ax - W * 0.6);
-    const camY = clamp(ay - H * 0.5, -260, 260) * 0.8;
+    // 카메라: 가지 끝을 고르게 따라감(앞뒤 1.5초 평균) — 먼 숲은 느리게(시차)
+    const [camX, camY] = cam2(t);
     c.save();
     c.globalAlpha = 0.5;
     for (let i = 0; i < 5; i++) {
@@ -412,6 +491,7 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
 
   function card(c: Ctx, t: number, span: (typeof SPANS)[number]) {
     paper(c);
+    grain(c);
     depthPetals(c, t, { seed: 9, count: 18, color: '#f4c0cf', heart: COL.pink, w: W, h: H, wind: 20, fall: 14, near: 80, far: 8, alpha: 0.6 });
     c.save();
     c.fillStyle = COL.ink;
@@ -490,6 +570,7 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
 
   function poster(c: Ctx) {
     paper(c);
+    grain(c);
     c.save();
     c.fillStyle = COL.ink;
     c.textAlign = 'center';
@@ -521,16 +602,14 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
         poster(main);
         return;
       }
-      ensure();
+      ensure(main);
       const video = footageReady(frame.footage) ? frame.footage : null;
       const span = SPANS.find((x) => t >= x.start && t < x.end) ?? SPANS[SPANS.length - 1];
       main.save();
       main.beginPath();
       main.rect(0, 0, W, H);
       main.clip();
-      if (span.id === 'intro') intro(main, t);
-      else if (span.id === 'verse1') verse1(main, t, video);
-      else if (span.id === 'chorus1') chorus1(main, t);
+      if (span.id === 'intro' || span.id === 'verse1' || span.id === 'chorus1') spring(main, t, video);
       else if (span.id === 'chorus2') chorus2(main, t);
       else card(main, t, span);
       main.restore();
