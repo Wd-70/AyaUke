@@ -18,7 +18,7 @@ const clips = Array.from({ length: 12 }, (_, index) => {
     sungDate: `${2025 - Math.floor(index / 4)}-11-${day}T12:00:00Z`,
     startTime: 10, endTime: index === 0 ? 460 : 50,
     addedBy: 'u1', addedByName: '팬', isVerified: index === 0, likeCount: index,
-    description: index === 0 ? '앙코르\n' + '긴 설명입니다. '.repeat(140) : '',
+    description: index === 0 ? '@몰랑님의 댓글로부터 생성되었습니다\n앙코르\n' + '긴 설명입니다. '.repeat(140) : '',
   } satisfies Omit<SongVideo, 'sungDate'> & { sungDate: string };
 });
 
@@ -207,6 +207,9 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       await nowPlaying.getByText('원본 방송 제목').waitFor();
       expect(await nowPlaying.getByText('앙코르', { exact: false }).evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('pre-line');
       await nowPlaying.getByText('등록 팬').waitFor();
+      // 옛 자동 문구는 메모가 아니라 출처로 보여 준다
+      await nowPlaying.getByText('@몰랑님의 타임라인 댓글로 만든 클립', { exact: true }).waitFor();
+      expect(await nowPlaying.getByText('댓글로부터 생성되었습니다', { exact: false }).count()).toBe(0);
       await nowPlaying.getByText('검증됨').waitFor();
       await current(page).getByText('7:30', { exact: true }).waitFor();
       const details = nowPlaying.getByText('앙코르', { exact: false }).locator('..');

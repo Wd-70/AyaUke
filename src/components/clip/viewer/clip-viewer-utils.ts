@@ -2,9 +2,16 @@
 import type { SongVideo } from '@/types';
 import { formatPreciseTime } from '@/shared/utils/clip-time';
 import { formatOriginalDateForDisplay } from '@/utils/dateUtils';
+import { clipNoteOf, clipSourceDescription, clipSourceOf } from '@/shared/utils/clip-source.mjs';
 
+/** 사람이 쓴 메모만 — 옛 자동 문구("…님의 댓글로부터 생성되었습니다")는 출처로 따로 보여 준다 */
 export function getClipNote(video: SongVideo) {
-  return video.description;
+  return clipNoteOf(video);
+}
+
+/** 예: "@OO님의 타임라인 댓글로 만든 클립" */
+export function getClipSourceText(video: SongVideo) {
+  return clipSourceDescription(clipSourceOf(video));
 }
 
 export function clipKey(video: SongVideo) {

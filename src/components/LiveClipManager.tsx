@@ -193,7 +193,8 @@ export default function LiveClipManager({
         await loadSongVideos();
       } else {
         const error = await response.json();
-        showError('적용 실패', error.error || '길이 일괄 적용에 실패했습니다.');
+        // withApi 오류는 { error: { message } }, 옛 형태는 { error: '...' }
+        showError('적용 실패', error?.error?.message || (typeof error?.error === 'string' ? error.error : '') || '길이 일괄 적용에 실패했습니다.');
       }
     } catch (error) {
       console.error('길이 일괄 적용 오류:', error);

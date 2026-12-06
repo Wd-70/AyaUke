@@ -7,7 +7,7 @@ import ClipReportButton from '../ClipReportButton';
 import ClipShareButton from '../ClipShareButton';
 import ClipSourceLink from '../ClipSourceLink';
 import ClipRangeButton from '../range/ClipRangeButton';
-import { clipDate, clipLength, getClipNote } from './clip-viewer-utils';
+import { clipDate, clipLength, getClipNote, getClipSourceText } from './clip-viewer-utils';
 
 const chip = 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-light-primary/15 dark:hover:bg-dark-primary/20';
 
@@ -21,6 +21,7 @@ export default function NowPlaying({ video, streamTitle, rangeSessionId, onEdit,
 }) {
   const length = clipLength(video);
   const note = getClipNote(video);
+  const sourceText = getClipSourceText(video);
 
   return (
     <section aria-label="지금 재생" className="flex min-h-0 min-w-0 flex-col text-light-text dark:text-dark-text">
@@ -38,6 +39,7 @@ export default function NowPlaying({ video, streamTitle, rangeSessionId, onEdit,
         </div>
         {streamTitle && <p className="mt-1 break-words text-sm font-medium">{streamTitle}</p>}
         {note && <p className="mt-1 whitespace-pre-line break-words text-xs text-light-text/70 dark:text-dark-text/70">{note}</p>}
+        {sourceText && <p className="mt-0.5 break-words text-[11px] text-light-text/50 dark:text-dark-text/50">{sourceText}</p>}
       </div>
       <div role="group" aria-label="클립 도구" className="mt-1 flex max-w-full shrink-0 gap-0.5 overflow-x-auto md:flex-wrap">
         {video._id && (
