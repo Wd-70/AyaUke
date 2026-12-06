@@ -143,7 +143,7 @@ python scripts/mv/gen_image.py "<영어 프롬프트>" --aspect 16:9 --out D:/ca
 - 제목: `<원제> (<한글 제목>) - <원곡자> | 아야 AyaUke 노래 클립 모션그래픽 MV` (예: `踊 (춤) - Ado | …`)
 - 설명:
   ```
-  아야(AyaUke)님의 <YYYY.MM.DD> 노래방송에서 부른 「<원제>」(<원곡자>) 클립에 모션그래픽 영상을 입힌 팬메이드 뮤직비디오입니다.
+  아야(AyaUke)님의 <YYYY.MM.DD> 노래방송에서 부른 「<원제>」(<원곡자>) 라이브 커버 클립에 모션그래픽 영상을 입힌 팬메이드 뮤직비디오입니다.
 
   🎤 원본 방송: https://chzzk.naver.com/video/<다시보기>?currentTime=<클립 시작 초>
   🎬 팬사이트에서 보기: https://www.ayauke.com/mv/<shareId>
