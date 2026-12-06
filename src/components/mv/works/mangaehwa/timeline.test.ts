@@ -44,8 +44,9 @@ describe('scenesOf', () => {
     expect(SCENES.filter((d) => d.tech.includes('영상')).map((d) => d.id)).toEqual(['bleedFootage', 'scroll', 'joinStroke', 'footageBig']);
   });
 
-  it('시험판에서 확인한 그림은 전주~후렴1(0~10)과 후렴2 첫 장면', () => {
-    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16]);
+  it('그린 장면: 전주~후렴1(0~10), 간주1·2절 밤(11~15), 후렴2 첫 장면', () => {
+    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(SCENES.slice(11, 16).every((d) => d.drawn === 'night')).toBe(true);
   });
 
   it('가사 타이밍을 고치면 그 줄에 붙은 장면이 따라 움직이고, 박 보정은 마디에 붙은 장면만 민다', () => {

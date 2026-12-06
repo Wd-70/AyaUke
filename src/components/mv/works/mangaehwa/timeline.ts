@@ -58,7 +58,7 @@ export type Tech = '수묵' | '세로' | '선화' | '실루엣' | '입자' | '�
 export type Tone = 'paper' | 'blossom' | 'night' | 'spring' | 'wind' | 'sky' | 'dusk';
 
 /** 시험판에서 확인한 그림(sheets.ts) — 이 장면은 콘티 대신 그것을 그린다 */
-export type Drawn = 'spring' | 'chorus2';
+export type Drawn = 'spring' | 'night' | 'chorus2';
 
 export interface SceneDef {
   id: string;
@@ -97,13 +97,13 @@ export const SCENES: SceneDef[] = [
   { id: 'clothDance', at: [7, 0], what: '가지가 다 그려지고 꽃이 차오름', shot: '한 그루 전체', tech: ['수묵', '선화', '색'], tone: 'blossom', drawn: 'spring' },
   { id: 'scentFill', at: [8, 0], what: '향기 선(노래의 음높이)이 흐르고 꽃 많은 쪽으로 천천히 다가감', shot: '꽃 쪽으로 다가감', tech: ['향기선', '색'], tone: 'blossom', drawn: 'spring' },
   // 간주 1 · 2절 — 밤 쪽빛 + 반딧불
-  { id: 'fireflies', at: 21.5, what: '밤, 꽃잎이 하나씩 떨어지다 땅에 닿는 순간 반딧불로 바뀌어 떠오름 (87.5~93 허밍)', shot: '땅 가까이, 낮게', tech: ['입자'], tone: 'night' },
-  { id: 'fadingGrove', at: [9, 0], what: '달빛 아래 매화나무 여러 그루의 먹 그림 — 한 그루씩 먹이 바래 사라지고 한 그루만 남음', shot: '와이드, 지평선 낮게', tech: ['수묵'], tone: 'night' },
-  { id: 'aloneMoon', at: [10, 0], what: '남은 나무 아래 앉은 아야의 달빛 역광 실루엣 · 여백에 「홀로」 세로 두 글자', shot: '나무·인물 옆, 넓은 여백', tech: ['실루엣', '세로'], tone: 'night' },
-  { id: 'firefliesRise', at: [11, 0], what: '풀숲에서 반딧불이 한꺼번에 일어나 아야 둘레를 감아 오름', shot: '아래서 올려다봄', tech: ['입자'], tone: 'night' },
-  { id: 'lightBranch', at: [12, 0], what: '반딧불이 모여 밤하늘에 빛으로 된 매화 가지를 그림(별자리처럼)', shot: '밤하늘 와이드', tech: ['입자'], tone: 'night' },
+  { id: 'fireflies', at: 21.5, what: '밤, 꽃잎이 하나씩 떨어지다 땅에 닿는 순간 반딧불로 바뀌어 떠오름 (87.5~93 허밍)', shot: '땅 가까이, 낮게', tech: ['입자'], tone: 'night', drawn: 'night' },
+  { id: 'fadingGrove', at: [9, 0], what: '달빛 아래 매화나무 여러 그루의 먹 그림 — 한 그루씩 먹이 바래 사라지고 한 그루만 남음', shot: '와이드, 지평선 낮게', tech: ['수묵'], tone: 'night', drawn: 'night' },
+  { id: 'aloneMoon', at: [10, 0], what: '남은 나무 아래 앉은 아야의 달빛 역광 실루엣 · 여백에 「홀로」 세로 두 글자', shot: '나무·인물 옆, 넓은 여백', tech: ['실루엣', '세로'], tone: 'night', drawn: 'night' },
+  { id: 'firefliesRise', at: [11, 0], what: '풀숲에서 반딧불이 한꺼번에 일어나 아야 둘레를 감아 오름', shot: '아래서 올려다봄', tech: ['입자'], tone: 'night', drawn: 'night' },
+  { id: 'lightBranch', at: [12, 0], what: '반딧불이 모여 밤하늘에 빛으로 된 매화 가지를 그림(별자리처럼)', shot: '밤하늘 와이드', tech: ['입자'], tone: 'night', drawn: 'night' },
   // 후렴 2 — 드럼, 처음 크게 핌
-  { id: 'beatBranch', at: 'drums', what: '드럼 킥에 빛 가지가 진짜 꽃가지로 · 연분홍 하늘을 가로질러 가지가 마디마다 뻗음', shot: '가지 끝을 따라 옆으로', tech: ['수묵', '색'], tone: 'spring', drawn: 'chorus2', todo: '첫 킥에 빛 가지 → 먹 가지로 모양 이어받기' },
+  { id: 'beatBranch', at: 'drums', what: '드럼 킥에 빛 가지가 진짜 꽃가지로 · 연분홍 하늘을 가로질러 가지가 마디마다 뻗음', shot: '가지 끝을 따라 옆으로', tech: ['수묵', '색'], tone: 'spring', drawn: 'chorus2' },
   { id: 'scroll', at: [14, 0], what: '위에서 족자가 펼쳐지며 그 안에 원본 아야 영상 · 139~141 C6에 족자 밖으로 꽃잎이 쏟아짐', shot: '족자 정면', tech: ['영상', '입자'], tone: 'spring' },
   { id: 'danceAbove', at: [15, 0], what: '바로 위에서 내려다본 아야가 돌면 흰 천이 원을 그리고, 그 원을 따라 꽃이 고리처럼 핌', shot: '바로 위', tech: ['선화', '색'], tone: 'spring' },
   { id: 'hyang', at: [16, 0], what: '「香」 한 글자가 화면을 채워 잘리고, 획 사이로 꽃잎이 쏟아져 차오름', shot: '글자 크게', tech: ['타이포', '입자'], tone: 'spring' },

@@ -1,6 +1,6 @@
 // 만개화 — 시험판에서 사용자가 확인한 그림(2026-12-07): 전주·1절의 한 그루(0~48.7), 영상 번짐 전환, 후렴1의 새 종이(~86), 후렴2 첫 장면.
 // 시각은 장면 시각(Keys)을 따른다 — 편집기에서 가사·박·효과 시각을 고치면 그림도 같이 움직인다.
-import type { MvClipContext, MvFootageRegion } from '../../types';
+import type { MvClipContext, MvFootageRegion, MvLyricLine } from '../../types';
 import { TAU, clamp, easeOutCubic, hash, lerp, setFont } from '../../engine';
 import { InkBleed, type Pt } from '../../ink';
 import { PINK_PLUM, type Plum, WHITE_PLUM, drawPlum, flower, growPlum, growTip, plumBounds } from '../../branch';
@@ -45,6 +45,8 @@ export interface Keys {
   sungEnd: number;
   night: number;
   drums: number;
+  /** 가사 덩어리 시각 — 장면 안의 작은 연출(「홀로」 등)을 그 말에 맞출 때 */
+  lines: MvLyricLine[];
 }
 
 /** 분석값(편집 전) — 처음 그릴 때와 테스트용 */
@@ -59,7 +61,11 @@ export const DEFAULT_KEYS: Keys = {
   sungEnd: 80,
   night: 86,
   drums: 126.35,
+  lines: [],
 };
+
+/** 가사 덩어리 시각(없으면 d) */
+export const chunkT = (k: Keys, line: number, chunk: number, d: number) => k.lines[line]?.ja[chunk]?.t ?? d;
 
 export interface SheetFonts {
   lyric: string;
@@ -870,7 +876,7 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
-  return { ensure, setKeys, spring, chorus2, poster, paper, grain, voice, footage, layer, footageReady };
+  return { ensure, setKeys, keys: () => K, spring, chorus2, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
 }
 
 export type Sheets = ReturnType<typeof createSheets>;

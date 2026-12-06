@@ -4,6 +4,7 @@
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, easeOutCubic, fitSize, lerp, lineAt, setFont } from '../../engine';
 import { COL, type Ctx, DEFAULT_KEYS, H, type Keys, type SheetFonts, W, createSheets } from './sheets';
+import { createNight } from './night';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
@@ -34,6 +35,7 @@ export function keysOf(scenes: SceneSpan[], lines: MvLyricLine[], C: Cues): Keys
     sungEnd: lines[7]?.end ?? DEFAULT_KEYS.sungEnd,
     night: s[11],
     drums: C.drums,
+    lines,
   };
 }
 
@@ -43,6 +45,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
   let scenes = scenesOf(lines, C);
   let beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
   const sheets = createSheets(clip, fonts);
+  const night = createNight(sheets, fonts);
 
   function derive() {
     scenes = scenesOf(lines, C);
@@ -305,7 +308,11 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       main.rect(0, 0, W, H);
       main.clip();
       if (span.def.drawn === 'spring') sheets.spring(main, t, video);
-      else if (span.def.drawn === 'chorus2') sheets.chorus2(main, t);
+      else if (span.def.drawn === 'night') night.draw(main, t);
+      else if (span.def.drawn === 'chorus2') {
+        sheets.chorus2(main, t);
+        night.handoff(main, t);
+      }
       else storyboard(main, span, t, video);
       main.restore();
       reset(main);
