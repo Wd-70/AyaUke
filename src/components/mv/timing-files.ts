@@ -19,5 +19,6 @@ export const TIMING_FILES: Record<string, { lyrics: string; cues?: string }> = {
   },
   '68610d2f042fb27d045424f5': {
     lyrics: 'src/components/mv/works/mangaehwa/lyrics.json',
+    cues: 'src/components/mv/works/mangaehwa/cues.json',
   },
 };

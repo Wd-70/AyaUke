@@ -1,25 +1,21 @@
-// 만개화 시험판 — 새 도구 다섯 가지(가지 생성·먹 번짐·갈필·목소리 반응·심도)를 실제 곡 시각에 얹어 보는 화면.
-// 장면 표(PLAN.md) 그대로가 아니라, 도구가 쓰일 자리(전주·1절·후렴1·후렴2)에서 시험한다. 나머지 구간은 안내 카드.
-// 확인이 끝나면 이 파일은 뼈대(timeline.ts·scene.ts)로 바뀐다.
-import type { MvClipContext, MvFootageRegion, MvLyricLine, MvRenderer, MvSection } from '../../types';
-import { TAU, clamp, easeOutCubic, hash, lerp, lineAt, chunksShown, setFont, fitSize } from '../../engine';
+// 만개화 — 시험판에서 사용자가 확인한 그림(2026-12-07): 전주·1절의 한 그루(0~48.7), 영상 번짐 전환, 후렴1의 새 종이(~86), 후렴2 첫 장면.
+// 시각은 아직 분석값에 고정(가사·효과 시각을 따라 움직이지 않음) — 제작 단계에서 장면 시각에 붙인다.
+import type { MvClipContext, MvFootageRegion } from '../../types';
+import { TAU, clamp, easeOutCubic, hash, lerp, setFont } from '../../engine';
 import { InkBleed, type Pt } from '../../ink';
 import { PINK_PLUM, type Plum, WHITE_PLUM, drawPlum, growPlum, growTip, plumBounds } from '../../branch';
 import { blurStack, depthPetals, drawBlurred, petalBurst } from '../../depth';
 import { mixHex, paperGrain } from '../../paint';
 import { decodeVoice } from '../../voice';
 import { VOICE } from './voice';
+import { BAR } from './timeline';
 
 type Ctx = CanvasRenderingContext2D;
 export const W = 1280;
 export const H = 720;
+export type { Ctx };
 
-/** 62 BPM 느린 4/4 — 마디 첫 박 2.49 + 3.8707n (후렴2·3 첫 킥으로 확인, PLAN.md) */
-export const BAR = 3.8707;
-export const BAR_PHASE = 2.49;
-const barT = (n: number) => BAR_PHASE + n * BAR;
-
-const COL = {
+export const COL = {
   paper: '#efe8da',
   ink: '#1c1a1a',
   pink: '#e58aa5',
@@ -29,25 +25,15 @@ const COL = {
 };
 
 /** 이 방송(2026.08.14)의 아바타 자리 — 왼쪽 채팅·제목 글자(~0.32), 오른쪽 위 후원 알림(0.82~)을 피한다 */
-const DEFAULT_FOOTAGE: MvFootageRegion = { x: 0.33, w: 0.48, faceX: 0.5, faceY: 0.45 };
+export const DEFAULT_FOOTAGE: MvFootageRegion = { x: 0.33, w: 0.48, faceX: 0.5, faceY: 0.45 };
 
-/** 시험판 구간 */
-const SPANS: (MvSection & { tools: string; title: string })[] = [
-  { id: 'intro', start: 0, end: 18, tools: '② 먹 번짐 · ③ 갈필 · ① 가지', title: '전주 — 먹 한 방울, 붓 한 획의 가지' },
-  { id: 'verse1', start: 18, end: 48.68, tools: '① 가지 · ② 먹 번짐 가리개(원본 영상)', title: '1절 — 가지가 자라고, 먹 번짐 속에 아야' },
-  { id: 'chorus1', start: 48.68, end: 86, tools: '④ 목소리(향기 선·꽃) · ⑤ 심도 · ① 가지', title: '후렴1 — 향기 선 = 노래의 음높이, 목소리만큼 핌' },
-  { id: 'gap1', start: 86, end: 126.35, tools: '', title: '간주1·2절 — 시험판에서는 비워 둠' },
-  { id: 'chorus2', start: 126.35, end: 162.5, tools: '① 박마다 뻗는 가지 · ⑤ 심도 · ④ 최고음 터짐', title: '후렴2 — 마디마다 한 매듭씩 뻗으며 핌' },
-  { id: 'rest', start: 162.5, end: 247, tools: '', title: '브릿지·후렴3·아웃트로 — 시험판에서는 비워 둠' },
-];
-
-export interface LabFonts {
+export interface SheetFonts {
   lyric: string;
   brush: string;
   ui: string;
 }
 
-function cropRect(rx: number, rw: number, vh: number, fx: number, fy: number, aspect: number, zoom = 1) {
+export function cropRect(rx: number, rw: number, vh: number, fx: number, fy: number, aspect: number, zoom = 1) {
   let sw = rw;
   let sh = rw / aspect;
   if (sh > vh) {
@@ -61,8 +47,8 @@ function cropRect(rx: number, rw: number, vh: number, fx: number, fy: number, as
   return [sx, sy, sw, sh] as const;
 }
 
-export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricLine[]): MvRenderer {
-  let lines = lyrics;
+/** 확인된 그림들 — 장면 렌더러(scene.ts)가 장면에 맞춰 부른다 */
+export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
   const voice = decodeVoice(VOICE, { peakBelow: 2.5, peakMin: 0.25 });
   // 목소리 세기 누적(후렴1 꽃이 '부른 만큼' 피게)
   const cum = new Float32Array(VOICE.level.length + 1);
@@ -597,85 +583,6 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
     depthPetals(c, t, { seed: 7, count: 8, color: '#f7cbd8', heart: COL.pink, layer: 'near', w: W, h: H, wind: 40, fall: 24, near: 170, far: 10, focus: 0.35 });
   }
 
-  function card(c: Ctx, t: number, span: (typeof SPANS)[number]) {
-    paper(c);
-    grain(c);
-    depthPetals(c, t, { seed: 9, count: 18, color: '#f4c0cf', heart: COL.pink, w: W, h: H, wind: 20, fall: 14, near: 80, far: 8, alpha: 0.6 });
-    c.save();
-    c.fillStyle = COL.ink;
-    c.textAlign = 'center';
-    setFont(c, 30, fonts.ui, 700);
-    c.fillText(span.title, W / 2, H / 2 - 10);
-    setFont(c, 18, fonts.ui, 500);
-    c.globalAlpha = 0.6;
-    c.fillText('시험판은 새 도구가 쓰일 구간(전주 · 1절 · 후렴1 · 후렴2)만 그렸습니다', W / 2, H / 2 + 30);
-    c.restore();
-  }
-
-  // ── 위에 얹는 것 ─────────────────────────────────────
-
-  function hud(c: Ctx, t: number, span: (typeof SPANS)[number]) {
-    c.save();
-    c.font = `600 14px ${fonts.ui}`;
-    c.textBaseline = 'top';
-    const label = `시험판 · ${span.title}${span.tools ? `   [${span.tools}]` : ''}`;
-    const w = c.measureText(label).width + 20;
-    c.fillStyle = 'rgba(20,18,18,0.55)';
-    c.fillRect(12, 12, w, 26);
-    c.fillStyle = '#fff';
-    c.fillText(label, 22, 18);
-    // 목소리 계기: 세기 막대 + 음높이
-    const lv = voice.level(t);
-    const p = voice.pitch(t);
-    const x = W - 214;
-    const y = 14;
-    c.fillStyle = 'rgba(20,18,18,0.55)';
-    c.fillRect(x, y, 200, 26);
-    c.fillStyle = '#f2a7bd';
-    c.fillRect(x + 6, y + 18, 120 * lv, 4);
-    c.fillStyle = '#fff';
-    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const note = p > 0 ? `${names[Math.round(p) % 12]}${Math.floor(Math.round(p) / 12) - 1}` : '—';
-    const pk = voice.peakAt(t);
-    const inPeak = pk && t < pk.peak.end;
-    c.fillText(`목소리 ${note}${inPeak ? '  ★최고음' : ''}`, x + 8, y + 3);
-    // 마디·박
-    const bpos = (t - BAR_PHASE) / BAR;
-    const beat = Math.floor((bpos - Math.floor(bpos)) * 4);
-    c.fillText(`마디 ${Math.floor(bpos)} · ${beat + 1}`, x + 132, y + 3);
-    c.restore();
-  }
-
-  function caption(c: Ctx, t: number, dark: boolean) {
-    const line = lineAt(lines, t);
-    if (!line) return;
-    const shown = chunksShown(line, t);
-    const full = line.ja.map((j) => j.text).join(' ');
-    const out = clamp((line.end + 0.3 - t) / 0.3);
-    c.save();
-    const size = fitSize(c, full, fonts.lyric, 36, 1000, 700);
-    setFont(c, size, fonts.lyric, 700);
-    c.textBaseline = 'alphabetic';
-    let x = W / 2 - c.measureText(full).width / 2;
-    c.lineJoin = 'round';
-    for (let i = 0; i < line.ja.length; i++) {
-      const ch = line.ja[i];
-      const text = i < line.ja.length - 1 ? `${ch.text} ` : ch.text;
-      const w = c.measureText(text).width;
-      if (i < shown) {
-        const k = clamp((t - ch.t) / 0.3);
-        c.globalAlpha = out * k;
-        c.lineWidth = 7;
-        c.strokeStyle = dark ? 'rgba(20,18,30,0.6)' : 'rgba(245,240,230,0.9)';
-        c.strokeText(text, x, 660);
-        c.fillStyle = dark ? '#fff' : '#2a2424';
-        c.fillText(text, x, 660);
-      }
-      x += w;
-    }
-    c.restore();
-  }
-
   function poster(c: Ctx) {
     paper(c);
     grain(c);
@@ -686,56 +593,14 @@ export function createLab(clip: MvClipContext, fonts: LabFonts, lyrics: MvLyricL
     c.fillText('滿開花', W / 2, 370);
     setFont(c, 22, fonts.lyric, 700);
     c.globalAlpha = 0.75;
-    c.fillText('만개화 · 안예은 · 아야 AyaUke cover — 시험판', W / 2, 450);
+    c.fillText(clip.sungDateLabel ? `만개화 · 안예은 · 아야 AyaUke cover · ${clip.sungDateLabel}` : '만개화 · 안예은 · 아야 AyaUke cover', W / 2, 450);
     setFont(c, 18, fonts.ui, 600);
     c.globalAlpha = 0.6;
     c.fillText('▶  아래 플레이어에서 재생하면 시작됩니다', W / 2, 640);
     c.restore();
   }
 
-  return {
-    setLyrics(next) {
-      lines = next;
-    },
-    scenes: () => SPANS.map(({ id, start, end }) => ({ id, start, end })),
-    render(main, frame) {
-      const s = main.canvas.width / W;
-      main.setTransform(s, 0, 0, s, 0, 0);
-      main.globalAlpha = 1;
-      main.globalCompositeOperation = 'source-over';
-      main.filter = 'none';
-      main.textAlign = 'left';
-      const t = frame.t;
-      if (t === null) {
-        poster(main);
-        return;
-      }
-      ensure(main);
-      const video = footageReady(frame.footage) ? frame.footage : null;
-      const span = SPANS.find((x) => t >= x.start && t < x.end) ?? SPANS[SPANS.length - 1];
-      main.save();
-      main.beginPath();
-      main.rect(0, 0, W, H);
-      main.clip();
-      if (span.id === 'intro' || span.id === 'verse1' || span.id === 'chorus1') spring(main, t, video);
-      else if (span.id === 'chorus2') chorus2(main, t);
-      else card(main, t, span);
-      main.restore();
-      main.setTransform(s, 0, 0, s, 0, 0);
-      main.globalAlpha = 1;
-      caption(main, t, false);
-      hud(main, t, span);
-      // 시작 페이드
-      const fade = 1 - clamp(t / 0.3);
-      if (fade > 0) {
-        main.globalAlpha = fade;
-        main.fillStyle = COL.paper;
-        main.fillRect(0, 0, W, H);
-        main.globalAlpha = 1;
-      }
-    },
-  };
+  return { ensure, spring, chorus2, poster, paper, grain, voice, footage };
 }
 
-export const LAB_DURATION = 247;
-export { barT };
+export type Sheets = ReturnType<typeof createSheets>;

@@ -1,0 +1,254 @@
+// 만개화 MV 렌더러.
+// 콘셉트(PLAN.md): 먹으로 그린 마른 매화 가지가 노래가 이어지는 동안 다시 꽃을 피워 만개한다 — 홀로 남은 사람이 기억으로 피워 내는 두 번째 봄.
+// 시험판에서 확인한 그림(sheets.ts)은 그대로 그리고, 아직 그리지 않은 장면은 콘티(장면 바탕색 + 설명 + 마디·박 표시)로 그린다.
+import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
+import { TAU, beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../engine';
+import { COL, type Ctx, H, type SheetFonts, W, createSheets } from './sheets';
+import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
+
+export { W, H };
+
+/** 장면 바탕별 바탕색·강조색·글자색(자막이 읽히게) — PLAN.md 색 규칙 */
+const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: string }> = {
+  paper: { bg: COL.paper, accent: COL.ink, text: '#2a2424', halo: 'rgba(245,240,230,0.9)' },
+  blossom: { bg: '#f1e3df', accent: COL.pink, text: '#2a2424', halo: 'rgba(248,238,236,0.9)' },
+  night: { bg: '#1b2340', accent: '#e8f09a', text: '#f4f1e6', halo: 'rgba(10,14,30,0.65)' },
+  spring: { bg: COL.pinkPale, accent: COL.pinkDeep, text: '#2a2424', halo: 'rgba(250,240,242,0.9)' },
+  wind: { bg: '#9fb3c4', accent: '#ffffff', text: '#1f2630', halo: 'rgba(232,238,242,0.85)' },
+  sky: { bg: '#8fc3ea', accent: '#f2a7bd', text: '#ffffff', halo: 'rgba(22,52,84,0.55)' },
+  dusk: { bg: '#e7b9a3', accent: COL.white, text: '#2a2020', halo: 'rgba(250,236,226,0.88)' },
+};
+
+export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts): MvRenderer {
+  let lines = LYRICS;
+  let C: Cues = CUES;
+  let scenes = scenesOf(lines, C);
+  let beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
+  const sheets = createSheets(clip, fonts);
+
+  function derive() {
+    scenes = scenesOf(lines, C);
+    beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
+  }
+
+  const sceneAt = (t: number) => scenes.find((s) => t >= s.start && t < s.end) ?? scenes[scenes.length - 1];
+  const footageReady = (v: HTMLVideoElement | null): v is HTMLVideoElement => !!v && v.readyState >= 2 && v.videoWidth > 0;
+
+  // ── 콘티(아직 그리지 않은 장면) ──────────────────────
+
+  /** 먹 한 획 — 마디 진행만큼 그어지고 박마다 점이 찍혀 박 느낌을 본다 */
+  function barStroke(c: Ctx, t: number, color: string) {
+    const p = clamp(beat.pos(t) / 4 - Math.floor(beat.pos(t) / 4));
+    const x0 = 140;
+    const x1 = W - 140;
+    const y = H * 0.52;
+    c.save();
+    c.strokeStyle = color;
+    c.fillStyle = color;
+    c.globalAlpha = 0.45;
+    c.lineCap = 'round';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(x0, y);
+    c.lineTo(x0 + (x1 - x0) * p, y + Math.sin(p * 5) * 6);
+    c.stroke();
+    for (let i = 0; i < 4; i++) {
+      if (p * 4 < i) break;
+      c.beginPath();
+      c.arc(x0 + ((x1 - x0) * i) / 4, y - 18, i === 0 ? 7 : 4, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function storyboard(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
+    const { def, index } = span;
+    const tone = TONE[def.tone];
+    c.fillStyle = tone.bg;
+    c.fillRect(0, 0, W, H);
+    barStroke(c, t, tone.accent);
+    // 원본 영상이 들어가는 장면은 그 자리를 미리 보여 준다
+    if (def.tech.includes('영상')) {
+      const w = 420;
+      const h = 300;
+      const x = W / 2 - w / 2;
+      const y = 170;
+      if (!sheets.footage(c, video, x, y, w, h)) {
+        c.fillStyle = 'rgba(0,0,0,0.15)';
+        c.fillRect(x, y, w, h);
+      }
+      c.strokeStyle = tone.accent;
+      c.lineWidth = 2;
+      c.strokeRect(x, y, w, h);
+    }
+    c.fillStyle = tone.text;
+    c.textBaseline = 'top';
+    setFont(c, 64, fonts.ui, 800);
+    c.globalAlpha = 0.4;
+    c.fillText(String(index).padStart(2, '0'), 52, 40);
+    c.globalAlpha = 1;
+    setFont(c, 22, fonts.ui, 700);
+    wrap(c, def.what, 148, 46, W - 360, 30, 2);
+    setFont(c, 17, fonts.ui, 500);
+    c.globalAlpha = 0.75;
+    c.fillText(`${def.shot}  ·  ${def.tech.join(' + ')}  ·  ${def.tone}  ·  ${def.id}`, 148, 112, W - 360);
+    c.globalAlpha = 1;
+    beatMark(c, t, tone.text);
+  }
+
+  /** 긴 설명을 maxLines 줄까지 접어 쓴다 */
+  function wrap(c: Ctx, text: string, x: number, y: number, maxW: number, lh: number, maxLines: number) {
+    const words = text.split(' ');
+    let line = '';
+    let n = 0;
+    for (const w of words) {
+      const next = line ? `${line} ${w}` : w;
+      if (c.measureText(next).width > maxW && line) {
+        c.fillText(line, x, y + n * lh, maxW);
+        n++;
+        line = w;
+        if (n >= maxLines - 1) {
+          line = words.slice(words.indexOf(w)).join(' ');
+          break;
+        }
+      } else line = next;
+    }
+    c.fillText(line, x, y + n * lh, maxW);
+  }
+
+  /** 오른쪽 위 마디·박 */
+  function beatMark(c: Ctx, t: number, color: string) {
+    const idx = beat.index(t);
+    const inBar = ((idx % 4) + 4) % 4;
+    c.save();
+    c.fillStyle = color;
+    c.textBaseline = 'top';
+    c.textAlign = 'right';
+    setFont(c, 17, fonts.ui, 600);
+    c.globalAlpha = 0.8;
+    c.fillText(`마디 ${Math.floor(idx / 4)} · 박 ${inBar + 1}`, W - 84, 48);
+    c.globalAlpha = 0.3 + 0.7 * beat.pulse(t, 5);
+    c.beginPath();
+    c.arc(W - 58, 58, inBar === 0 ? 12 : 6, 0, TAU);
+    c.fill();
+    c.restore();
+  }
+
+  /** 확인된 그림 위의 작은 장면 표시 — 번호·설명, 제작 때 더 얹을 것 */
+  function drawnLabel(c: Ctx, span: SceneSpan, t: number) {
+    const { def, index } = span;
+    c.save();
+    c.textBaseline = 'top';
+    setFont(c, 14, fonts.ui, 600);
+    const head = `${String(index).padStart(2, '0')}  ${def.what}`;
+    const todo = def.todo ? `＋ 제작 때: ${def.todo}` : '';
+    const w = Math.min(W - 260, Math.max(c.measureText(head).width, todo ? c.measureText(todo).width : 0) + 20);
+    c.fillStyle = 'rgba(20,18,18,0.5)';
+    c.fillRect(12, 12, w, todo ? 46 : 26);
+    c.fillStyle = '#fff';
+    c.fillText(head, 22, 18, w - 20);
+    if (todo) {
+      c.fillStyle = '#f7c9d6';
+      c.fillText(todo, 22, 38, w - 20);
+    }
+    c.restore();
+    c.save();
+    c.fillStyle = 'rgba(20,18,18,0.5)';
+    c.fillRect(W - 220, 34, 196, 46);
+    c.restore();
+    beatMark(c, t, '#ffffff');
+  }
+
+  // ── 가사 ────────────────────────────────────────────
+
+  /** 아래 가운데 자막 — 덩어리가 순서대로 스며 나옴. 장면 바탕에 맞춘 글자색 + 부드러운 테 */
+  function caption(c: Ctx, t: number, line: MvLyricLine, tone: (typeof TONE)[Tone]) {
+    const shown = chunksShown(line, t);
+    const full = line.ja.map((j) => j.text).join(' ');
+    const out = clamp((line.end + 0.3 - t) / 0.3);
+    c.save();
+    const size = fitSize(c, full, fonts.lyric, 36, 1000, 700);
+    setFont(c, size, fonts.lyric, 700);
+    c.textBaseline = 'alphabetic';
+    c.lineJoin = 'round';
+    let x = W / 2 - c.measureText(full).width / 2;
+    for (let i = 0; i < line.ja.length; i++) {
+      const ch = line.ja[i];
+      const text = i < line.ja.length - 1 ? `${ch.text} ` : ch.text;
+      const w = c.measureText(text).width;
+      if (i < shown) {
+        const k = clamp((t - ch.t) / 0.3);
+        c.globalAlpha = out * k;
+        c.lineWidth = 7;
+        c.strokeStyle = tone.halo;
+        c.strokeText(text, x, 660);
+        c.fillStyle = tone.text;
+        c.fillText(text, x, 660);
+      }
+      x += w;
+    }
+    c.restore();
+  }
+
+  // ── 메인 ────────────────────────────────────────────
+
+  return {
+    setLyrics(next) {
+      lines = next;
+      derive();
+    },
+    setCues(next) {
+      C = { ...C, ...next };
+      derive();
+    },
+    scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    render(main, frame) {
+      const s = main.canvas.width / W;
+      const reset = (c: Ctx) => {
+        c.setTransform(s, 0, 0, s, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+        c.shadowBlur = 0;
+        c.shadowColor = 'transparent';
+        c.filter = 'none';
+        c.setLineDash([]);
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+      };
+      reset(main);
+
+      const t = frame.t;
+      sheets.ensure(main);
+      if (t === null) {
+        sheets.poster(main);
+        return;
+      }
+      const video = footageReady(frame.footage) ? frame.footage : null;
+      const span = sceneAt(t);
+      main.save();
+      main.beginPath();
+      main.rect(0, 0, W, H);
+      main.clip();
+      if (span.def.drawn === 'spring') sheets.spring(main, t, video);
+      else if (span.def.drawn === 'chorus2') sheets.chorus2(main, t);
+      else storyboard(main, span, t, video);
+      main.restore();
+      reset(main);
+
+      // 그린 장면의 바탕(종이·분홍 하늘)은 밝다 — 자막은 그 장면 바탕색 규칙을 따른다
+      const line = lineAt(lines, t);
+      if (line) caption(main, t, line, TONE[span.def.tone]);
+      if (span.def.drawn) drawnLabel(main, span, t);
+
+      // 시작/끝 페이드 — 한지로 열고 닫는다
+      main.setTransform(1, 0, 0, 1, 0, 0);
+      const fade = Math.max(1 - clamp(t / 0.3), clamp((t - C.outro) / 1.5));
+      if (fade > 0) {
+        main.globalAlpha = fade;
+        main.fillStyle = COL.paper;
+        main.fillRect(0, 0, main.canvas.width, main.canvas.height);
+      }
+      main.globalAlpha = 1;
+    },
+  };
+}
