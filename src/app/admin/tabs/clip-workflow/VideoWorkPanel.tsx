@@ -229,7 +229,8 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
       sungDate: video.date,
       startTime: Math.round(it.startTimeSeconds),
       endTime: it.endTimeSeconds != null ? Math.round(it.endTimeSeconds) : undefined,
-      description: it.customDescription || `${it.commentAuthor}님의 댓글로부터 생성되었습니다`,
+      description: it.customDescription,
+      source: { kind: 'timeline', commentAuthor: it.commentAuthor.trim() || undefined, timelineItemId: it.id, timelinePlatform: it.platform },
       isVerified: it.isTimeVerified, // 검증 상태 항목은 검증된 클립으로 생성
     }));
     setCreating(true);

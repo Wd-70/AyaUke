@@ -197,7 +197,8 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
           key={`memo-${item.id}`}
           defaultValue={item.customDescription || ""}
           onBlur={(e) => { const v = e.target.value.trim(); if (v !== (item.customDescription || '')) savePatch({ customDescription: v }, { customDescription: v || undefined }); }}
-          placeholder={`${item.commentAuthor}님의 댓글로부터 생성되었습니다 (메모 직접 입력 가능)`}
+          placeholder="클립에 남길 메모를 입력해 주세요"
+          maxLength={500}
           className="min-h-11 lg:min-h-0 w-full mt-2 text-base lg:text-xs rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
         />
         {mobile && <div className="mt-3 space-y-2">

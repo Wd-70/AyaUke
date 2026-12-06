@@ -1,5 +1,7 @@
 /** 플레이어 큐에서 다루는 재생 단위 (SongVideo 클립에서 파생된 표시/재생 DTO). */
-export interface PlayerClip {
+import type { ClipSourceFields } from '@/shared/utils/clip-source.mjs';
+
+export interface PlayerClip extends ClipSourceFields {
   clipId: string;
   title: string;
   artist: string;
@@ -9,7 +11,6 @@ export interface PlayerClip {
   endTime?: number | null;
   thumbnailUrl?: string;
   sungDate?: string;
-  description?: string;
   /** 원본 영상이 사라진 경우 — 큐에서 제외 */
   sourceUnavailable?: boolean;
 }
@@ -35,6 +36,7 @@ export function toPlayerClip(raw: unknown): PlayerClip | null {
     thumbnailUrl: (c.thumbnailUrl as string) || undefined,
     sungDate: (c.sungDate as string) || undefined,
     description: (c.description as string) || undefined,
+    source: c.source as ClipSourceFields['source'],
   };
 }
 

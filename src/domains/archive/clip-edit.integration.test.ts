@@ -128,6 +128,20 @@ describe('unplayable source', () => {
 });
 
 describe('clip update', () => {
+  it('moves legacy attribution out of the stored note and keeps it on later edits', async () => {
+    const clips = mongoose.connection.db!.collection('songvideos');
+    await clips.updateOne({ _id: ids.c1 }, { $set: { description: '@팬님의 댓글로부터 생성되었습니다\n앵콜' } });
+    const source = { kind: 'timeline', commentAuthor: '@팬' };
+    await updateClip(String(ids.c1), { startTime: 605 }, owner);
+    expect(await clipDoc(ids.c1)).toMatchObject({ description: '앵콜', source });
+
+    await updateClip(String(ids.c1), { description: '생일 방송\n앵콜' }, owner);
+    expect(await clipDoc(ids.c1)).toMatchObject({ description: '생일 방송\n앵콜', source });
+
+    await updateClip(String(ids.c1), { description: '' }, owner);
+    expect(await clipDoc(ids.c1)).toMatchObject({ description: '', source });
+  });
+
   it('keeps the video address for managers and checks the range', async () => {
     await expect(updateClip(String(ids.c1), { videoUrl: 'https://www.youtube.com/watch?v=abcdefghijk' }, owner)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(updateClip(String(ids.c1), { startTime: 900 }, owner)).rejects.toMatchObject({ code: 'VALIDATION' });

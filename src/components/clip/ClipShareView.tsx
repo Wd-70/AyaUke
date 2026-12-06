@@ -12,6 +12,8 @@ import {
   ArrowTopRightOnSquareIcon,
   MusicalNoteIcon,
 } from '@heroicons/react/24/outline';
+import { ClipSourceDetails } from './ClipSourceDetails';
+import { clipNoteOf } from '@/shared/utils/clip-source.mjs';
 import { buildSourceUrl } from '@/shared/utils/video-url';
 import ClipPlayer from './range/ResolvedClipPlayer';
 import ClipRangeButton from './range/ClipRangeButton';
@@ -86,7 +88,7 @@ export default function ClipShareView({
               posterDate={clip.sungDateLabel ?? undefined}
               posterAddedBy={clip.uploaderName}
               posterThumbnail={clip.thumbnailUrl ?? undefined}
-              posterDescription={clip.description ?? undefined}
+              posterDescription={clipNoteOf(clip)}
               trackPlayClipId={clip.id}
               className="w-full"
             />
@@ -125,11 +127,7 @@ export default function ClipShareView({
           </h1>
           <p className="mt-2 text-lg text-light-text/60 dark:text-dark-text/60">{clip.artist}</p>
 
-          {clip.description && (
-            <p className="mx-auto mt-4 max-w-xl whitespace-pre-line text-sm leading-relaxed text-light-text/55 dark:text-dark-text/55">
-              {clip.description}
-            </p>
-          )}
+          <ClipSourceDetails clip={clip} detailed className="mx-auto mt-4 max-w-xl space-y-1 text-sm leading-relaxed text-light-text/60 dark:text-dark-text/60" />
 
           {/* 액션 */}
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">

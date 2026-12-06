@@ -16,6 +16,8 @@ import {
   NoSymbolIcon,
 } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
+import { ClipSourceDetails } from '@/components/clip/ClipSourceDetails';
+import { clipNoteOf, clipSourceDescription, clipSourceOf } from '@/shared/utils/clip-source.mjs';
 import ClipPlayer from "@/components/clip/ClipPlayer";
 import EditVideoPlayer from "@/components/clip/edit/EditVideoPlayer";
 import MoveClipDialog from "@/components/clip/edit/MoveClipDialog";
@@ -62,13 +64,14 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
     sungDate: kstDay(clip.sungDate) || "",
     startTime: clip.startTime || 0,
     endTime: clip.endTime ?? null,
-    description: clip.description || "",
+    description: clipNoteOf(clip) ?? "",
   }));
 
   // 표시/재생용 클립. 저장 성공 시 이 로컬 상태를 직접 갱신해 즉시 새 값으로 보인다.
   // 동기화는 '다른 클립으로 바뀔 때'(clip._id 변경)만 한다 — 같은 클립의 refetch가
   // (복제 지연으로) 옛 값을 줘도 방금 저장한 값이 되돌아가지 않도록.
   const [displayClip, setDisplayClip] = useState(clip);
+  const attribution = clipSourceDescription(clipSourceOf(displayClip));
   useEffect(() => {
     setDisplayClip(clip);
   }, [clip._id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +92,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
       sungDate: kstDay(clip.sungDate) || "",
       startTime: clip.startTime || 0,
       endTime: clip.endTime ?? null,
-      description: clip.description || "",
+      description: clipNoteOf(clip) ?? "",
     });
   }, [clip._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -121,8 +124,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
           },
         }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || "저장 실패");
       const result = await res.json();
+      if (!res.ok) throw new Error(result.error?.message || result.error || "저장 실패");
 
       // 날짜 변경은 별도 라우트(PATCH admin/clips는 sungDate 미지원)
       if (editData.sungDate && editData.sungDate !== kstDay(clip.sungDate)) {
@@ -224,6 +227,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             key={`view-${displayClip._id}-${displayClip.startTime ?? 0}-${displayClip.endTime ?? "end"}`}
             platform={displayClip.platform || "youtube"}
             videoId={displayClip.videoId}
+            posterDescription={clipNoteOf(displayClip)}
             startTime={displayClip.startTime || 0}
             endTime={displayClip.endTime}
             extendedControls
@@ -259,9 +263,9 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               </div>
               <div className="text-xs">
                 {kstDay(clip.sungDate)} · 등록자 {clip.addedByName}
-                {clip.description && <span className="ml-2 italic">&ldquo;{clip.description}&rdquo;</span>}
               </div>
             </div>
+            <ClipSourceDetails clip={displayClip} detailed className="mt-1 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
             <div className="flex items-center gap-2 flex-wrap">
               <ClipVerifyButton verified={verify.verified} onToggle={verify.toggle} isPending={verify.isPending || publishing} />
               <button
@@ -338,7 +342,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-light-text/60 dark:text-dark-text/60 mb-1">설명</label>
+              <label className="block text-xs font-medium text-light-text/60 dark:text-dark-text/60 mb-1">메모</label>
+              {attribution && <p className="mb-1 text-xs text-light-text/60 dark:text-dark-text/60">{attribution}</p>}
               <textarea
                 rows={2}
                 value={editData.description}

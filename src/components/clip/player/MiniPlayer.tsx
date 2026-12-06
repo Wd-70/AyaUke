@@ -1,5 +1,8 @@
 'use client';
 
+import { ClipSourceDetails } from '../ClipSourceDetails';
+import { clipNoteOf } from '@/shared/utils/clip-source.mjs';
+
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PlayIcon,
@@ -392,6 +395,7 @@ export default function MiniPlayer() {
                 </span>
               )}
             </div>
+            <ClipSourceDetails clip={current} className="mt-1 max-h-24 space-y-0.5 overflow-y-auto text-xs text-light-text/65 dark:text-dark-text/65" />
             {!bgSupported && (
               <button
                 onClick={() => setYtInfoOpen(true)}
@@ -548,7 +552,7 @@ export default function MiniPlayer() {
             mediaMeta={mediaMeta}
             posterThumbnail={current.thumbnailUrl ?? undefined}
             posterDate={fmtDate(current.sungDate)}
-            posterDescription={current.description ?? undefined}
+            posterDescription={clipNoteOf(current)}
             trackPlayClipId={current.clipId}
             hideChrome={!isExpanded}
             compact={isExpanded && videoCompact && !radioOn}

@@ -9,6 +9,7 @@ import { withApi, ok } from '@/shared/api/handler'
 import { ForbiddenError } from '@/shared/api/errors'
 import SongVideo from '@/domains/archive/schemas/song-video.schema'
 import { parseVideoUrl } from '@/shared/utils/video-url'
+import { actorFrom, updateClip } from '@/domains/archive/clip-edit.service'
 import * as clipService from '@/domains/archive/clip.service'
 
 function assertClipsAdmin(session: Session | null) {
@@ -83,122 +84,117 @@ export const GET = withApi({ schema: GetQuery, auth: 'user' }, async ({ input, s
   }
 })
 
-// PATCH: 클립 부분 업데이트 (노래책 LiveClipManager의 bulkUpdateDuration 등이 사용)
-export async function PATCH(request: Request) {
-  try {
-    const session = await getServerSession(authOptions)
-    if (!session || !canManageClips(session.user)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
+const PatchBody = z.object({
+  clipId: z.string().min(1),
+  action: z.enum(['verify', 'unverify', 'updateTimes', 'updateDescription', 'updateUrl', 'updateClip', 'bulkUpdateDuration']),
+  data: z.object({
+    startTime: z.number().optional(),
+    endTime: z.number().nullable().optional(),
+    description: z.string().max(500).optional(),
+    videoUrl: z.string().optional(),
+    songId: z.string().optional(),
+    duration: z.number().optional(),
+    excludeVideoId: z.string().optional(),
+  }).default({}),
+})
 
-    await connectToDatabase()
-
-    const { clipId, action, data } = await request.json()
-
-    if (!clipId || !action) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
-    }
-
-    let updateData: Record<string, unknown> = {}
-
-    switch (action) {
-      case 'verify':
-        updateData = {
-          isVerified: true,
-          verifiedBy: session.user.userId,
-          verifiedAt: new Date()
-        }
-        break
-      case 'unverify':
-        updateData = {
-          isVerified: false,
-          verifiedBy: null,
-          verifiedAt: null
-        }
-        break
-      case 'updateTimes':
-        if (data.startTime !== undefined) updateData.startTime = data.startTime
-        if (data.endTime !== undefined) updateData.endTime = data.endTime
-        break
-      case 'updateDescription':
-        updateData.description = data.description
-        break
-      case 'updateUrl':
-      case 'updateClip': {
-        if (action === 'updateUrl' && !data.videoUrl) {
-          return NextResponse.json({ error: 'videoUrl is required' }, { status: 400 })
-        }
-
-        if (data.videoUrl) {
-          // 영상 URL 검증 (유튜브/치지직)
-          const videoData = parseVideoUrl(data.videoUrl)
-          if (!videoData) {
-            return NextResponse.json({ error: '올바른 유튜브 또는 치지직 다시보기 URL이 아닙니다.' }, { status: 400 })
-          }
-          updateData.videoUrl = data.videoUrl
-          updateData.platform = videoData.platform
-          updateData.videoId = videoData.videoId
-          if (videoData.thumbnailUrl) updateData.thumbnailUrl = videoData.thumbnailUrl
-        }
-
-        if (action === 'updateClip') {
-          if (data.startTime !== undefined) updateData.startTime = data.startTime
-          if (data.endTime !== undefined) updateData.endTime = data.endTime
-          if (data.description !== undefined) updateData.description = data.description
-        }
-        break
-      }
-      case 'bulkUpdateDuration': {
-        // 같은 곡의 모든 클립에 길이 일괄 적용 (노래책 편집 UI에서 사용)
-        const { songId, duration, excludeVideoId } = data
-
-        if (!songId || !duration || duration <= 0) {
-          return NextResponse.json(
-            { error: 'songId와 올바른 duration이 필요합니다.' },
-            { status: 400 }
-          )
-        }
-
-        const clipsToUpdate = await SongVideo.find({
-          songId,
-          isVerified: { $ne: true },
-          ...(excludeVideoId && { _id: { $ne: excludeVideoId } })
-        }).select('startTime').lean()
-
-        if (clipsToUpdate.length === 0) {
-          return NextResponse.json({ success: true, message: '업데이트할 클립이 없습니다.', updatedCount: 0 })
-        }
-
-        let updatedCount = 0
-        for (const clip of clipsToUpdate) {
-          const updated = await SongVideo.findOneAndUpdate(
-            { _id: clip._id, startTime: clip.startTime, isVerified: { $ne: true } },
-            { $set: { endTime: (clip.startTime || 0) + duration } }, { new: true, runValidators: true })
-          if (updated) updatedCount++
-        }
-
-        return NextResponse.json({
-          success: true,
-          message: `${updatedCount}개의 클립에 길이가 적용되었습니다.`,
-          updatedCount
-        })
-      }
-      default:
-        return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
-    }
-
-    const updatedClip = await SongVideo.findByIdAndUpdate(clipId, updateData, { new: true }).lean()
-
-    if (!updatedClip) {
-      return NextResponse.json({ error: 'Clip not found' }, { status: 404 })
-    }
-
-    return NextResponse.json({ success: true, clip: updatedClip })
-  } catch (error) {
-    console.error('Clips update error:', error)
-    return NextResponse.json({ error: 'Failed to update clip' }, { status: 500 })
+// PATCH: 클립 부분 업데이트
+export const PATCH = withApi({ schema: PatchBody, auth: 'user' }, async ({ input: { clipId, action, data }, session }) => {
+  assertClipsAdmin(session)
+  if (action === 'updateDescription' || action === 'updateClip') {
+    const { description, startTime, endTime, videoUrl } = data
+    const patch = action === 'updateDescription' ? { description } : { description, startTime, endTime, videoUrl }
+    const clip = await updateClip(clipId, patch, actorFrom(session!.user))
+    return NextResponse.json({ success: true, clip })
   }
-}
+
+  let updateData: Record<string, unknown> = {}
+
+  switch (action) {
+    case 'verify':
+      updateData = {
+        isVerified: true,
+        verifiedBy: session!.user.userId,
+        verifiedAt: new Date()
+      }
+      break
+    case 'unverify':
+      updateData = {
+        isVerified: false,
+        verifiedBy: null,
+        verifiedAt: null
+      }
+      break
+    case 'updateTimes':
+      if (data.startTime !== undefined) updateData.startTime = data.startTime
+      if (data.endTime !== undefined) updateData.endTime = data.endTime
+      break
+    case 'updateUrl': {
+      if (!data.videoUrl) {
+        return NextResponse.json({ error: 'videoUrl is required' }, { status: 400 })
+      }
+
+      if (data.videoUrl) {
+        // 영상 URL 검증 (유튜브/치지직)
+        const videoData = parseVideoUrl(data.videoUrl)
+        if (!videoData) {
+          return NextResponse.json({ error: '올바른 유튜브 또는 치지직 다시보기 URL이 아닙니다.' }, { status: 400 })
+        }
+        updateData.videoUrl = data.videoUrl
+        updateData.platform = videoData.platform
+        updateData.videoId = videoData.videoId
+        if (videoData.thumbnailUrl) updateData.thumbnailUrl = videoData.thumbnailUrl
+      }
+
+      break
+    }
+    case 'bulkUpdateDuration': {
+      // 같은 곡의 모든 클립에 길이 일괄 적용 (노래책 편집 UI에서 사용)
+      const { songId, duration, excludeVideoId } = data
+
+      if (!songId || !duration || duration <= 0) {
+        return NextResponse.json(
+          { error: 'songId와 올바른 duration이 필요합니다.' },
+          { status: 400 }
+        )
+      }
+
+      const clipsToUpdate = await SongVideo.find({
+        songId,
+        isVerified: { $ne: true },
+        ...(excludeVideoId && { _id: { $ne: excludeVideoId } })
+      }).select('startTime').lean()
+
+      if (clipsToUpdate.length === 0) {
+        return NextResponse.json({ success: true, message: '업데이트할 클립이 없습니다.', updatedCount: 0 })
+      }
+
+      let updatedCount = 0
+      for (const clip of clipsToUpdate) {
+        const updated = await SongVideo.findOneAndUpdate(
+          { _id: clip._id, startTime: clip.startTime, isVerified: { $ne: true } },
+          { $set: { endTime: (clip.startTime || 0) + duration } }, { new: true, runValidators: true })
+        if (updated) updatedCount++
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `${updatedCount}개의 클립에 길이가 적용되었습니다.`,
+        updatedCount
+      })
+    }
+    default:
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+  }
+
+  const updatedClip = await SongVideo.findByIdAndUpdate(clipId, updateData, { new: true }).lean()
+
+  if (!updatedClip) {
+    return NextResponse.json({ error: 'Clip not found' }, { status: 404 })
+  }
+
+  return NextResponse.json({ success: true, clip: updatedClip })
+})
 
 export async function DELETE(request: Request) {
   try {
