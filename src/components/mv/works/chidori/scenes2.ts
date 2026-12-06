@@ -3,7 +3,7 @@ import { TAU, clamp, easeOutCubic, hash, lerp, setFont, smooth } from '../../eng
 import { pencil } from '../../paint';
 import { aya } from './figure';
 import { backdrop, plover, windStreaks } from './fx';
-import { COL, type Ctx, H, type Kit, type SceneFn, W, cam, chunkT, span01 } from './kit';
+import { COL, type Ctx, H, type Kit, type SceneFn, W, blitLayer, cam, chunkT, screenLayer, span01 } from './kit';
 import { type Pose, runPose, walkPose } from '../odo/pose';
 
 /** 바람을 맞으며 서서 고개를 든 자세 — 팔은 몸에서 살짝 떨어져 바람을 받는다 */
@@ -19,6 +19,9 @@ const FACE_WIND: Pose = {
 };
 
 export function scenes2(kit: Kit): Record<string, SceneFn> {
+  const hazeLayer = screenLayer();
+  /** 아지랑이용 — 영상 한 프레임을 화면 해상도 그대로 옮겨 둘 캔버스(얇은 띠를 영상에서 바로 여러 번 자르지 않으려고) */
+  let hazeFrame: HTMLCanvasElement | null = null;
   return {
     /** 8 「風が私を呼んでいる」 — 파란 하늘을 올려다보는 구도, 바람에 머리카락·스카프·치마가 한쪽으로 */
     windCalls(c: Ctx, f) {
@@ -121,19 +124,44 @@ export function scenes2(kit: Kit): Record<string, SceneFn> {
       const bh = 520;
       const bx = (W - bw) / 2;
       const by = 70;
+      // 띠를 2px로 잘게 나눠 어긋남이 매끈한 물결로 이어지게(계단 없이), 가장자리는 둥글게 흐려 지운다
       const src = kit.footageSrc(video, bw / bh, 1.05);
       if (video && src) {
         const [sx, sy, sw, sh] = src;
-        const strips = 64;
+        const ds = Math.max(1, c.getTransform().a); // 화면 배율(논리 1px = 실제 ds px)
+        const fw = Math.round(bw * ds);
+        const fh = Math.round(bh * ds);
+        if (!hazeFrame || hazeFrame.width !== fw || hazeFrame.height !== fh) {
+          hazeFrame = document.createElement('canvas');
+          hazeFrame.width = fw;
+          hazeFrame.height = fh;
+        }
+        hazeFrame.getContext('2d')!.drawImage(video, sx, sy, sw, sh, 0, 0, fw, fh);
+        const [hcv, hg] = hazeLayer(c);
+        const strips = Math.round(bh / 2);
         for (let i = 0; i < strips; i++) {
           const v = i / strips;
           const amp = 3 + 12 * v * v;
           const off = Math.sin(t * 5.5 + v * 26) * amp + Math.sin(t * 3.1 + v * 11) * amp * 0.5;
-          c.drawImage(video, sx, sy + sh * v, sw, sh / strips + 0.5, bx + off, by + bh * v, bw, bh / strips + 0.5);
+          // 띠 높이를 살짝 겹쳐(+0.6px) 이음매가 비치지 않게
+          hg.drawImage(hazeFrame, 0, (fh * i) / strips, fw, fh / strips + ds * 0.6, bx + off, by + bh * v, bw, bh / strips + 0.6);
         }
+        hg.globalCompositeOperation = 'destination-in';
+        hg.save();
+        hg.translate(W / 2, by + bh / 2);
+        hg.scale(bw / 2, bh / 2);
+        const soft = hg.createRadialGradient(0, 0, 0, 0, 0, 1);
+        soft.addColorStop(0, 'rgba(0,0,0,1)');
+        soft.addColorStop(0.55, 'rgba(0,0,0,1)');
+        soft.addColorStop(0.85, 'rgba(0,0,0,0.5)');
+        soft.addColorStop(1, 'rgba(0,0,0,0)');
+        hg.fillStyle = soft;
+        hg.fillRect(-1.2, -1.2, 2.4, 2.4);
+        hg.restore();
+        blitLayer(c, hcv);
       }
       // 가장자리는 하얗게 바래 들어간다(사각 테두리 없이)
-      const edge = c.createRadialGradient(W / 2, by + bh * 0.45, 180, W / 2, by + bh * 0.45, 520);
+      const edge = c.createRadialGradient(W / 2, by + bh * 0.45, 280, W / 2, by + bh * 0.45, 600);
       edge.addColorStop(0, 'rgba(251,250,246,0)');
       edge.addColorStop(1, 'rgba(251,250,246,1)');
       c.fillStyle = edge;
