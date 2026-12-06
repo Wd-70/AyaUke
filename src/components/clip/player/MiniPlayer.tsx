@@ -96,6 +96,7 @@ export default function MiniPlayer() {
     hasNext,
     hasPrev,
     playNonce,
+    startPosition,
     next,
     prev,
     playAt,
@@ -540,6 +541,7 @@ export default function MiniPlayer() {
             startTime={current.startTime}
             endTime={current.endTime}
             autoplay={hasInteracted}
+            initialPlayback={startPosition == null ? null : { position: startPosition, play: true }}
             onEnded={handleEnded}
             onPlayingChange={reportPlaying}
             onNearEnd={warmUpcoming}

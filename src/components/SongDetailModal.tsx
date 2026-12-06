@@ -1,7 +1,7 @@
 "use client";
 import { hasPermission, Permission } from "@/lib/permissions";
 
-import { useState, useEffect, useCallback, useRef, useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, type Dispatch, type Ref, type ReactNode, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { DUR, EASE_IN, EASE_OUT, SPRING_SHEET, SPRING_SNAPPY } from "@/shared/motion/tokens";
@@ -49,6 +49,7 @@ interface SongDetailModalProps {
   song: Song;
   isExpanded: boolean;
   onClose: () => void;
+  continueClipRef?: Ref<() => void>;
   isMobileScreen: boolean;
   songVideos: SongVideo[];
   setSongVideos: Dispatch<SetStateAction<SongVideo[]>>;
@@ -63,6 +64,7 @@ export default function SongDetailModal({
   song,
   isExpanded,
   onClose,
+  continueClipRef,
   isMobileScreen,
   songVideos,
   setSongVideos,
@@ -753,6 +755,7 @@ export default function SongDetailModal({
                           loadSongVideos={loadSongVideos}
                           onEditingStateChange={handleClipEditingChange}
                           onLargeViewChange={registerClipLargeView}
+                          continueClipRef={continueClipRef}
                         />
                       </div>
                     )}
