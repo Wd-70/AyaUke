@@ -42,5 +42,13 @@
     "clips": [
       { "shareId": "hHg1Ut4Sa1wv", "startTime": 29032, "endTime": 29283, "note": "기준 클립 (2026.09.08) — 솔로, 아바타를 크게 확대한 방송, 등나무 카페 배경, 왼쪽 채팅" }
     ]
+  },
+  "68610d2f042fb27d045424f5": {
+    "title": "만개화",
+    "duration": 247,
+    "draft": true,
+    "clips": [
+      { "shareId": "HbQj46qqQmqA", "startTime": 9482, "endTime": 9729, "note": "기준 클립 (2026.08.14) — 솔로, 아바타를 크게 확대한 방송, 등나무 카페 배경, 왼쪽 꽃 테두리 채팅·오른쪽 위 후원 알림" }
+    ]
   }
 }

@@ -17,4 +17,7 @@ export const TIMING_FILES: Record<string, { lyrics: string; cues?: string }> = {
     lyrics: 'src/components/mv/works/chidori/lyrics.json',
     cues: 'src/components/mv/works/chidori/cues.json',
   },
+  '68610d2f042fb27d045424f5': {
+    lyrics: 'src/components/mv/works/mangaehwa/lyrics.json',
+  },
 };
