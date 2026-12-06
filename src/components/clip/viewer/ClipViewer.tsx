@@ -102,8 +102,10 @@ export default function ClipViewer({
       if (!['ArrowUp', 'ArrowDown', ' '].includes(event.key)) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.isContentEditable || target?.closest('input, textarea, select, [role="textbox"]')) return;
-      // 버튼·링크에 포커스가 있으면 Space는 그 버튼을 누르는 키다(키보드 사용자)
-      if (event.key === ' ' && target?.closest('button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="menuitem"]')) return;
+      // 목록 밖 버튼·링크에 포커스가 있으면 Space는 그 버튼을 누르는 키다(키보드 사용자).
+      // 목록 행에서는 Space가 재생/정지다.
+      if (event.key === ' ' && !list.current?.contains(target)
+        && target?.closest('button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="menuitem"]')) return;
       const base = root.current?.closest('[data-song-sheet]') ?? root.current;
       if (document.fullscreenElement || hasOverlayAbove(base)) return;
       event.preventDefault();
