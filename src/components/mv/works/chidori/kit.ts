@@ -39,8 +39,8 @@ export const TONE: Record<Tone, { bg: string; accent: string; text: string; halo
   room: { bg: COL.room, accent: COL.paper, text: '#f6f2ea', halo: 'rgba(16,15,20,0.7)' },
 };
 
-/** 이 방송(2026.09.08)의 아바타 자리 — 아바타를 크게 확대한 방송, 왼쪽에 채팅(~0.21) */
-export const DEFAULT_FOOTAGE: MvFootageRegion = { x: 0.22, w: 0.68, faceX: 0.47, faceY: 0.42 };
+/** 이 방송(2026.09.08)의 아바타 자리 — 아바타를 크게 확대한 방송. 왼쪽 채팅창은 이모티콘이 ~0.28, 꽃 장식 틀이 ~0.32까지 와서 0.33부터 자른다(오른쪽 끝은 배경뿐) */
+export const DEFAULT_FOOTAGE: MvFootageRegion = { x: 0.33, w: 0.67, faceX: 0.47, faceY: 0.42 };
 
 export interface SceneFrame {
   t: number;
