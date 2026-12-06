@@ -1,0 +1,69 @@
+
+import { CheckBadgeIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
+import type { SongVideo } from '@/types';
+import AddClipToPlaylistButton from '../AddClipToPlaylistButton';
+import ClipLikeButton from '../ClipLikeButton';
+import ClipReportButton from '../ClipReportButton';
+import ClipShareButton from '../ClipShareButton';
+import ClipSourceLink from '../ClipSourceLink';
+import ClipRangeButton from '../range/ClipRangeButton';
+import { clipDate, clipLength, getClipNote } from './clip-viewer-utils';
+
+const chip = 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-light-primary/15 dark:hover:bg-dark-primary/20';
+
+export default function NowPlaying({ video, streamTitle, rangeSessionId, onEdit, onDelete, deleting }: {
+  video: SongVideo;
+  streamTitle: string | null;
+  rangeSessionId: string;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  deleting: boolean;
+}) {
+  const length = clipLength(video);
+  const note = getClipNote(video);
+
+  return (
+    <section aria-label="지금 재생" className="flex min-h-0 min-w-0 flex-col text-light-text dark:text-dark-text">
+      <div className="min-h-0 overflow-y-auto" tabIndex={0}>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+          <span className="font-semibold">지금 재생</span>
+          <span>{clipDate(video)}</span>
+          {length && <span className="tabular-nums">{length}</span>}
+          {video.isVerified && (
+            <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+              <CheckBadgeIcon className="size-4" aria-hidden="true" /> 검증됨
+            </span>
+          )}
+          {video.addedByName && <span className="break-all text-light-text/60 dark:text-dark-text/60">등록 {video.addedByName}</span>}
+        </div>
+        {streamTitle && <p className="mt-1 break-words text-sm font-medium">{streamTitle}</p>}
+        {note && <p className="mt-1 whitespace-pre-line break-words text-xs text-light-text/70 dark:text-dark-text/70">{note}</p>}
+      </div>
+      <div role="group" aria-label="클립 도구" className="mt-1 flex max-w-full shrink-0 gap-0.5 overflow-x-auto md:flex-wrap">
+        {video._id && (
+          <>
+            <ClipLikeButton clipId={video._id} initialCount={video.likeCount ?? 0}
+              className={`${chip} after:content-['좋아요']`} />
+            <AddClipToPlaylistButton clipId={video._id} className={`${chip} after:content-['담기']`} />
+            <ClipShareButton clipId={video._id} shareId={video.shareId} title={video.title} size="lg" className={chip} />
+          </>
+        )}
+        <ClipSourceLink platform={video.platform ?? 'youtube'} videoId={video.videoId} startTime={video.startTime}
+          showLabel className={`${chip} [&>span]:!inline`} />
+        {video._id && (
+          <>
+            <ClipRangeButton clipId={video._id} sessionId={rangeSessionId} variant="compact" />
+            <ClipReportButton clipId={video._id} size="lg" className={chip} />
+          </>
+        )}
+        {onEdit && <button type="button" onClick={onEdit} aria-label="클립 수정" className={chip}>
+          <PencilIcon className="size-4" aria-hidden="true" /> 수정
+        </button>}
+        {onDelete && <button type="button" onClick={onDelete} disabled={deleting} aria-label="클립 삭제"
+          className={`${chip} text-red-600 disabled:opacity-50 dark:text-red-400`}>
+          <TrashIcon className="size-4" aria-hidden="true" /> {deleting ? '삭제 중' : '삭제'}
+        </button>}
+      </div>
+    </section>
+  );
+}

@@ -8,8 +8,8 @@ import path from 'node:path';
 
 // 노래책 클립 목록(LiveClipManager)과 편집기를 번들링하고 API·영상·주변 버튼만 대체한다. 서버·DB에 접근하지 않는다.
 const stubbed = [
-  'clip/range/ResolvedClipPlayer', 'clip/range/ClipRangeButton', 'clip/ClipLikeButton', 'clip/ClipShareButton',
-  'clip/ClipReportButton', 'clip/ClipSourceLink', 'clip/AddClipToPlaylistButton', 'components/video/ChzzkPlayer',
+  'ResolvedClipPlayer', 'ClipRangeButton', 'ClipLikeButton', 'ClipShareButton',
+  'ClipReportButton', 'ClipSourceLink', 'AddClipToPlaylistButton', 'ChzzkPlayer',
 ];
 
 describe('songbook clip editor', () => {
@@ -30,7 +30,7 @@ describe('songbook clip editor', () => {
           if (id === 'editor-fixture') return '\0editor-fixture.tsx';
           if (n === 'next-auth/react') return '\0mock-session';
           if (n.endsWith('hooks/useClipLikes')) return '\0mock-likes';
-          if (stubbed.some((s) => n.endsWith(s))) return '\0mock-null';
+          if (stubbed.some((s) => n.endsWith('/' + s))) return '\0mock-null';
         },
         load(id) {
           if (id === '\0mock-null') return 'export default function Stub() { return null; }';

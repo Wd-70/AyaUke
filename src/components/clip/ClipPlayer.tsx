@@ -62,6 +62,8 @@ export interface ClipPlayerProps {
   trackPlayClipId?: string;
   /** 재생/일시정지 상태 변화 통지 (미니플레이어 컨트롤 동기화용) */
   onPlayingChange?: (playing: boolean) => void;
+  /** 이미 조회한 원본 영상 제목을 시청 화면에도 표시한다. */
+  onVideoTitleChange?: (title: string | null) => void;
   /** 다음/이전 트랙 (제공 시 MediaSession 잠금화면 컨트롤에 연결) */
   onNext?: () => void;
   onPrev?: () => void;
@@ -173,6 +175,18 @@ interface PlayerAdapter {
   setMuted: (muted: boolean) => void;
 }
 
+interface YouTubeIframePlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number;
+  getDuration(): number;
+  setVolume(volume: number): void;
+  mute(): void;
+  unMute(): void;
+  destroy(): void;
+}
+
 // 유튜브 IFrame API 전역 — 이 파일의 loadYouTubeApi가 불러온다
 declare global {
   interface Window {
@@ -226,6 +240,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   posterDescription,
   trackPlayClipId,
   onPlayingChange,
+  onVideoTitleChange,
   onNext,
   onPrev,
   mediaMeta,
@@ -253,7 +268,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   const initialPlaybackRef = useRef(initialPlayback);
   initialPlaybackRef.current = initialPlayback;
   // facade에 보여줄 실제 영상 제목을 가볍게 lazy-load(스트림 없이). 받기 전엔 메모로 폴백.
-  const lazyTitle = useClipTitle(platform, videoId, !activated);
+  const lazyTitle = useClipTitle(platform, videoId, !activated || Boolean(onVideoTitleChange));
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const playbackErrorRef = useRef(onPlaybackError);
@@ -472,7 +487,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
     playIntentRef.current = shouldPlay;
 
     if (platform === "youtube") {
-      let player: any = null;
+      let player: YouTubeIframePlayer | null = null;
       let host: HTMLDivElement | null = null;
       loadYouTubeApi().then(() => {
         if (cancelled || !ytMountRef.current) return;
@@ -500,7 +515,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
             autoplay: shouldPlay ? 1 : 0,
           },
           events: {
-            onReady: (e: any) => {
+            onReady: (e: { target: YouTubeIframePlayer }) => {
               if (cancelled) return;
               adapterRef.current = {
                 play: () => e.target.playVideo(),
@@ -523,7 +538,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
               if (!shouldPlay) { adapterRef.current.pause(); setStarted(true); }
               setReady(true);
             },
-            onStateChange: (e: any) => {
+            onStateChange: (e: { data: number }) => {
               if (cancelled) return;
               const YT = window.YT;
               if (e.data === YT.PlayerState.PLAYING) {
@@ -879,6 +894,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       adapter.seekTo(startTime);
       setEnded(false);
       endedRef.current = false;
+      nearEndFiredRef.current = false;
       adapter.play();
     } else if (playing) {
       playIntentRef.current = false; // 사용자 명시적 정지 → 백그라운드 복원 안 함
@@ -917,6 +933,13 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   useEffect(() => {
     onPlayingChangeRef.current?.(playing);
   }, [playing]);
+
+  const videoTitle = lazyTitle || vodTitle || null;
+  const onVideoTitleChangeRef = useRef(onVideoTitleChange);
+  onVideoTitleChangeRef.current = onVideoTitleChange;
+  useEffect(() => {
+    onVideoTitleChangeRef.current?.(videoTitle);
+  }, [videoTitle]);
 
   // 라디오 활성 여부 통지 — 치지직이면 오디오 트랙 유무와 무관하게 컴팩트 패널 UI로 통일한다.
   // (오디오 있음 → 진짜 오디오 전용 / 없음 → 최저화질 재생, 표기만 다름)
