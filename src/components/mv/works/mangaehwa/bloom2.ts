@@ -298,8 +298,10 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
 
   // ── 19 「香」 ────────────────────────────────────
   let hyangBleed: InkBleed | null = null;
-  // 자막 줄(아래 가운데)은 글자의 아래 획이 잘려 나간 자리에 오게 — 글자를 위로 올림
-  const HY = { x: 190, y: -230, w: 900, h: 900 };
+  /** 글자 먹의 위·아래 끝 가운데(번짐 칸의 비율) — 만들 때 글꼴에서 잰다 */
+  let hyangMid = 0.5;
+  // 크기는 그대로, 글자 먹의 위아래 가운데를 화면 가운데에 — 위와 아래가 똑같이 잘린다(2026-12-08 사용자: 위만 살짝 잘려 실수처럼 보였다)
+  const HY = { x: 190, w: 900, h: 900 };
   function sceneHyang(c: Ctx, t: number) {
     const k = K();
     const t0 = k.s[19];
@@ -324,14 +326,18 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText('香', w / 2, w * 0.55);
+        const m = g.measureText('香');
+        if (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0)
+          hyangMid = (w * 0.55 + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2) / w;
       });
+    const hyY = H / 2 - hyangMid * HY.h;
     const kk = clamp((t - t0 - 0.1) / 1.4);
     const z = 1.05 + 0.06 * clamp((t - t0) / 8);
     c.save();
     c.translate(W / 2, H / 2);
     c.scale(z, z);
     c.translate(-W / 2, -H / 2);
-    hyangBleed.draw(c, HY.x, HY.y, HY.w, HY.h, lerp(0, 2.4, easeOutCubic(kk)) + Math.max(0, t - t0 - 1.4) * 0.12, { color: '#1c1a1a', core: 0.9, edge: 0.1, alpha: clamp(kk * 2.5) });
+    hyangBleed.draw(c, HY.x, hyY, HY.w, HY.h, lerp(0, 2.4, easeOutCubic(kk)) + Math.max(0, t - t0 - 1.4) * 0.12, { color: '#1c1a1a', core: 0.9, edge: 0.1, alpha: clamp(kk * 2.5) });
     c.restore();
     depthPetals(c, t, { seed: 32, count: Math.round(4 + 10 * fill), color: PETAL, heart: COL.pink, layer: 'near', w: W, h: H, wind: 24, fall: 90, near: 150, far: 14, focus: 0.5 });
   }

@@ -24,15 +24,18 @@ export interface ThumbLayout {
 }
 
 /**
- * 2026.08.14 클립 192초(후렴 3 「다시 온 봄」, 눈을 뜨고 부르는 grab_06).
+ * 2026.08.14 클립 186.2초(후렴 3 첫 C6, 눈을 감고 고개를 젖혀 크게 지르는 grab_02 — 2026-12-08 사용자: 눈 감고 격하게 부르는 장면).
  * 원본의 아바타 자리(x 0.33~0.81)만 쓰므로 왼쪽 채팅창·오른쪽 위 후원 알림은 번짐 안에 들어오지 않는다(그 밖은 한지 빛).
+ * 얼굴(눈과 입 사이)이 원본 x 880으로 아바타 자리 왼쪽 끝(634)에 가까워 번짐 가운데보다 왼쪽에 둔다 — 그래야 번짐 왼쪽 끝까지 영상이 찬다.
  */
-const DEFAULT: ThumbLayout = { face: { x: 977, y: 560 }, scale: 0.74, win: { x: 840, y: 368, r: 48 }, faceOff: [-50, 6] };
+const DEFAULT: ThumbLayout = { face: { x: 880, y: 500 }, scale: 0.74, win: { x: 840, y: 368, r: 48 }, faceOff: [-100, 22] };
 
 /** 바람·천이 그리는 한 순간(정지 화면) — 두 팔을 날개처럼 펼친 동작(SLEEVE_DANCE 2번)에 다다른 때 */
 const T = 3.6;
 const BEAT = 0.97;
 const RES = 240;
+/** 번짐 앞 큰 가지의 모양(곁가지가 얼굴 쪽으로 뻗지 않는 것을 골랐다) */
+const THUMB_SEED = 57;
 let bleed: InkBleed | null = null;
 let titleInk: InkBleed | null = null;
 let plums: ReturnType<typeof growPlum>[] | null = null;
@@ -60,34 +63,39 @@ export function drawThumb(c: Ctx, sheets: Sheets, fonts: SheetFonts, frame: Canv
   c.fillRect(0, 0, W, H);
   depthPetals(c, T, { seed: 81, count: 34, color: '#f4c0cf', heart: COL.pink, layer: 'far', w: W, h: H, wind: 40, fall: 20, near: 100, far: 9, focus: 0.35 });
 
-  // ── 만개한 매화 가지 둘 — 오른쪽 위에서 왼쪽 아래로, 오른쪽 아래에서 위로. 번짐 뒤에 있어 번짐 밖으로만 보이며 번짐을 꽃으로 감싼다
-  //    (앞에 두면 잔가지가 얼굴에 걸렸다). 오른쪽 아래는 영상 길이 표시 자리지만 글자가 아니라 괜찮다 ──
+  // ── 매화 가지 셋 — 화면 가장자리에서 번짐 쪽으로 뻗어 번짐 뒤로 들어간다(번짐 밖으로 보이는 구간이 길게). 번짐 뒤라 얼굴은 가리지 않는다.
+  //    꽃은 곁가지에만 드문드문 — 꽃을 가지마다 빽빽이 얹으면 가지가 다 가려져 꽃만 늘어놓은 것처럼 보였다(2026-12-08 사용자).
+  //    오른쪽 아래는 영상 길이 표시 자리지만 글자가 아니라 괜찮다 ──
   if (!plums)
     plums = [
-      growPlum({ seed: 23, root: [1330, -20], dir: Math.PI - 0.55, length: 820, width: 28, depth: 4, flowers: 1, flowerSize: 36, shoots: 0.9 }),
-      growPlum({ seed: 31, root: [1310, 760], dir: -Math.PI + 0.75, length: 560, width: 24, depth: 4, flowers: 1, flowerSize: 34, shoots: 0.9 }),
-      // 제목과 번짐 사이 위쪽 빈자리에 늘어진 짧은 가지
-      growPlum({ seed: 44, root: [640, -30], dir: Math.PI / 2 - 0.35, length: 300, width: 16, depth: 3, flowers: 1, flowerSize: 30, shoots: 0.9 }),
+      // 번짐 뒤: 위 가장자리에서 제목과 번짐 사이로 늘어진 가는 가지
+      growPlum({ seed: 44, root: [700, -30], dir: Math.PI / 2 - 0.3, length: 280, width: 18, depth: 3, flowers: 0.25, flowerSize: 30, shoots: 0.4 }),
+      // 번짐 앞: 오른쪽 아래에서 번짐 오른쪽 가장자리(머리카락 위)를 타고 왼쪽 위로 올라가는 큰 가지 — 얼굴(번짐 왼쪽)은 비켜 간다
+      growPlum({ seed: THUMB_SEED, root: [1340, 650], dir: -Math.PI + 0.95, length: 700, width: 36, depth: 3, flowers: 0.15, flowerSize: 34, shoots: 0.4 }),
     ];
-  for (const p of plums) drawPlum(c, p, 1, 1, { ink: COL.ink, flowers: PINK_PLUM, budFlowers: WHITE_PLUM, bloomSoft: 0.06 });
-  // 만개 — 가지를 따라 약 24px마다 꽃을 더함(장면 27·31의 끝까지 만개한 한 그루와 같은 방식). growPlum의 꽃만으로는 성겼다
-  plums.forEach((p, pi) =>
+  const branch = (p: ReturnType<typeof growPlum>, pi: number, bloom = 1) => {
+    drawPlum(c, p, 1, bloom, { ink: COL.ink, flowers: PINK_PLUM, budFlowers: WHITE_PLUM, bloomSoft: 0.06 });
+    // 곁가지(줄기 말고)를 따라 약 40px마다 셋에 하나꼴로 꽃을 더함 — 가지 먹선이 꽃 사이로 이어져 보이게
     p.twigs.forEach((tw, ti) => {
+      if (tw.trunk) return;
       for (let i = 1; i < tw.pts.length; i++) {
         const a = tw.pts[i - 1];
         const b = tw.pts[i];
         const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        for (let s = 6; s < d; s += 24) {
+        for (let s = 10; s < d; s += 40) {
           const k = pi * 7919 + ti * 131 + i * 17 + s;
-          if (hash(k * 1.9) > 0.7) continue;
+          if (hash(k * 1.9) > 0.28) continue;
           const side = hash(k) > 0.5 ? 1 : -1;
           const x = a[0] + ((b[0] - a[0]) * s) / d + side * 7 * hash(k * 1.3);
           const y = a[1] + ((b[1] - a[1]) * s) / d - 5 * hash(k * 2.1);
-          flower(c, hash(k * 9.9) < 0.24 ? WHITE_PLUM : PINK_PLUM, x, y, 22 + 12 * hash(k * 3.7), 0.75 + 0.25 * hash(k * 4.4), hash(k * 5.1) * TAU, 0.2);
+          // 얼굴 둘레에는 얹지 않는다(가지 먹선만 지나감)
+          if (Math.hypot(x - (win.x + lay.faceOff[0]), y - (win.y + lay.faceOff[1])) < 240) continue;
+          flower(c, hash(k * 9.9) < 0.24 ? WHITE_PLUM : PINK_PLUM, x, y, 20 + 10 * hash(k * 3.7), 0.75 + 0.25 * hash(k * 4.4), hash(k * 5.1) * TAU, 0.2);
         }
       }
-    }),
-  );
+    });
+  };
+  branch(plums[0], 0);
 
   // ── 먹 번짐 안의 원본 방송 아야 ──
   if (!bleed)
@@ -113,6 +121,8 @@ export function drawThumb(c: Ctx, sheets: Sheets, fonts: SheetFonts, frame: Canv
     c.restore();
   }
   bleed.draw(c, 0, 0, W, H, win.r, { color: COL.ink, core: 0, edge: 0.75, edgeWidth: 1.8 });
+  // 앞 가지는 가지 자체의 꽃을 조금만(밑동 쪽부터 피는 꽃이 뭉쳐 뺨 옆을 덮었다) — 꽃은 곁가지에 더한 것이 주로
+  branch(plums[1], 1, 0.12);
 
   // ── MV 속 아야 — 두 손의 긴 흰 천이 휘돌고, 천 끝이 지나간 자리에 꽃(MV 장면 9와 같은 방식) ──
   const ax = 280;
