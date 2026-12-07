@@ -113,10 +113,10 @@ export const SCENES: SceneDef[] = [
   { id: 'windUp', at: [18, 0], what: '바람이 아래에서 불어 꽃잎이 위로 솟구침, 171 끊김에 한순간 떠서 멈칫(느려짐)', shot: '아래→위 틸트', tech: ['입자'], tone: 'wind', drawn: 'bridge', lyric: 'vertical' },
   { id: 'joinStroke', at: [19, 0], what: '중간이 끊긴 먹 가지를 아야의 손이 붓으로 이어 그림 → 번짐 속에 원본 아야 영상 · 빈 2초 동안 붓끝에 먹 한 방울', shot: '손·붓 클로즈업 → 번짐', tech: ['수묵', '영상'], tone: 'paper', drawn: 'bridge', lyric: 'vertical' },
   // 후렴 3 — 곡에서 가장 진한 화면
-  { id: 'fullBloom', at: 'burst', what: '먹 방울이 터지며 화면 전체가 만개한 매화 숲 · 185.5 C6에 꽃잎이 한꺼번에 날림', shot: '와이드, 숲 가득', tech: ['수묵', '입자', '색'], tone: 'sky' },
-  { id: 'ayaWind', at: [21, 0], what: '색을 입은 아야 정면 전신, 바람에 머리·치마가 날리고 꽃잎이 둘레를 휘돎', shot: '정면 전신, 천천히 돎', tech: ['선화', '입자', '색'], tone: 'sky' },
-  { id: 'footageBig', at: [22, 0], what: '원본 아야 영상 크게, 둘레를 흰 천과 꽃잎이 휘돎 · 201~203 C6에 영상 가장자리에서 꽃이 터져 나옴', shot: '영상 크게, 정면', tech: ['영상', '입자'], tone: 'sky' },
-  { id: 'firstBranchFull', at: [23, 0], what: '1절의 그 한 그루가 같은 구도로 끝까지 만개(전후 대비) · 향기 선이 가지 끝에서 하늘로', shot: '1절 한 그루 전체와 같은 구도', tech: ['수묵', '색', '향기선'], tone: 'sky' },
+  { id: 'fullBloom', at: 'burst', what: '먹 방울이 터지며 화면 전체가 만개한 매화 숲 · 185.5 C6에 꽃잎이 한꺼번에 날림', shot: '와이드, 숲 가득', tech: ['수묵', '입자', '색'], tone: 'sky', drawn: 'bloom3' },
+  { id: 'ayaWind', at: [21, 0], what: '색을 입은 아야 정면 전신, 바람에 머리·치마가 날리고 꽃잎이 둘레를 휘돎', shot: '정면 전신, 천천히 돎', tech: ['선화', '입자', '색'], tone: 'sky', drawn: 'bloom3' },
+  { id: 'footageBig', at: [22, 0], what: '원본 아야 영상 크게, 둘레를 흰 천과 꽃잎이 휘돎 · 201~203 C6에 영상 가장자리에서 꽃이 터져 나옴', shot: '영상 크게, 정면', tech: ['영상', '입자'], tone: 'sky', drawn: 'bloom3' },
+  { id: 'firstBranchFull', at: [23, 0], what: '1절의 그 한 그루가 같은 구도로 끝까지 만개(전후 대비) · 향기 선이 가지 끝에서 하늘로', shot: '1절 한 그루 전체와 같은 구도', tech: ['수묵', '색', '향기선'], tone: 'blossom', drawn: 'bloom3' },
   // 아웃트로 · 꼬리 — 해 질 녘 → 한지
   { id: 'holdPetals', at: [24, 0], what: '아야가 두 손에 꽃잎을 모아 가슴께에 품음, 손 사이로 빛', shot: '손·가슴 클로즈업', tech: ['선화', '색'], tone: 'dusk' },
   { id: 'skyward', at: [25, 0], what: '손을 펼치자 꽃잎이 하늘로 — 꽃잎이 멀어지며 작아짐 · 가사는 지평선 위에 한 단어씩', shot: '아래서 올려다봄', tech: ['입자', '타이포'], tone: 'dusk' },

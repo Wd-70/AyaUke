@@ -46,7 +46,7 @@ describe('scenesOf', () => {
   });
 
   it('그린 장면: 전주~후렴1(0~10), 간주1·2절 밤(11~15), 후렴2 첫 장면', () => {
-    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual(SCENES.map((_, i) => i).filter((i) => i <= 23));
+    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual(SCENES.map((_, i) => i).filter((i) => i <= 27));
     expect(SCENES.slice(11, 16).every((d) => d.drawn === 'night')).toBe(true);
   });
 

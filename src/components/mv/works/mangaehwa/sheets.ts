@@ -140,6 +140,28 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
   // 장면 2~5의 한 송이 — 줄기 끝의 마른 눈이 녹아 봉오리가 되고, 「다시 피었다」에 처음 분홍으로 핀다. 향기 선이 여기서 나간다
   const trunk1 = T1.twigs.find((tw) => tw.trunk) ?? T1.twigs[0];
   const SNOW: Pt = trunk1.pts[trunk1.pts.length - 1];
+  // 끝까지 만개한 그 한 그루(장면 27·31)에 더하는 꽃 — 잔가지를 따라 약 22px마다
+  const FULL: { x: number; y: number; size: number; rot: number; order: number; white: boolean }[] = [];
+  T1.twigs.forEach((tw, ti) => {
+    if (tw.trunk) return;
+    for (let i = 1; i < tw.pts.length; i++) {
+      const a = tw.pts[i - 1];
+      const b = tw.pts[i];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let s = 8; s < d; s += 22) {
+        const k = ti * 131 + i * 17 + s;
+        const side = hash(k) > 0.5 ? 1 : -1;
+        FULL.push({
+          x: lerp(a[0], b[0], s / d) + side * 6 * hash(k * 1.3),
+          y: lerp(a[1], b[1], s / d) - 4 * hash(k * 2.1),
+          size: 18 + 10 * hash(k * 3.7),
+          rot: hash(k * 5.1) * TAU,
+          order: clamp(tw.born + 0.3 * hash(k * 7.3)),
+          white: hash(k * 9.9) < 0.22,
+        });
+      }
+    }
+  });
   // 장면 4의 작은 아야(먹 선화) — 한 그루 밑동 오른쪽 여백에 서서 가지를 올려다봄
   const AYA1: Pt = [ROOT[0] + 380, 712];
   // 후렴1의 정점(한 옥타브 낮게 부른 C5) — 목소리 데이터에서 찾으므로 시각이 고정(소리는 움직이지 않는다)
@@ -820,10 +842,10 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
   }
 
   /** 연분홍 봄 하늘 + 흐린 먼 매화 숲(후렴2) — camX만큼 옆으로 흐름(시차) */
-  function springSky(c: Ctx, camX: number, forest = 0.5) {
+  function springSky(c: Ctx, camX: number, forest = 0.5, top = '#f9eef0', bottom = COL.pinkPale) {
     const sky = c.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#f9eef0');
-    sky.addColorStop(1, COL.pinkPale);
+    sky.addColorStop(0, top);
+    sky.addColorStop(1, bottom);
     c.fillStyle = sky;
     c.fillRect(0, 0, W, H);
     if (forest <= 0) return;
@@ -876,6 +898,36 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     depthPetals(c, t, { seed: 7, count: 8, color: '#f7cbd8', heart: COL.pink, layer: 'near', w: W, h: H, wind: 40, fall: 24, near: 170, far: 10, focus: 0.35 });
   }
 
+  /**
+   * 1절의 그 한 그루를 같은 구도(장면 5의 한 그루 전체)로 — 후렴3 끝(장면 27)과 꼬리(장면 31)에서 끝까지 만개한 모습.
+   * bloom 0~1(꽃이 피는 차례만큼), breathe 목소리만큼 꽃이 숨 쉼. 카메라 좌표계 안에서 그리고 돌려준다
+   */
+  function firstTreeFull(c: Ctx, t: number, bloom: number, zoom = 1, breathe = 0) {
+    const [cx, cy, z] = cam1(K.bleed - 0.3);
+    paper(c);
+    c.save();
+    c.translate(W / 2, H / 2);
+    c.scale(z * zoom, z * zoom);
+    c.translate(-cx, -cy);
+    grain(c, 0.55);
+    dropBleed!.draw(c, 0, 0, W, H, 22, { color: COL.ink, core: 0.5, edge: 0.45, edgeWidth: 3 });
+    const ls = voice.levelSmooth(t, 0.5);
+    drawPlum(c, T1, 1, bloom, { ink: COL.ink, flowers: PINK_PLUM, budFlowers: WHITE_PLUM, bloomSoft: 0.1, breathe: (_b, i) => 1 + breathe * (0.22 * ls * (0.7 + 0.3 * hash(i)) - 0.08) });
+    // 끝까지 만개 — 1절에는 없던 꽃이 잔가지를 따라 촘촘히(밑동에서 끝으로 차례로 핌)
+    FULL.forEach((f, i) => {
+      const open = clamp((bloom - f.order * 0.85) / 0.15);
+      if (open <= 0) return;
+      flower(c, f.white ? WHITE_PLUM : PINK_PLUM, f.x, f.y, f.size * (0.45 + 0.55 * open) * (1 + breathe * 0.18 * ls * hash(i)), open, f.rot, 0.15);
+    });
+    flower(c, PINK_PLUM, SNOW[0], SNOW[1] - 2, 32, 1, 0.4, 0.15);
+    // 가지 끝(화면 좌표) — 향기 선이 여기서 하늘로
+    const m = c.getTransform();
+    const s = c.canvas.width / W;
+    const tipAt: Pt = [(m.a * SNOW[0] + m.c * SNOW[1] + m.e) / s, (m.b * SNOW[0] + m.d * SNOW[1] + m.f) / s];
+    c.restore();
+    return tipAt;
+  }
+
   function poster(c: Ctx) {
     paper(c);
     grain(c);
@@ -893,7 +945,7 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
-  return { ensure, setKeys, keys: () => K, spring, chorus2, springSky, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
+  return { ensure, setKeys, keys: () => K, spring, chorus2, springSky, firstTreeFull, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
 }
 
 export type Sheets = ReturnType<typeof createSheets>;
