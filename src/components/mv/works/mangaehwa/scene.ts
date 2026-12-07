@@ -9,6 +9,7 @@ import { createBloom2 } from './bloom2';
 import { createBridge } from './bridge';
 import { createBloom3 } from './bloom3';
 import { createOutro } from './outro';
+import { drawThumb } from './thumb';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
@@ -312,6 +313,15 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, portrait) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      sheets.ensure(main);
+      drawThumb(main, sheets, fonts, portrait);
+    },
     render(main, frame) {
       const s = main.canvas.width / W;
       const reset = (c: Ctx) => {

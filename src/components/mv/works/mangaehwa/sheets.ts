@@ -81,6 +81,8 @@ export interface SheetFonts {
   lyric: string;
   brush: string;
   ui: string;
+  /** 썸네일의 채널 꼬리표(Dela Gothic One) */
+  display?: string;
 }
 
 export function cropRect(rx: number, rw: number, vh: number, fx: number, fy: number, aspect: number, zoom = 1) {
