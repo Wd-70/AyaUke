@@ -8,8 +8,8 @@ import path from 'node:path';
 
 // 노래책 클립 목록(LiveClipManager)과 편집기를 번들링하고 API·영상·주변 버튼만 대체한다. 서버·DB에 접근하지 않는다.
 const stubbed = [
-  'clip/range/ResolvedClipPlayer', 'clip/range/ClipRangeButton', 'clip/ClipLikeButton', 'clip/ClipShareButton',
-  'clip/ClipReportButton', 'clip/ClipSourceLink', 'clip/AddClipToPlaylistButton', 'components/video/ChzzkPlayer',
+  'ResolvedClipPlayer', 'ClipRangeButton', 'ClipLikeButton', 'ClipShareButton',
+  'ClipReportButton', 'ClipSourceLink', 'AddClipToPlaylistButton', 'ChzzkPlayer',
 ];
 
 describe('songbook clip editor', () => {
@@ -30,7 +30,7 @@ describe('songbook clip editor', () => {
           if (id === 'editor-fixture') return '\0editor-fixture.tsx';
           if (n === 'next-auth/react') return '\0mock-session';
           if (n.endsWith('hooks/useClipLikes')) return '\0mock-likes';
-          if (stubbed.some((s) => n.endsWith(s))) return '\0mock-null';
+          if (stubbed.some((s) => n.endsWith('/' + s))) return '\0mock-null';
         },
         load(id) {
           if (id === '\0mock-null') return 'export default function Stub() { return null; }';
@@ -38,6 +38,9 @@ describe('songbook clip editor', () => {
           if (id === '\0mock-likes') return 'export function useBulkClipLikes() { return { loadClipLikes: async () => {} }; }';
           if (id === '\0editor-fixture.tsx') return `
             import React from 'react'; import { createRoot } from 'react-dom/client';
+            import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+            import { ClipPlayerProvider } from '@/components/clip/player/ClipPlayerProvider';
+            const query = new QueryClient();
             import { ToastProvider } from '${path.resolve('src/components/Toast.tsx').replaceAll('\\', '/')}';
             import { ConfirmProvider } from '${path.resolve('src/components/ConfirmDialog.tsx').replaceAll('\\', '/')}';
             import LiveClipManager from '${path.resolve('src/components/LiveClipManager.tsx').replaceAll('\\', '/')}';
@@ -57,7 +60,7 @@ describe('songbook clip editor', () => {
                   songVideos={videos} setSongVideos={setVideos} videosLoading={false} loadSongVideos={async () => {}} />
               </div></ConfirmProvider></ToastProvider>;
             }
-            createRoot(document.getElementById('root')).render(<App />);`;
+            createRoot(document.getElementById('root')).render(<QueryClientProvider client={query}><ClipPlayerProvider><App /></ClipPlayerProvider></QueryClientProvider>);`;
         },
       }],
       build: { write: false, minify: false, rollupOptions: { input: 'editor-fixture', output: { inlineDynamicImports: true } } },

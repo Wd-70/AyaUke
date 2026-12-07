@@ -1,7 +1,7 @@
 "use client";
 import { hasPermission, Permission } from "@/lib/permissions";
 
-import { useState, useEffect, useCallback, useRef, useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, type Dispatch, type Ref, type ReactNode, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { DUR, EASE_IN, EASE_OUT, SPRING_SHEET, SPRING_SNAPPY } from "@/shared/motion/tokens";
@@ -20,11 +20,14 @@ import {
   UserPlusIcon,
 } from "@heroicons/react/24/outline";
 import LikeHeart from "./LikeHeart";
-import YouTube from "react-youtube";
+import YouTube, { type YouTubeEvent } from "react-youtube";
 import { useLike } from "@/hooks/useLikes";
 import { useSongPlaylists } from "@/hooks/useGlobalPlaylists";
 import PlaylistContextMenu from "./PlaylistContextMenu";
 import LiveClipManager from "./LiveClipManager";
+import { useQueryClient } from "@tanstack/react-query";
+import { songVideosKey } from "@/hooks/useSongVideos";
+import { readClipViewerPreference, writeClipViewerPreference } from "./clip/viewer/clip-viewer-utils";
 import { useClipRangeEditor } from './clip/range/ClipRangeProvider';
 import SongEditForm, { type SongEditFormHandle } from "./SongEditForm";
 import OfficialBadge from "./OfficialBadge";
@@ -46,6 +49,7 @@ interface SongDetailModalProps {
   song: Song;
   isExpanded: boolean;
   onClose: () => void;
+  continueClipRef?: Ref<() => void>;
   isMobileScreen: boolean;
   songVideos: SongVideo[];
   setSongVideos: Dispatch<SetStateAction<SongVideo[]>>;
@@ -60,6 +64,7 @@ export default function SongDetailModal({
   song,
   isExpanded,
   onClose,
+  continueClipRef,
   isMobileScreen,
   songVideos,
   setSongVideos,
@@ -75,7 +80,16 @@ export default function SongDetailModal({
   const { playlists: songPlaylists } = useSongPlaylists(song.id);
   const [isEditMode, setIsEditMode] = useState(false);
   // 라이브 클립 편집기가 열려 있는지 — Escape를 편집 닫기로 돌린다
-  const [isClipEditing, setIsClipEditing] = useState(false);
+  const isClipEditing = useRef(false);
+  const handleClipEditingChange = useCallback((editing: boolean) => {
+    isClipEditing.current = editing;
+  }, []);
+  const closeClipLargeView = useRef<(() => void) | null>(null);
+  const registerClipLargeView = useCallback((close: (() => void) | null) => {
+    closeClipLargeView.current = close;
+  }, []);
+  const cachedClips = useQueryClient().getQueryData<SongVideo[]>(songVideosKey(song.id));
+  const clipCount = cachedClips?.length ?? (songVideos.length || song.sungCount || 0);
   const editFormRef = useRef<SongEditFormHandle>(null);
   // 편집 모드는 시트 위 한 단계 — 뒤로가기는 시트를 닫지 않고 편집 취소를 요청한다
   // (변경이 있으면 확인 → 거절될 수 있어 guarded). 그냥 닫히면 편집 내용이 말없이 사라졌다.
@@ -88,24 +102,24 @@ export default function SongDetailModal({
     update(); window.visualViewport?.addEventListener('resize', update);
     return () => window.visualViewport?.removeEventListener('resize', update);
   }, [isEditMode]);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [, setIsPlaying] = useState(false);
   // 마지막으로 보던 탭을 브라우저에 저장(모든 곡 공용) → 다음에 열 때 그 탭으로
   const [activeTab, setActiveTab] = useState<'mr' | 'clips'>(() => {
     if (typeof window !== 'undefined') {
-      const saved = window.localStorage.getItem('songDetailModalTab');
+      const saved = readClipViewerPreference('songDetailModalTab');
       if (saved === 'mr' || saved === 'clips') return saved;
     }
     return 'mr';
   });
   useEffect(() => {
-    if (typeof window !== 'undefined') window.localStorage.setItem('songDetailModalTab', activeTab);
+    if (typeof window !== 'undefined') writeClipViewerPreference('songDetailModalTab', activeTab);
   }, [activeTab]);
   // 다이얼로그가 열릴 때마다 저장된 탭을 다시 읽어 반영한다.
   // (모달이 카드마다 인스턴스로 존재 → 초기화(카드 마운트) 시점에만 읽으면, 같은 세션에서
   //  다른 카드가 바꾼 값이 반영되지 않아 "저장이 안 먹는" 것처럼 보인다.)
   useEffect(() => {
     if (!isExpanded || typeof window === 'undefined') return;
-    const saved = window.localStorage.getItem('songDetailModalTab');
+    const saved = readClipViewerPreference('songDetailModalTab');
     if (saved === 'mr' || saved === 'clips') setActiveTab(saved);
   }, [isExpanded]);
   const [selectedMRIndex, setSelectedMRIndex] = useState(song.selectedMRIndex || 0);
@@ -176,8 +190,10 @@ export default function SongDetailModal({
     if (!isExpanded || rangeEditor.isOpen) return;
     const onKeyDownCapture = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (document.fullscreenElement) { event.stopPropagation(); return; }
       // 위에 뜬 창(옮기기·확인 창 등)이 먼저 처리한다
       if (hasOverlayAbove(document.querySelector('[data-song-sheet]'))) return;
+      if (event.repeat) { event.stopPropagation(); event.preventDefault(); return; }
       if (showPlaylistMenu || showLyricsMenu) {
         setShowPlaylistMenu(false);
         setShowLyricsMenu(false);
@@ -187,9 +203,13 @@ export default function SongDetailModal({
         editFormRef.current?.requestCancel();
         event.stopPropagation();
         event.preventDefault();
-      } else if (isClipEditing) {
+      } else if (activeTab === "clips" && isClipEditing.current) {
         // 클립 편집 중이면 '← 클립 목록'과 같다 — 편집기의 뒤로가기 처리(저장 안 한 변경 확인)를 탄다
         history.back();
+        event.stopPropagation();
+        event.preventDefault();
+      } else if (activeTab === "clips" && closeClipLargeView.current) {
+        closeClipLargeView.current();
         event.stopPropagation();
         event.preventDefault();
       }
@@ -197,15 +217,15 @@ export default function SongDetailModal({
     };
     document.addEventListener("keydown", onKeyDownCapture, true);
     return () => document.removeEventListener("keydown", onKeyDownCapture, true);
-  }, [isExpanded, showPlaylistMenu, showLyricsMenu, isEditMode, isClipEditing, rangeEditor.isOpen]);
+  }, [isExpanded, showPlaylistMenu, showLyricsMenu, isEditMode, activeTab, rangeEditor.isOpen]);
 
   // YouTube 플레이어 이벤트 핸들러
-  const onYouTubeReady = useCallback((event: any) => {
+  const onYouTubeReady = useCallback((event: YouTubeEvent) => {
     playerRef.current = event.target;
   }, []);
 
-  const onYouTubeStateChange = useCallback((event: any) => {
-    const YT = (window as any).YT;
+  const onYouTubeStateChange = useCallback((event: YouTubeEvent<number>) => {
+    const { YT } = window;
     if (YT) {
       if (event.data === YT.PlayerState.PLAYING) {
         setIsPlaying(true);
@@ -448,6 +468,29 @@ export default function SongDetailModal({
     );
   };
 
+  const songStats = (song.sungCount || song.dateAdded || song.lastSungDate) ? (
+    <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-light-text/60 dark:text-dark-text/60">
+      {song.sungCount ? (
+        <span className="inline-flex items-center gap-1">
+          <MicrophoneIcon className="w-3.5 h-3.5" />
+          {song.sungCount}회 불렀어요
+        </span>
+      ) : null}
+      {song.dateAdded && (
+        <span className="inline-flex items-center gap-1">
+          <CalendarDaysIcon className="w-3.5 h-3.5" />
+          추가 {song.dateAdded}
+        </span>
+      )}
+      {song.lastSungDate && (
+        <span className="inline-flex items-center gap-1">
+          <ClockIcon className="w-3.5 h-3.5" />
+          최근 {song.lastSungDate}
+        </span>
+      )}
+    </div>
+  ) : null;
+
   if (typeof document === "undefined") return null;
 
   // body로 포털 — 카드 그리드(main z-10)의 쌓임 맥락에 갇혀 헤더·하단 탭 아래로 깔리던 문제 방지.
@@ -572,6 +615,8 @@ export default function SongDetailModal({
             </div>
           </div>}
 
+          {!isEditMode && songStats && <div className="shrink-0 md:hidden">{songStats}</div>}
+
           {/* 본문: 영상/콘텐츠 (좌) + 액션 아이콘바 (우, 데스크톱) */}
           <div className="flex flex-row gap-3 lg:gap-4 flex-1 min-h-0 min-w-0">
             {/* 콘텐츠 영역 (전폭) — min-w-0: 플레이어(aspect-video+min-h)의 min-content 너비가
@@ -625,7 +670,7 @@ export default function SongDetailModal({
                           : 'text-light-text/70 dark:text-dark-text/70 hover:text-light-text dark:hover:text-dark-text'
                       }`}
                     >
-                      라이브클립 ({song.sungCount || 0})
+                      라이브클립 ({clipCount})
                       {activeTab === 'clips' && (
                         <motion.span layoutId="song-detail-tab" transition={SPRING_SNAPPY} aria-hidden
                           className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-light-accent dark:bg-dark-accent" />
@@ -708,7 +753,9 @@ export default function SongDetailModal({
                           setSongVideos={setSongVideos}
                           videosLoading={videosLoading}
                           loadSongVideos={loadSongVideos}
-                          onEditingStateChange={setIsClipEditing}
+                          onEditingStateChange={handleClipEditingChange}
+                          onLargeViewChange={registerClipLargeView}
+                          continueClipRef={continueClipRef}
                         />
                       </div>
                     )}
@@ -723,29 +770,7 @@ export default function SongDetailModal({
             </div>}
           </div>
 
-          {/* 하단 메타 정보 바 (부른 횟수 · 추가일 · 마지막 부른날) — 탭 무관 항상 표시 */}
-          {!isEditMode && (song.sungCount || song.dateAdded || song.lastSungDate) && (
-            <div className="flex items-center justify-center gap-4 flex-wrap flex-shrink-0 text-xs text-light-text/60 dark:text-dark-text/60">
-              {song.sungCount ? (
-                <span className="inline-flex items-center gap-1">
-                  <MicrophoneIcon className="w-3.5 h-3.5" />
-                  {song.sungCount}회 불렀어요
-                </span>
-              ) : null}
-              {song.dateAdded && (
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDaysIcon className="w-3.5 h-3.5" />
-                  추가 {song.dateAdded}
-                </span>
-              )}
-              {song.lastSungDate && (
-                <span className="inline-flex items-center gap-1">
-                  <ClockIcon className="w-3.5 h-3.5" />
-                  최근 {song.lastSungDate}
-                </span>
-              )}
-            </div>
-          )}
+          {!isEditMode && songStats && <div className="hidden shrink-0 justify-center md:flex">{songStats}</div>}
 
           {/* 모바일 액션바: 하단 고정 수평 바 */}
           {!isEditMode && <div className="flex md:hidden items-center justify-around flex-shrink-0 pt-2 border-t border-light-primary/15 dark:border-dark-primary/15">

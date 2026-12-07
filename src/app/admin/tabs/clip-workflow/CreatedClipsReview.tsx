@@ -8,6 +8,7 @@ import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
  * react-query/토스트 의존 없이 plain fetch + 로컬 상태로 동작.
  */
 
+import { clipNoteOf, clipSourceDescription, clipSourceOf } from '@/shared/utils/clip-source.mjs';
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from 'react-dom';
 import { useMobileViewport, usePortalHost, useWorkflowMobile, useWorkflowOverlay } from './WorkflowWorkspace';
@@ -98,8 +99,9 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
   }, [adapter, isPlaying]);
 
   const selected = clips.find((c) => c._id === selectedId) || null;
+  const attribution = selected && clipSourceDescription(clipSourceOf(selected));
   const busy = saving || savingDefault || verifying || deleting || publishing;
-  const dirty = !!selected && (editData.startTime !== (selected.startTime ?? 0) || editData.endTime !== (selected.endTime ?? null) || editData.description !== (selected.description ?? ''));
+  const dirty = !!selected && (editData.startTime !== (selected.startTime ?? 0) || editData.endTime !== (selected.endTime ?? null) || editData.description !== (clipNoteOf(selected) ?? ''));
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const requestNavigation = (action: () => void) => {
@@ -129,7 +131,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
   useEffect(() => {
     const c = clips.find((x) => x._id === selectedId);
     if (!c) return;
-    setEditData({ startTime: c.startTime ?? 0, endTime: c.endTime ?? null, description: c.description ?? "" });
+    setEditData({ startTime: c.startTime ?? 0, endTime: c.endTime ?? null, description: clipNoteOf(c) ?? "" });
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (selected) adapter?.seekTo(selected.startTime ?? 0); }, [selectedId, adapter]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -274,6 +276,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">
                   {kstDay(selected.sungDate)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
+                  {attribution && <p className="mt-1 break-words">{attribution}</p>}
                 </div>
                 <EditPlayer
                   key={`${platform}-${selected.videoId}`}
@@ -310,7 +313,8 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                 <textarea
                   value={editData.description}
                   onChange={(e) => setEditData((p) => ({ ...p, description: e.target.value }))}
-                  placeholder="설명"
+                  aria-label="클립 메모"
+                  placeholder="클립에 남길 메모"
                   rows={2}
                   maxLength={500}
                   className="min-h-11 w-full resize-y text-base lg:text-sm rounded border border-light-primary/20 dark:border-dark-primary/20 bg-white dark:bg-gray-800 text-light-text dark:text-dark-text px-2 py-1"
@@ -331,7 +335,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
         {mobile && <div ref={setFooter} className="shrink-0 border-t border-light-primary/20 dark:border-dark-primary/20 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] empty:hidden" />}
       </div>
       {pendingNavigation && <UnsavedChangesDialog busy={saving} message={msg} onCancel={() => setPendingNavigation(null)} onDiscard={() => {
-        if (selected) setEditData({ startTime: selected.startTime ?? 0, endTime: selected.endTime ?? null, description: selected.description ?? '' });
+        if (selected) setEditData({ startTime: selected.startTime ?? 0, endTime: selected.endTime ?? null, description: clipNoteOf(selected) ?? '' });
         pendingNavigation(); setPendingNavigation(null);
       }} onSave={async () => { if (await save()) { pendingNavigation(); setPendingNavigation(null); } }} />}
     </div>, host

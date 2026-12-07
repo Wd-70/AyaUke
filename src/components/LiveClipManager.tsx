@@ -1,22 +1,14 @@
 'use client';
 
-import { useState, useEffect, useCallback, useId, useMemo, type Dispatch, type SetStateAction } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useId, useMemo, type Dispatch, type Ref, type SetStateAction } from 'react';
 import { SongVideo } from '@/types';
 import {
   PlayIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline';
-import ClipPlayer from './clip/range/ResolvedClipPlayer';
-import ClipRangeButton from './clip/range/ClipRangeButton';
-import ClipRow from './clip/ClipRow';
 import SongbookClipEditor from './clip/edit/SongbookClipEditor';
 import SongbookClipCreator from './clip/edit/SongbookClipCreator';
 import { clipEditApi } from './clip/edit/clip-edit-client';
-import ClipLikeButton from './clip/ClipLikeButton';
-import ClipShareButton from './clip/ClipShareButton';
-import ClipReportButton from './clip/ClipReportButton';
-import ClipSourceLink from './clip/ClipSourceLink';
-import AddClipToPlaylistButton from './clip/AddClipToPlaylistButton';
 import { useBulkClipLikes } from '@/hooks/useClipLikes';
 import { useSession } from 'next-auth/react';
 import { canManageClips } from '@/lib/permissions';
@@ -24,7 +16,9 @@ import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
 import { formatOriginalDateForDisplay } from '@/utils/dateUtils';
 import { formatPreciseTime } from '@/shared/utils/clip-time';
-import { getOverlapInfo } from '@/shared/utils/clip-overlap';
+import ClipViewer, { type ClipSort } from './clip/viewer/ClipViewer';
+import { clipKey, getClipNote } from './clip/viewer/clip-viewer-utils';
+import { useClipViewerMode } from './clip/viewer/useClipViewerMode';
 
 
 interface LiveClipManagerProps {
@@ -37,7 +31,9 @@ interface LiveClipManagerProps {
   setSongVideos: Dispatch<SetStateAction<SongVideo[]>>;
   videosLoading: boolean;
   loadSongVideos: () => Promise<void>;
+  continueClipRef?: Ref<() => void>;
   onEditingStateChange?: (isEditing: boolean) => void;
+  onLargeViewChange?: (close: (() => void) | null) => void;
 }
 
 export default function LiveClipManager({ 
@@ -49,7 +45,9 @@ export default function LiveClipManager({
   setSongVideos, 
   videosLoading, 
   loadSongVideos,
-  onEditingStateChange
+  continueClipRef,
+  onEditingStateChange,
+  onLargeViewChange,
 }: LiveClipManagerProps) {
   const { data: session } = useSession();
   const rangeSessionId = useId();
@@ -85,42 +83,25 @@ export default function LiveClipManager({
   // 시간 표기는 공통 유틸(formatPreciseTime) 사용 — 0.1초 단위
   const formatTime = formatPreciseTime;
 
-  // 라이브 클립 관련 상태 (videos 탭의 상태만 유지)
-  const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
-  const [sortBy, setSortBy] = useState<'recent' | 'popular' | 'verified'>('recent');
-
-  // 정렬된 표시 목록 — 선택/연속재생도 이 배열 기준으로 동작한다.
-  const displayVideos = useMemo(() => {
-    const arr = [...songVideos];
-    if (sortBy === 'popular') {
-      arr.sort((a, b) => (b.likeCount ?? 0) - (a.likeCount ?? 0) || new Date(b.sungDate).getTime() - new Date(a.sungDate).getTime());
-    } else if (sortBy === 'verified') {
-      arr.sort((a, b) => Number(b.isVerified) - Number(a.isVerified) || new Date(b.sungDate).getTime() - new Date(a.sungDate).getTime());
-    }
-    // 'recent'는 props 순서(최신순) 유지
-    return arr;
-  }, [songVideos, sortBy]);
-
-  // 정렬이 바뀌면 선택을 첫 항목으로 초기화 (인덱스 기준 선택이 어긋나지 않도록)
-  useEffect(() => {
-    setSelectedVideoIndex(0);
-  }, [sortBy]);
-  const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<ClipSort>('recent');
   const [showAddVideoForm, setShowAddVideoForm] = useState(false);
-  const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [isDeletingVideo, setIsDeletingVideo] = useState<string | null>(null);
-  const [expandedOverlapInfo, setExpandedOverlapInfo] = useState<string | null>(null);
+  const { large, setLarge } = useClipViewerMode(songVideos.length > 0, onLargeViewChange);
 
-  // 선택된 영상 정보
-  const selectedVideo = displayVideos[selectedVideoIndex];
+  const displayVideos = useMemo(() => {
+    const recent = (a: SongVideo, b: SongVideo) => new Date(b.sungDate).getTime() - new Date(a.sungDate).getTime();
+    return [...songVideos].sort((a, b) => {
+      if (sortBy === 'oldest') return recent(b, a);
+      if (sortBy === 'popular') return (b.likeCount ?? 0) - (a.likeCount ?? 0) || recent(a, b);
+      if (sortBy === 'verified') return Number(b.isVerified) - Number(a.isVerified) || recent(a, b);
+      return recent(a, b);
+    });
+  }, [songVideos, sortBy]);
 
-  // 시간 중복 검사: 순수 로직은 @/shared/utils/clip-overlap 사용
-  const getVideoOverlapInfo = (video: SongVideo) => getOverlapInfo(video, songVideos);
-
-
-  // 데이터 로드 여부 추적 제거 - 상위 컴포넌트에서 관리
-
+  const selectedIndex = Math.max(0, displayVideos.findIndex((video) => clipKey(video) === selectedKey));
+  const selectedVideo = displayVideos[selectedIndex];
 
   // 클립 관리자(검증·주소·재생 불가 등) / 등록자(자기 클립 수정·옮기기·삭제)
   const canManage = canManageClips(session?.user);
@@ -148,7 +129,7 @@ export default function LiveClipManager({
   const openEditor = (index: number) => {
     const v = displayVideos[index];
     if (!v?._id) return;
-    setSelectedVideoIndex(index);
+    setSelectedKey(clipKey(v));
     setEditingVideoId(v._id);
   };
   const startEditVideo = (video: SongVideo) => {
@@ -162,22 +143,20 @@ export default function LiveClipManager({
     if (editingVideoId && editingIndex < 0 && !videosLoading) setEditingVideoId(null);
   }, [editingVideoId, editingIndex, videosLoading]);
 
-  // 클립 선택 (편집 중에는 목록이 보이지 않는다)
-  const handleVideoSelect = (index: number) => {
-    if (!editingVideoId) setSelectedVideoIndex(index);
-  };
-
   // 편집·추가 상태를 상위 컴포넌트에 알림 (Escape를 이 화면 닫기로 돌린다)
-  useEffect(() => {
-    onEditingStateChange?.(!!editingVideoId || showAddVideoForm);
-  }, [editingVideoId, showAddVideoForm, onEditingStateChange]);
+  const clipFormOpen = !!editingVideoId || showAddVideoForm;
+  useLayoutEffect(() => {
+    if (!clipFormOpen) return;
+    onEditingStateChange?.(true);
+    return () => onEditingStateChange?.(false);
+  }, [clipFormOpen, onEditingStateChange]);
 
   // 방금 추가한 클립이 목록에 들어오면 그 클립을 고른다
   const [pendingSelectId, setPendingSelectId] = useState<string | null>(null);
   useEffect(() => {
     if (!pendingSelectId) return;
     const index = displayVideos.findIndex((v) => v._id === pendingSelectId);
-    if (index >= 0) { setSelectedVideoIndex(index); setPendingSelectId(null); }
+    if (index >= 0) { setSelectedKey(clipKey(displayVideos[index])); setPendingSelectId(null); }
   }, [pendingSelectId, displayVideos]);
 
   // 관리자 전용: 같은 곡의 다른 모든 클립들에게 현재 클립의 길이 적용
@@ -216,7 +195,8 @@ export default function LiveClipManager({
         await loadSongVideos();
       } else {
         const error = await response.json();
-        showError('적용 실패', error.error || '길이 일괄 적용에 실패했습니다.');
+        // withApi 오류는 { error: { message } }, 옛 형태는 { error: '...' }
+        showError('적용 실패', error?.error?.message || (typeof error?.error === 'string' ? error.error : '') || '길이 일괄 적용에 실패했습니다.');
       }
     } catch (error) {
       console.error('길이 일괄 적용 오류:', error);
@@ -229,10 +209,11 @@ export default function LiveClipManager({
     const video = songVideos.find(v => v._id === videoId);
     if (!video) return;
 
+    const note = getClipNote(video);
     const clipInfo = [
       `부른날: ${formatOriginalDateForDisplay(video.originalDateString, video.sungDate)}`,
       `시간: ${formatTime(video.startTime || 0)} - ${formatTime(video.endTime || 0)}`,
-      video.description ? `설명: ${video.description}` : '설명: 없음'
+      note ? `설명: ${note}` : '설명: 없음'
     ].join('\n');
 
     const confirmed = await confirm.confirm({
@@ -250,7 +231,7 @@ export default function LiveClipManager({
       await clipEditApi.remove(videoId);
       await loadSongVideos();
       // 지운 클립이 선택돼 있었다면 첫 클립으로
-      if (selectedVideo && selectedVideo._id === videoId) setSelectedVideoIndex(0);
+      if (selectedVideo?._id === videoId) setSelectedKey((current) => current === videoId ? null : current);
       showSuccess('클립을 지웠어요');
     } catch (error) {
       showError('지우지 못했어요', error instanceof Error ? error.message : undefined);
@@ -293,165 +274,25 @@ export default function LiveClipManager({
               }}
               onApplyDurationToSong={canManage && editingVideo._id ? (d) => { void applyDurationToSameSongClips(editingVideo._id!, d); } : undefined}
             />
-          ) : songVideos.length > 0 ? (
-            <div className="flex-1 min-h-0 overflow-y-auto" 
-               style={{
-                 scrollbarWidth: 'thin',
-                 scrollbarColor: 'rgba(156, 163, 175, 0.5) transparent'
-               }}>
-            <div className="space-y-2 p-2 pb-4">
-              {/* 유튜브 플레이어 */}
-              <div className="relative">
-              <div className={`w-full bg-gray-50 dark:bg-gray-800 rounded-lg overflow-hidden transition-all duration-300 ${
-                isPlayerMinimized 
-                  ? 'aspect-video max-h-[20vh] min-h-[120px]'
-                  : 'aspect-video max-h-[40vh] sm:max-h-[45vh] min-h-[140px] sm:min-h-[250px]'
-              }`}>
-                {/* 시청 모드: 구간 전용 플레이어 (유튜브/치지직 공통) */}
-                {selectedVideo && !editingVideoId && (
-                  <ClipPlayer
-                    rangeSessionId={rangeSessionId}
-                    // 편집으로 시간이 바뀌면 key가 달라져 플레이어가 새 값으로 재마운트된다
-                    key={`clip-player-${selectedVideo._id}-${selectedVideo.startTime ?? 0}-${selectedVideo.endTime ?? 'end'}`}
-                    platform={selectedVideo.platform || 'youtube'}
-                    videoId={selectedVideo.videoId}
-                    startTime={selectedVideo.startTime || 0}
-                    endTime={selectedVideo.endTime}
-                    autoplay={shouldAutoPlay}
-                    posterDate={formatOriginalDateForDisplay(selectedVideo.originalDateString, selectedVideo.sungDate)}
-                    posterAddedBy={selectedVideo.addedByName}
-                    posterThumbnail={selectedVideo.thumbnailUrl}
-                    posterDescription={selectedVideo.description}
-                    trackPlayClipId={selectedVideo._id}
-                    onEnded={() => {
-                      // 다음 클립 연속 재생
-                      if (selectedVideoIndex < displayVideos.length - 1) {
-                        setTimeout(() => {
-                          setShouldAutoPlay(true);
-                          setSelectedVideoIndex(selectedVideoIndex + 1);
-                        }, 100);
-                      }
-                    }}
-                    className="w-full h-full"
-                  />
-                )}
-
-              </div>
-              
-              {/* 플레이어 크기 조절 버튼 */}
-              <button
-                onClick={() => setIsPlayerMinimized(!isPlayerMinimized)}
-                className="absolute top-2 right-2 p-1.5 bg-black/50 hover:bg-black/70 text-white 
-                         rounded-lg transition-colors duration-200 backdrop-blur-sm z-10"
-                title={isPlayerMinimized ? "플레이어 확대" : "플레이어 축소"}
-              >
-                {isPlayerMinimized ? (
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                  </svg>
-                ) : (
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12l-5-5m5 5l-5 5m5-5H4" />
-                  </svg>
-                )}
-              </button>
-            </div>
-            
-              {/* 영상 목록 헤더 */}
-              <div className="flex items-center justify-between gap-2">
-                <h5 className="shrink-0 text-sm font-medium text-light-text/70 dark:text-dark-text/70">
-                  라이브 클립 ({songVideos.length}개)
-                </h5>
-                <div className="flex items-center gap-2">
-                  {/* 정렬 */}
-                  {songVideos.length > 1 && (
-                    <div className="flex items-center rounded-lg bg-light-primary/10 p-0.5 text-xs dark:bg-dark-primary/10">
-                      {([
-                        ['recent', '최신'],
-                        ['popular', '인기'],
-                        ['verified', '검증'],
-                      ] as const).map(([key, label]) => (
-                        <button
-                          key={key}
-                          onClick={() => setSortBy(key)}
-                          className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                            sortBy === key
-                              ? 'bg-white text-light-accent shadow-sm dark:bg-gray-700 dark:text-dark-accent'
-                              : 'text-light-text/55 hover:text-light-accent dark:text-dark-text/55 dark:hover:text-dark-accent'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {session ? (
-                    <button
-                      onClick={() => setShowAddVideoForm(true)}
-                      className="flex min-h-9 items-center gap-1 rounded-lg bg-light-accent/20 px-3 py-1.5 text-xs font-medium text-light-accent transition-colors duration-200 hover:bg-light-accent/30 dark:bg-dark-accent/20 dark:text-dark-accent dark:hover:bg-dark-accent/30"
-                    >
-                      <PlusIcon className="h-3 w-3" />
-                      클립 추가
-                    </button>
-                  ) : (
-                    <a href="/auth/signin" title="로그인하면 라이브 클립을 추가할 수 있어요" className="flex min-h-9 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-light-text/60 hover:bg-light-primary/10 dark:text-dark-text/60 dark:hover:bg-dark-primary/15">
-                      <PlusIcon className="h-3 w-3" />
-                      로그인하고 추가
-                    </a>
-                  )}
-                </div>
-              </div>
-              
-              {/* 영상 목록 */}
-              <div className="space-y-2">
-                {displayVideos.map((video, index) => {
-                  const overlapInfo = getVideoOverlapInfo(video);
-                  
-                  return (
-                    <ClipRow
-                      key={video._id}
-                      video={video}
-                      isSelected={selectedVideoIndex === index}
-                      isDimmed={!!editingVideoId && selectedVideoIndex !== index}
-                      canEdit={canEditVideo(video) && !editingVideoId}
-                      isDeleting={isDeletingVideo === video._id}
-                      showOverlap={canEditVideo(video)}
-                      overlapInfo={overlapInfo}
-                      overlapExpanded={expandedOverlapInfo === video._id}
-                      onSelect={() => handleVideoSelect(index)}
-                      onEdit={() => startEditVideo(video)}
-                      onDelete={() => video._id && handleDeleteVideo(video._id)}
-                      onToggleOverlap={() =>
-                        setExpandedOverlapInfo(expandedOverlapInfo === video._id ? null : (video._id ?? null))
-                      }
-                      actions={
-                        video._id ? (
-                          <ClipLikeButton clipId={video._id} initialCount={video.likeCount ?? 0} />
-                        ) : null
-                      }
-                      selectedActions={
-                        video._id ? (
-                          <>
-                            <ClipSourceLink
-                              platform={video.platform || 'youtube'}
-                              videoId={video.videoId}
-                              startTime={video.startTime || 0}
-                            />
-                            <AddClipToPlaylistButton clipId={video._id} />
-                            <ClipShareButton clipId={video._id} shareId={video.shareId} title={video.title} />
-                            <ClipReportButton clipId={video._id} />
-                          </>
-                        ) : null
-                      }
-                      selectedFooter={video._id && !editingVideoId ? (
-                        <ClipRangeButton clipId={video._id} sessionId={rangeSessionId} variant="compact" />
-                      ) : null}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          ) : selectedVideo ? (
+            <ClipViewer
+              videos={displayVideos}
+              songTitle={songTitle}
+              songArtist={songArtist}
+              continueClipRef={continueClipRef}
+              selectedIndex={selectedIndex}
+              sort={sortBy}
+              rangeSessionId={rangeSessionId}
+              large={large}
+              onLargeChange={setLarge}
+              onSelect={(index) => setSelectedKey(clipKey(displayVideos[index]))}
+              onSort={(sort) => { setSortBy(sort); setSelectedKey(null); }}
+              canEdit={canEditVideo}
+              onEdit={() => startEditVideo(selectedVideo)}
+              onDelete={() => { if (selectedVideo._id) void handleDeleteVideo(selectedVideo._id); }}
+              deleting={isDeletingVideo === selectedVideo._id}
+              onAdd={session ? () => setShowAddVideoForm(true) : undefined}
+            />
         ) : (
           <div className="flex-1 flex items-center justify-center text-light-text/50 dark:text-dark-text/50 min-h-0">
             <div className="text-center">

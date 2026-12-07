@@ -7,6 +7,14 @@ import { ClipRangeProvider } from '../range/ClipRangeProvider';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
+interface PlayQueueOptions {
+  shuffle?: boolean;
+  sourceId?: string;
+  sourceShareId?: string;
+  sourceOwned?: boolean;
+  startPosition?: number;
+}
+
 /**
  * 클립 플레이어 전역 상태. 루트 레이아웃에 마운트되어 페이지 전환에도 재생이 끊기지 않는다
  * (음악앱처럼 브라우징하며 계속 재생). 실제 미디어는 MiniPlayer가 렌더하는 ClipPlayer가 소유하고,
@@ -33,10 +41,12 @@ interface ClipPlayerContextValue {
   hasPrev: boolean;
   /** 같은 곡을 강제로 다시 마운트/재생하기 위한 nonce (한곡반복용). ClipPlayer key에 포함 */
   playNonce: number;
+  /** 새 큐의 첫 클립을 이어 들을 원본 영상 기준 위치. */
+  startPosition: number | null;
   playQueue: (
     clips: PlayerClip[],
     startIndex?: number,
-    opts?: { shuffle?: boolean; sourceId?: string; sourceShareId?: string; sourceOwned?: boolean },
+    opts?: PlayQueueOptions,
   ) => void;
   playAt: (queueIndex: number) => void;
   /** 현재 재생 중인 큐의 출처(플레이리스트) id. 라이브 반영 대상 판별용 */
@@ -87,6 +97,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
   const [playNonce, setPlayNonce] = useState(0);
+  const [startPosition, setStartPosition] = useState<number | null>(null);
   const playerRef = useRef<ClipPlayerHandle | null>(null);
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [sourceShareId, setSourceShareId] = useState<string | null>(null);
@@ -125,13 +136,14 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
     (
       clips: PlayerClip[],
       startIndex = 0,
-      opts?: { shuffle?: boolean; sourceId?: string; sourceShareId?: string; sourceOwned?: boolean },
+      opts?: PlayQueueOptions,
     ) => {
       if (clips.length === 0) return;
       const start = Math.max(0, Math.min(startIndex, clips.length - 1));
       const useShuffle = opts?.shuffle ?? shuffle;
       if (opts?.shuffle !== undefined && opts.shuffle !== shuffle) setShuffle(opts.shuffle);
       setHasInteracted(true);
+      setStartPosition(opts?.startPosition ?? null);
       setSourceId(opts?.sourceId ?? null);
       setSourceShareId(opts?.sourceShareId ?? null);
       setSourceOwned(opts?.sourceOwned ?? false);
@@ -176,6 +188,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
   const playAt = useCallback(
     (queueIndex: number) => {
       setHasInteracted(true);
+      setStartPosition(null);
       setPos(() => {
         const p = order.indexOf(queueIndex);
         return p >= 0 ? p : 0;
@@ -186,6 +199,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
   );
 
   const next = useCallback(() => {
+    setStartPosition(null);
     setPos((p) => {
       if (p + 1 < order.length) return p + 1;
       return repeat === 'all' ? 0 : p; // 끝: 전곡반복이면 처음으로, 아니면 유지
@@ -193,6 +207,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
   }, [order.length, repeat]);
 
   const prev = useCallback(() => {
+    setStartPosition(null);
     setPos((p) => {
       if (p > 0) return p - 1;
       return repeat === 'all' ? Math.max(0, order.length - 1) : 0;
@@ -203,6 +218,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
   // 백그라운드(화면 꺼짐/탭 숨김)에선 유튜브(iframe)는 재생이 불가하므로 자동 진행 시 건너뛴다
   // → 치지직 오디오 재생이 유튜브 클립에서 멈추지 않고 계속 이어진다. (포그라운드에선 정상 재생)
   const handleEnded = useCallback(() => {
+    setStartPosition(null);
     if (repeat === 'one') {
       setPlayNonce((n) => n + 1); // 같은 곡 재생 (remount)
       return;
@@ -254,7 +270,13 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
     setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'));
   }, []);
 
+  const reportPlaying = useCallback((active: boolean) => {
+    setPlaying(active);
+    if (active) setStartPosition(null);
+  }, []);
+
   const close = useCallback(() => {
+    setStartPosition(null);
     setQueue([]);
     setOrder([]);
     setPos(0);
@@ -315,6 +337,7 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
       hasNext,
       hasPrev,
       playNonce,
+      startPosition,
       playQueue,
       playAt,
       currentSourceId: sourceId,
@@ -330,12 +353,12 @@ export function ClipPlayerProvider({ children }: { children: React.ReactNode }) 
       close,
       setExpanded,
       playerRef,
-      reportPlaying: setPlaying,
+      reportPlaying,
     }),
     [
       queue, currentIndex, current, nextClip, upcomingClips, isExpanded, playing, hasInteracted, shuffle, repeat,
-      hasNext, hasPrev, playNonce, playQueue, playAt, sourceId, sourceShareId, sourceOwned, syncQueue, next, prev, handleEnded,
-      toggle, toggleShuffle, cycleRepeat, close,
+      hasNext, hasPrev, playNonce, startPosition, playQueue, playAt, sourceId, sourceShareId, sourceOwned, syncQueue, next, prev, handleEnded,
+      toggle, toggleShuffle, cycleRepeat, close, reportPlaying,
     ],
   );
 

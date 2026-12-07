@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
+import { clipNoteOf, clipSourceDescription, clipSourceOf } from '@/shared/utils/clip-source.mjs';
 import ClipShareView from '@/components/clip/ClipShareView';
 import { connectDB } from '@/shared/db/mongodb';
 import { getPublicClip, getPublicClipsForSong } from '@/domains/archive/clip.service';
@@ -26,9 +27,10 @@ export async function generateMetadata({ params }: ClipPageProps): Promise<Metad
   }
 
   const title = `${clip.title} - ${clip.artist}`;
-  const description = clip.description
-    ? clip.description
-    : `${clip.uploaderName}님이 공유한 아야의 라이브 클립${clip.sungDateLabel ? ` (${clip.sungDateLabel})` : ''}`;
+  const attribution = clipSourceDescription(clipSourceOf(clip));
+  const note = clipNoteOf(clip);
+  const description = [note, attribution].filter(Boolean).join(' · ')
+    || `${clip.uploaderName}님이 공유한 아야의 라이브 클립${clip.sungDateLabel ? ` (${clip.sungDateLabel})` : ''}`;
   const embedUrl = `${BASE_URL}/embed/clip/${clip.shareId}`;
   const pageUrl = `${BASE_URL}/clip/${clip.shareId}`;
   const oembedUrl = `${BASE_URL}/api/oembed?url=${encodeURIComponent(pageUrl)}&format=json`;

@@ -1,3 +1,5 @@
+import type { ClipSource } from '@/types';
+import { CLIP_SOURCE_KINDS } from '@/shared/utils/clip-source.mjs';
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { generateShortId } from '@/shared/utils/short-id';
 import { parseVideoUrl, validateVideoUrl, type VideoPlatform } from '@/shared/utils/video-url';
@@ -16,7 +18,8 @@ export interface ISongVideo extends Document {
   videoUrl: string; // 유튜브 URL 또는 치지직 다시보기 URL
   videoId: string; // 플랫폼별 영상 ID (치지직은 String(videoNo))
   sungDate: Date; // 부른 날짜
-  description?: string; // 영상에 대한 설명 (옵션)
+  description?: string; // 클립 메모
+  source?: ClipSource;
   startTime?: number; // 시작 시간 (초) - 노래 시작 부분으로 바로 이동
   endTime?: number; // 종료 시간 (초) - 노래 끝나는 부분
   addedBy: mongoose.Types.ObjectId; // 추가한 사용자의 MongoDB ObjectId (User._id 참조)
@@ -103,6 +106,15 @@ const SongVideoSchema: Schema = new Schema({
     type: String,
     trim: true,
     maxlength: 500,
+  },
+  source: {
+    type: new Schema<ClipSource>({
+      kind: { type: String, enum: CLIP_SOURCE_KINDS, required: true },
+      commentAuthor: { type: String, trim: true },
+      timelineItemId: { type: String, trim: true },
+      timelinePlatform: { type: String, enum: ['youtube', 'chzzk'] },
+    }, { _id: false }),
+    default: undefined,
   },
   startTime: {
     type: Number,
@@ -206,7 +218,7 @@ const rangeChanges = new WeakMap<object, { before: ISongVideo; sourceChanged: bo
 SongVideoSchema.pre('findOneAndUpdate', async function() {
   const update = this.getUpdate();
   if (!update || Array.isArray(update)) return;
-  const set = { ...update, ...(update.$set || {}) } as Record<string, any>;
+  const set = { ...update, ...(update.$set || {}) } as Partial<Pick<ISongVideo, 'startTime' | 'endTime' | 'videoId' | 'platform' | 'isVerified'>>;
   const relevant = ['startTime', 'endTime', 'videoId', 'platform', 'isVerified'];
   if (!relevant.some(k => k in set)) return;
   const before = await this.model.findOne(this.getFilter()).session(this.getOptions().session ?? null).lean<ISongVideo>();

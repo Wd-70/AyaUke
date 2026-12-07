@@ -34,7 +34,10 @@ export function useClipVerify(clipId: string, initialVerified: boolean, onChange
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clipId, action: verify ? "verify" : "unverify" }),
       });
-      if (!res.ok) throw new Error((await res.json()).error || "검증 상태 변경 실패");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error?.message || (typeof body?.error === "string" ? body.error : "") || "검증 상태 변경 실패");
+      }
       return verify;
     },
     onSuccess: (verify) => {

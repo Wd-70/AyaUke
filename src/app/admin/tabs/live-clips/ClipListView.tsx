@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminControl, adminPanel } from "@/components/admin/AdminPrimitives";
 import { useOverlayHistory } from "@/shared/motion/useOverlayHistory";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { ClipSourceDetails } from '@/components/clip/ClipSourceDetails';
 import Image from "next/image";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { CheckCircleIcon as CheckCircleSolid } from "@heroicons/react/24/solid";
@@ -174,6 +175,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                         {kstDay(clip.sungDate)} · {clip.addedByName}
                       </span>
                     </div>
+                    <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     {clip.sourceUnavailable && (

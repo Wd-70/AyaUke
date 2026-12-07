@@ -27,6 +27,7 @@ import { markClipCounted } from "./play-track-storage";
 import type { Mp4Rendition } from "@/shared/utils/chzzk-vod";
 import { loadStoredVolume, saveStoredVolume } from "./volume-storage";
 import { useClipTitle } from "@/hooks/useClipTitle";
+import { claimClipPlayback, releaseClipPlayback } from "./player/playback-focus";
 import { formatClipTime, formatRelativeClipTime } from "@/shared/utils/clip-time";
 
 export interface ClipPlayerProps {
@@ -41,6 +42,8 @@ export interface ClipPlayerProps {
   /** 없으면 영상 끝까지 */
   endTime?: number | null;
   autoplay?: boolean;
+  /** Playback in the song detail shares audio focus with other clip surfaces. */
+  songbookPlayback?: boolean;
   /** 구간 재생이 끝났을 때 (연속 재생 등에 사용) */
   onEnded?: () => void;
   onPlaybackError?: () => void;
@@ -62,6 +65,8 @@ export interface ClipPlayerProps {
   trackPlayClipId?: string;
   /** 재생/일시정지 상태 변화 통지 (미니플레이어 컨트롤 동기화용) */
   onPlayingChange?: (playing: boolean) => void;
+  /** 이미 조회한 원본 영상 제목을 시청 화면에도 표시한다. */
+  onVideoTitleChange?: (title: string | null) => void;
   /** 다음/이전 트랙 (제공 시 MediaSession 잠금화면 컨트롤에 연결) */
   onNext?: () => void;
   onPrev?: () => void;
@@ -173,6 +178,18 @@ interface PlayerAdapter {
   setMuted: (muted: boolean) => void;
 }
 
+interface YouTubeIframePlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number;
+  getDuration(): number;
+  setVolume(volume: number): void;
+  mute(): void;
+  unMute(): void;
+  destroy(): void;
+}
+
 // 유튜브 IFrame API 전역 — 이 파일의 loadYouTubeApi가 불러온다
 declare global {
   interface Window {
@@ -216,6 +233,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   startTime,
   endTime,
   autoplay = false,
+  songbookPlayback = false,
   onEnded,
   onPlaybackError,
   extendedControls = false,
@@ -226,6 +244,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   posterDescription,
   trackPlayClipId,
   onPlayingChange,
+  onVideoTitleChange,
   onNext,
   onPrev,
   mediaMeta,
@@ -253,7 +272,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   const initialPlaybackRef = useRef(initialPlayback);
   initialPlaybackRef.current = initialPlayback;
   // facade에 보여줄 실제 영상 제목을 가볍게 lazy-load(스트림 없이). 받기 전엔 메모로 폴백.
-  const lazyTitle = useClipTitle(platform, videoId, !activated);
+  const lazyTitle = useClipTitle(platform, videoId, !activated || Boolean(onVideoTitleChange));
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const playbackErrorRef = useRef(onPlaybackError);
@@ -308,12 +327,23 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   const playIntentRef = useRef(false);
   const lastResumeRef = useRef(0);
   const mediaPosTsRef = useRef(0); // MediaSession positionState 스로틀(~1Hz)
-  playingRef.current = playing;
   onEndedRef.current = onEnded;
   onNearEndRef.current = onNearEnd;
   // 플레이어 초기화 시 저장된 음량을 적용하기 위한 최신 값 참조
   const volumeRef = useRef({ volume, muted });
   volumeRef.current = { volume, muted };
+
+  const setPlaybackActive = useCallback((active: boolean) => {
+    playingRef.current = active;
+    setPlaying(active);
+  }, []);
+
+  const pausePlayback = useCallback(() => {
+    playIntentRef.current = false;
+    releaseClipPlayback(pausePlayback);
+    setPlaybackActive(false);
+    adapterRef.current?.pause();
+  }, [setPlaybackActive]);
 
   const clipEnd = useCallback(
     () => (validEndTime != null ? validEndTime : startTime + clipDuration || Infinity),
@@ -353,7 +383,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
         v.src = rend.url;
         const onMeta = () => {
           v.currentTime = t;
-          if (wasPlaying) void v.play();
+          if (wasPlaying && playIntentRef.current) void v.play();
         };
         v.addEventListener("loadedmetadata", onMeta, { once: true });
       }
@@ -402,7 +432,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
         "loadedmetadata",
         () => {
           v.currentTime = t;
-          if (wasPlaying) void v.play();
+          if (wasPlaying && playIntentRef.current) void v.play();
         },
         { once: true },
       );
@@ -471,8 +501,20 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
     const shouldPlay = restore?.play ?? true;
     playIntentRef.current = shouldPlay;
 
+    const onPlay = () => {
+      claimClipPlayback(pausePlayback, songbookPlayback);
+      setPlaybackActive(true);
+      setEnded(false);
+      setStarted(true);
+      playIntentRef.current = true;
+    };
+    const stopTracking = () => {
+      releaseClipPlayback(pausePlayback);
+      setPlaybackActive(false);
+    };
+
     if (platform === "youtube") {
-      let player: any = null;
+      let player: YouTubeIframePlayer | null = null;
       let host: HTMLDivElement | null = null;
       loadYouTubeApi().then(() => {
         if (cancelled || !ytMountRef.current) return;
@@ -500,7 +542,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
             autoplay: shouldPlay ? 1 : 0,
           },
           events: {
-            onReady: (e: any) => {
+            onReady: (e: { target: YouTubeIframePlayer }) => {
               if (cancelled) return;
               adapterRef.current = {
                 play: () => e.target.playVideo(),
@@ -523,17 +565,15 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
               if (!shouldPlay) { adapterRef.current.pause(); setStarted(true); }
               setReady(true);
             },
-            onStateChange: (e: any) => {
+            onStateChange: (e: { data: number }) => {
               if (cancelled) return;
               const YT = window.YT;
               if (e.data === YT.PlayerState.PLAYING) {
-                setPlaying(true);
-                setEnded(false);
-                setStarted(true);
+                onPlay();
               } else if (e.data === YT.PlayerState.PAUSED) {
-                setPlaying(false);
+                stopTracking();
               } else if (e.data === YT.PlayerState.ENDED) {
-                setPlaying(false);
+                stopTracking();
                 setEnded(true);
                 if (!endedRef.current) {
                   endedRef.current = true;
@@ -550,6 +590,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
 
       return () => {
         cancelled = true;
+        releaseClipPlayback(pausePlayback);
         adapterRef.current = null;
         try {
           player?.destroy?.();
@@ -599,7 +640,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       video.volume = volumeRef.current.volume;
       video.muted = volumeRef.current.muted;
       setReady(true);
-      if (shouldPlay) void video.play();
+      if (playIntentRef.current) void video.play();
       else { video.pause(); setStarted(true); }
     };
 
@@ -674,14 +715,9 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
         if (!cancelled) setError(err.message || "영상을 로드할 수 없습니다.");
       });
 
-    const onPlay = () => {
-      setPlaying(true);
-      setEnded(false);
-      setStarted(true);
-      playIntentRef.current = true; // 재생 중 = 재생 의도 있음
-    };
+
     const onPause = () => {
-      setPlaying(false);
+      stopTracking();
       // 백그라운드(화면 꺼짐/앱 최소화)에서 브라우저가 강제로 일시정지시킨 경우 재생 복원.
       // 사용자가 명시적으로 정지한 경우엔 playIntentRef가 false라 복원하지 않는다.
       // 폭주 방지로 최소 1초 간격으로만 재시도.
@@ -697,7 +733,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       }
     };
     const onVideoEnded = () => {
-      setPlaying(false);
+      stopTracking();
       setEnded(true);
       if (!endedRef.current) {
         endedRef.current = true;
@@ -738,6 +774,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
 
     return () => {
       cancelled = true;
+      releaseClipPlayback(pausePlayback);
       video.removeEventListener("timeupdate", onTimeUpdateMS);
       adapterRef.current = null;
       video.removeEventListener("play", onPlay);
@@ -756,7 +793,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [platform, videoId, startTime, endTime, activated]);
+  }, [platform, videoId, startTime, endTime, activated, songbookPlayback, pausePlayback, setPlaybackActive]);
 
   // ── 구간 경계 강제 + 진행 추적 ──────────────────────────────────
   // rAF로 포그라운드에선 60fps 부드럽게 그리되, rAF는 탭이 백그라운드면 완전히
@@ -879,10 +916,10 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       adapter.seekTo(startTime);
       setEnded(false);
       endedRef.current = false;
+      nearEndFiredRef.current = false;
       adapter.play();
     } else if (playing) {
-      playIntentRef.current = false; // 사용자 명시적 정지 → 백그라운드 복원 안 함
-      adapter.pause();
+      pausePlayback();
     } else {
       playIntentRef.current = true;
       adapter.play();
@@ -897,10 +934,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       playIntentRef.current = true;
       adapterRef.current?.play();
     },
-    pause: () => {
-      playIntentRef.current = false; // 외부 명시적 정지 → 백그라운드 복원 안 함
-      adapterRef.current?.pause();
-    },
+    pause: pausePlayback,
     toggle: () => {
       if (!activated) { setActivated(true); return; }
       togglePlay();
@@ -917,6 +951,13 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   useEffect(() => {
     onPlayingChangeRef.current?.(playing);
   }, [playing]);
+
+  const videoTitle = lazyTitle || vodTitle || null;
+  const onVideoTitleChangeRef = useRef(onVideoTitleChange);
+  onVideoTitleChangeRef.current = onVideoTitleChange;
+  useEffect(() => {
+    onVideoTitleChangeRef.current?.(videoTitle);
+  }, [videoTitle]);
 
   // 라디오 활성 여부 통지 — 치지직이면 오디오 트랙 유무와 무관하게 컴팩트 패널 UI로 통일한다.
   // (오디오 있음 → 진짜 오디오 전용 / 없음 → 최저화질 재생, 표기만 다름)
@@ -1255,7 +1296,8 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/20 to-black/65" />
           {/* 정보: (치지직)배지·날짜·업로더 + 제목(lazy-load, 받기 전엔 메모) — 양 플랫폼 공통 */}
-          {(posterDate || posterAddedBy || posterDescription || lazyTitle) && (
+          {/* 접힌 작은 막대(hideChrome)에선 글자를 빼고 재생 단추만 작게 */}
+          {!hideChrome && (posterDate || posterAddedBy || posterDescription || lazyTitle) && (
             <div className="absolute top-0 left-0 right-0 px-3 pt-2.5 sm:px-4 sm:pt-3 text-left">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 {platform === "chzzk" && (
@@ -1284,7 +1326,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
             </div>
           )}
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="w-16 h-16 rounded-full bg-gradient-to-br from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple flex items-center justify-center shadow-lg shadow-black/40 transition-transform duration-200 group-hover/facade:scale-110">
+            <span className={`${hideChrome ? 'w-8 h-8 [&>svg]:w-4 [&>svg]:h-4' : 'w-16 h-16'} rounded-full bg-gradient-to-br from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple flex items-center justify-center shadow-lg shadow-black/40 transition-transform duration-200 group-hover/facade:scale-110`}>
               <PlayIcon className="w-8 h-8 text-white translate-x-0.5" />
             </span>
           </span>

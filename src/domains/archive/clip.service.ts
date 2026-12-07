@@ -1,5 +1,6 @@
 import SongVideo from './schemas/song-video.schema';
 import SongDetail from '@/domains/catalog/song.schema';
+import type { ClipSource } from '@/types';
 import User from '@/models/User';
 import { NotFoundError, ValidationError } from '@/shared/api/errors';
 
@@ -46,6 +47,7 @@ export interface PublicClipDTO {
   /** 표시용 날짜 라벨 "YYYY.MM.DD" (KST) */
   sungDateLabel: string | null;
   description: string | null;
+  source?: ClipSource;
   uploaderName: string;
   thumbnailUrl: string | null;
   isVerified: boolean;
@@ -265,6 +267,7 @@ export async function getPublicClip(idOrShareId: string): Promise<PublicClipDTO 
     sungDate: sungDate ? new Date(sungDate).toISOString() : null,
     sungDateLabel,
     description: (clip.description as string) || null,
+    source: (clip.source as ClipSource | undefined) ?? undefined,
     uploaderName: (resolved.addedByName as string) || '익명',
     thumbnailUrl: (clip.thumbnailUrl as string) || null,
     isVerified: !!clip.isVerified,
@@ -485,7 +488,7 @@ export async function listClips(query: ClipsQuery) {
   if (addedBy) match.addedByName = new RegExp(`^${escapeRegex(addedBy)}$`, 'i');
   if (search) {
     const regex = new RegExp(escapeRegex(search.trim()), 'i');
-    match.$or = [{ title: regex }, { artist: regex }, { titleAlias: regex }, { artistAlias: regex }, { addedByName: regex }, { description: regex }];
+    match.$or = [{ title: regex }, { artist: regex }, { titleAlias: regex }, { artistAlias: regex }, { addedByName: regex }, { description: regex }, { 'source.commentAuthor': regex }];
   }
 
   const [result] = await SongVideo.aggregate([

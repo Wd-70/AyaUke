@@ -21,6 +21,7 @@ export interface WorksetTimeline {
   isRelevant: boolean;
   matchedSongId?: string;
   commentAuthor?: string;
+  customDescription?: string;
 }
 
 export interface WorksetYoutube {

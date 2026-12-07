@@ -4,6 +4,8 @@ import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import Footer from '@/components/Footer'
+import { ClipSourceDetails } from './ClipSourceDetails'
+import type { ClipSourceFields } from '@/shared/utils/clip-source.mjs'
 import ClipSourceLink from './ClipSourceLink'
 import ClipRangeButton from './range/ClipRangeButton'
 import { useClipPlayer } from './player/ClipPlayerProvider'
@@ -30,7 +32,7 @@ import {
   EllipsisHorizontalIcon,
 } from '@heroicons/react/24/outline'
 
-interface ClipItem {
+interface ClipItem extends ClipSourceFields {
   _id?: string
   id?: string
   songId?: string
@@ -43,7 +45,6 @@ interface ClipItem {
   endTime?: number
   sungDate?: string
   thumbnailUrl?: string
-  description?: string
   sourceUnavailable?: boolean
 }
 
@@ -443,6 +444,7 @@ export default function ClipPlaylistDetailView({ data, shareId }: Props) {
                       {clip.artist}
                       {clip.sungDate && <span> · {fmtDate(clip.sungDate)}</span>}
                     </div>
+                    <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                     <div className="mt-0.5 flex items-center gap-2">
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${

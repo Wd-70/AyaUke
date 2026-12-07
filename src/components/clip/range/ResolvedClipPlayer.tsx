@@ -67,7 +67,7 @@ const PlaybackSession = forwardRef<ClipPlayerHandle, Props & { owner: string }>(
   return <ClipPlayer {...props} key={revision} ref={player} platform={snapshot.platform} videoId={snapshot.videoId}
         startTime={snapshot.effective.startTime} endTime={snapshot.effective.endTime}
         autoplay={!editor.isOpen && props.autoplay}
-        initialPlayback={editor.isOpen ? { position: player.current?.getCurrentTime?.() ?? snapshot.effective.startTime, play: false } : resume}
+        initialPlayback={editor.isOpen ? { position: player.current?.getCurrentTime?.() ?? snapshot.effective.startTime, play: false } : resume ?? props.initialPlayback}
         onEnded={() => { if (!editor.isOpen) props.onEnded?.(); }} />;
 });
 

@@ -18,7 +18,8 @@ type ReasonKey = (typeof REASONS)[number]['key'];
 
 interface ClipReportButtonProps {
   clipId: string;
-  size?: 'sm' | 'lg';
+  /** label: 테두리 없이 작은 아이콘 + 이름표(도구 줄용) */
+  size?: 'sm' | 'lg' | 'label';
   className?: string;
 }
 
@@ -31,6 +32,7 @@ export default function ClipReportButton({ clipId, size = 'sm', className = '' }
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const lg = size === 'lg';
+  const label = size === 'label';
 
   const submit = async () => {
     setSubmitting(true);
@@ -72,11 +74,11 @@ export default function ClipReportButton({ clipId, size = 'sm', className = '' }
         className={`inline-flex items-center gap-1 rounded-full transition-all duration-200 ${
           lg
             ? 'border border-light-primary/30 bg-white/60 px-4 py-2 text-base font-semibold hover:-translate-y-0.5 hover:border-amber-400/60 dark:border-dark-primary/30 dark:bg-gray-800/60'
-            : 'px-1.5 py-0.5 text-xs'
+            : label ? 'text-xs' : 'px-1.5 py-0.5 text-xs'
         } text-light-text/45 hover:text-amber-500 dark:text-dark-text/45 ${className}`}
       >
         <FlagIcon className={lg ? 'h-5 w-5' : 'h-4 w-4'} />
-        {lg && <span>신고</span>}
+        {(lg || label) && <span>신고</span>}
       </button>
 
       {/* 공용 시트 — 클립 상세(z-80) 위에 뜬다. 포털이어도 React 이벤트는 부모로 전파되므로 막아 둔다. */}

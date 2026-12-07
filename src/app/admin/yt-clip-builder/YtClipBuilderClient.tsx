@@ -6,6 +6,7 @@
  * DB 반영은 마지막 "클립 생성"(기존 bulk 라우트)뿐.
  */
 
+import type { ClipSource } from '@/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import VideoWorkPanel from "./VideoWorkPanel";
 import { toYtTime } from "@/shared/utils/clip-anchors";
@@ -197,7 +198,7 @@ export default function YtClipBuilderClient() {
     const sungDate = candidate?.titleDate || selectedVideo.chzzkDate;
     const videoUrl = `https://www.youtube.com/watch?v=${ytId}`;
 
-    const clips: Array<{ songId: string; videoUrl: string; sungDate: string; startTime: number; endTime?: number; description: string }> = [];
+    const clips: Array<{ songId: string; videoUrl: string; sungDate: string; startTime: number; endTime?: number; description?: string; source: ClipSource }> = [];
     for (let i = 0; i < tls.length; i++) {
       const t = tls[i];
       const songId = matches[t.id] ?? t.matchedSongId;
@@ -213,8 +214,11 @@ export default function YtClipBuilderClient() {
         const dur = songsById.get(songId)?.clipDuration;
         if (dur && dur > 0) endTime = startTime + Math.round(dur);
       }
-      const description = t.commentAuthor ? `${t.commentAuthor}님의 댓글로부터 생성되었습니다` : "댓글 타임라인 기반 생성";
-      clips.push({ songId, videoUrl, sungDate, startTime, endTime, description });
+      clips.push({
+        songId, videoUrl, sungDate, startTime, endTime,
+        description: t.customDescription,
+        source: { kind: 'timeline', commentAuthor: t.commentAuthor?.trim() || undefined, timelineItemId: t.id, timelinePlatform: 'chzzk' },
+      });
     }
 
     if (clips.length === 0) { setResult("생성할 클립이 없습니다."); return; }

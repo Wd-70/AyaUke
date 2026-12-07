@@ -63,6 +63,7 @@ export default function SongCard({
 
   // 카드 → 상세 모핑(View Transitions). 지원 여부는 하이드레이션 뒤에 정한다(서버엔 document가 없다).
   const cardRef = useRef<HTMLDivElement>(null);
+  const continueClipRef = useRef<(() => void) | null>(null);
   const [morphable, setMorphable] = useState(false);
   useEffect(() => setMorphable(canMorph()), []);
   const openDialog = useCallback(() => {
@@ -72,6 +73,7 @@ export default function SongCard({
 
   // 다이얼로그 닫기 — 열린 상세가 카드 자리로 돌아가며 줄어든다
   const handleCloseDialog = useCallback(() => {
+    continueClipRef.current?.();
     if (!morphable) return setIsExpanded(false);
     morph('song-morph', document.querySelector('[data-song-sheet]'), () => setIsExpanded(false), () => cardRef.current);
   }, [morphable]);
@@ -684,6 +686,7 @@ export default function SongCard({
         song={song}
         isExpanded={isExpanded}
         onClose={handleCloseDialog}
+        continueClipRef={continueClipRef}
         instant={morphable}
         isMobileScreen={typeof window !== 'undefined' ? window.innerWidth < 768 : false}
         songVideos={songVideos}

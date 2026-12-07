@@ -1,7 +1,8 @@
+import type { ClipSourceFields } from '@/shared/utils/clip-source.mjs';
 import { toKstDateString } from "@/shared/utils/stream-date";
 /** 라이브 클립 관리 탭 공용 타입/유틸 */
 
-export interface ClipData {
+export interface ClipData extends ClipSourceFields {
   _id: string;
   songId: string;
   title: string;
@@ -10,7 +11,6 @@ export interface ClipData {
   videoUrl: string;
   videoId: string;
   sungDate: string;
-  description?: string;
   startTime?: number;
   endTime?: number;
   addedBy: string;
