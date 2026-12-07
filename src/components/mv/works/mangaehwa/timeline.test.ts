@@ -45,8 +45,9 @@ describe('scenesOf', () => {
     expect(SCENES.filter((d) => d.tech.includes('영상')).map((d) => d.id)).toEqual(['bleedFootage', 'scroll', 'joinStroke', 'footageBig']);
   });
 
-  it('그린 장면: 전주~후렴1(0~10), 간주1·2절 밤(11~15), 후렴2 첫 장면', () => {
-    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual(SCENES.map((_, i) => i).filter((i) => i <= 27));
+  it('모든 장면이 그려지고(콘티 없음), 더 얹을 것이 남은 장면도 없다', () => {
+    expect(SCENES.every((d) => d.drawn)).toBe(true);
+    expect(SCENES.filter((d) => d.todo).map((d) => d.id)).toEqual([]);
     expect(SCENES.slice(11, 16).every((d) => d.drawn === 'night')).toBe(true);
   });
 

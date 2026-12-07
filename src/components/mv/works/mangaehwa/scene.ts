@@ -8,6 +8,7 @@ import { createNight } from './night';
 import { createBloom2 } from './bloom2';
 import { createBridge } from './bridge';
 import { createBloom3 } from './bloom3';
+import { createOutro } from './outro';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
@@ -54,6 +55,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
   const bloom2 = createBloom2(sheets, fonts);
   const bridge = createBridge(sheets, fonts);
   const bloom3 = createBloom3(sheets, fonts);
+  const outro = createOutro(sheets, fonts, { date: clip.sungDateLabel ?? undefined });
 
   function derive() {
     scenes = scenesOf(lines, C);
@@ -323,6 +325,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       } else if (span.def.drawn === 'bloom2') bloom2.draw(main, t, span.index, video);
       else if (span.def.drawn === 'bridge') bridge.draw(main, t, span.index, video);
       else if (span.def.drawn === 'bloom3') bloom3.draw(main, t, span.index, video);
+      else if (span.def.drawn === 'outro') outro.draw(main, t, span.index);
       else storyboard(main, span, t, video);
       main.restore();
       reset(main);
