@@ -30,10 +30,14 @@ def main():
 
     c = get(f'https://api.chzzk.naver.com/service/v3/videos/{a.video}', a.video)['content']
     pb = get(f"https://apis.naver.com/neonplayer/vodplay/v2/playback/{c['videoId']}?key={c['inKey']}", a.video)
-    audio = next(
-        s['representation'][0]['baseURL'][0]['value']
-        for p in pb['period'] for s in p['adaptationSet'] if s.get('mimeType') == 'audio/mp4'
-    )
+    sets = [s for p in pb['period'] for s in p['adaptationSet']]
+    audio_sets = [s for s in sets if s.get('mimeType') == 'audio/mp4']
+    if audio_sets:
+        audio = audio_sets[0]['representation'][0]['baseURL'][0]['value']
+    else:
+        # 옛 다시보기(ABR_HLS)는 소리 트랙이 따로 없다 — 가장 가벼운 mp4 영상에서 소리만 뽑는다(-vn)
+        reps = [r for s in sets if s.get('mimeType') == 'video/mp4' for r in s['representation']]
+        audio = min(reps, key=lambda r: int(r.get('bandwidth') or 0))['baseURL'][0]['value']
     out = work_dir(a.song) / 'source.wav'
     start = max(0.0, a.start - a.pad)
     subprocess.run([FFMPEG, '-y', '-v', 'error', '-ss', str(start), '-i', audio, '-t', str(a.end - start + a.pad),
