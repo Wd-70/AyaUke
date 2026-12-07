@@ -41,6 +41,9 @@ export function keysOf(scenes: SceneSpan[], lines: MvLyricLine[], C: Cues): Keys
     sungEnd: lines[7]?.end ?? DEFAULT_KEYS.sungEnd,
     night: s[11],
     drums: C.drums,
+    pourScroll: C.pourScroll,
+    forestPetals: C.forestPetals,
+    windCover: C.windCover,
     lines,
   };
 }

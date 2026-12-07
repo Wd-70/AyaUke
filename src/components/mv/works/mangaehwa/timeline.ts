@@ -24,8 +24,11 @@ export const CUES: Cues = cuesDoc;
 export const CUE_LABELS: Record<keyof Cues, string> = {
   beatOffset: '박 보정 — 장면 전환·박 연출 전체 (+ 늦게 / − 일찍)',
   drums: '후렴2 드럼 첫 킥 — 빛 가지가 진짜 꽃가지로 (장면 16)',
+  pourScroll: '「되려 하네」의 「하」 — 족자 밖으로 꽃잎이 쏟아짐 (장면 17)',
   stop: '브릿지 거의 무음 — 꽃잎이 먹물 연못에 닿음 (장면 21)',
-  burst: '「생을 채우네」의 「네」 — 먹 방울이 터지며 만개 (장면 24, 첫 킥보다 약 0.65초 앞)',
+  burst: '「생을 채우네」의 「네」 — 먹 방울이 터지며 만개 (장면 24)',
+  forestPetals: '후렴3 C6 — 숲에서 꽃잎이 한꺼번에 날림 (장면 24)',
+  windCover: '「되려 하네」의 「하」 — 회오리 끝에 꽃잎이 화면을 덮음 (장면 25)',
   songEnd: '노래 끝 — 한지로 돌아와 낙관, 무음 꼬리 (장면 31)',
   outro: '페이드 아웃',
 };
@@ -43,13 +46,6 @@ export const CUE_LIST: MvCue[] = (Object.keys(CUE_LABELS) as (keyof Cues)[]).map
 
 /** 가사 타이밍 — lyrics.json (로컬 편집기 `/mv/[id]/edit`로 조정) */
 export const LYRICS: MvLyricLine[] = toLines(lyricsDoc as LyricsDoc);
-
-/**
- * 「꽃잎이 되려 하네」의 「하」(후렴2·후렴3) — 꽃잎이 터지는 자리. 보컬에서 'ㅎ' 뒤 모음이 시작하는 순간을 쟀다
- * (137.66~137.75·199.57~199.60 숨소리 뒤 G♯4). 그 뒤 「네」에서 C6로 뛰지만 터지는 느낌은 「하」(2026-12-07 사용자).
- * 소리는 움직이지 않으므로 고정 시각
- */
-export const HA = [137.78, 199.63] as const;
 
 /** 마디 번호(0부터, 소수 가능) → 시각 */
 export const barTime = (bar: number, c: Cues) => BEAT_PHASE + c.beatOffset + bar * BAR;

@@ -45,6 +45,13 @@ export interface Keys {
   sungEnd: number;
   night: number;
   drums: number;
+  /**
+   * 꽃잎이 터지는 시각(편집기 효과 시각) — 족자 밖으로 쏟아짐(「하」) · 숲의 C6 · 회오리 끝 화면 덮음(「하」).
+   * 처음 값은 보컬에서 'ㅎ' 뒤 모음이 시작하는 순간을 0.03초 간격으로 잰 것(그 뒤 「네」에서 C6로 뛰지만 터지는 느낌은 「하」, 2026-12-07 사용자)
+   */
+  pourScroll: number;
+  forestPetals: number;
+  windCover: number;
   /** 가사 덩어리 시각 — 장면 안의 작은 연출(「홀로」 등)을 그 말에 맞출 때 */
   lines: MvLyricLine[];
 }
@@ -61,6 +68,9 @@ export const DEFAULT_KEYS: Keys = {
   sungEnd: 80,
   night: 86,
   drums: 126.35,
+  pourScroll: 137.78,
+  forestPetals: 185.45,
+  windCover: 199.63,
   lines: [],
 };
 

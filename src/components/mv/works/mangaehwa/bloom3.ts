@@ -6,7 +6,7 @@
 import { TAU, clamp, easeOutCubic, hash, lerp, setFont, splatter } from '../../engine';
 import { PINK_PLUM, type Plum, WHITE_PLUM, drawPlum, flower, growPlum } from '../../branch';
 import { depthPetals, drawBlurred, petalBurst, petalStack } from '../../depth';
-import { BAR, HA } from './timeline';
+import { BAR } from './timeline';
 import { COL, type Ctx, H, type Sheets, type SheetFonts, W } from './sheets';
 import { POSE, ayaWashed, cloth, figure, mixPose } from './figure';
 
@@ -18,7 +18,6 @@ const PETAL = '#f7cbd8';
 export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
   const voice = sheets.voice;
   const K = () => sheets.keys();
-  const peakIn = (a: number, b: number) => voice.peaks.find((p) => p.t >= a && p.t < b);
 
   // ── 24 만개한 숲 ─────────────────────────────────
   const BURST_C: Pt = [W / 2, H * 0.55];
@@ -140,10 +139,9 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
     );
     c.restore();
     gusts(c, t);
-    // 185.5 C6 — 꽃잎이 한꺼번에 날림
-    const pk = peakIn(t0 - 0.5, t0 + 4);
-    if (pk && t >= pk.t) {
-      const a = t - pk.t;
+    // C6(편집기 효과 시각 forestPetals) — 꽃잎이 한꺼번에 날림
+    if (t >= k.forestPetals) {
+      const a = t - k.forestPetals;
       petalBurst(c, a, { seed: 501, x: BURST_C[0], y: BURST_C[1] - 60, count: 200, color: PETAL, heart: COL.pinkDeep, power: 1150, size: 30 });
       petalBurst(c, a, { seed: 502, x: BURST_C[0], y: BURST_C[1] - 60, count: 80, color: '#fbf7f2', heart: '#f3dfe3', power: 900, size: 26 });
     }
@@ -160,7 +158,7 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
    */
   const RAMP = (t: number) => {
     const t0 = K().s[25];
-    const D = Math.max(1, HA[1] - t0);
+    const D = Math.max(1, K().windCover - t0);
     const u = clamp((t - t0) / D);
     return { k: u * u, // 세기
       // 돈 각도에 쓰는 세기의 적분(초) — 빠르기가 끊김 없이 붙게
@@ -180,12 +178,15 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
       const wide = hash(i * 6.1);
       const rx = 250 + 150 * hash(i * 5.3) + k * 620 * wide;
       const band = 360 + k * 520 * wide;
-      const y = AYA_GROUND - 80 - hash(i * 7.9) * band - ((t * (20 + 60 * k) + i * 13) % 60) + k * 140 * wide;
+      // 위아래는 느린 물결만 — 예전 톱니(% 60)는 회오리가 빨라질수록 60px씩 되돌아가 떨려 보였다(2026-12-08 사용자)
+      const y = AYA_GROUND - 80 - hash(i * 7.9) * band + 18 * Math.sin(t * 0.9 + i * 1.7) + k * 140 * wide;
       const x = AYA_X + Math.cos(a) * rx;
       const size = ((front ? 26 : 16) + 12 * hash(i)) * (1 + 0.5 * k * wide);
-      const flip = Math.cos(t * (2 + 3 * k) + i);
+      // 꽃잎 자체의 회전·뒤집힘은 회오리 세기와 상관없이 천천히(돌아가는 길만 빨라짐)
+      const spinRot = hash(i * 8.7) * TAU + t * (0.5 + 0.6 * hash(i * 4.4));
+      const flip = Math.cos(t * (1.1 + 0.8 * hash(i * 9.3)) + i);
       c.globalAlpha = (front ? 1 : 0.75) * join;
-      drawBlurred(c, flip > 0 ? pf : pb, x, y + s * 30, size, front ? (k * wide > 0.6 ? 1 : 0) : 1.5, a + i, Math.max(0.15, Math.abs(flip)), 1);
+      drawBlurred(c, flip > 0 ? pf : pb, x, y + s * 30, size, front ? (k * wide > 0.6 ? 1 : 0) : 1.5, spinRot, Math.max(0.15, Math.abs(flip)), 1);
     }
     c.globalAlpha = 1;
   }
@@ -200,9 +201,9 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
     c.ellipse(W / 2, AYA_GROUND + 160, 900, 180, 0, Math.PI, TAU);
     c.fill();
     depthPetals(c, t, { seed: 53, count: 26, color: PETAL, heart: COL.pink, layer: 'far', w: W, h: H, wind: 70, fall: 26, near: 110, far: 10, focus: 0.45 });
-    // 카메라가 천천히 돎 — 몸이 정면에서 조금씩 옆으로(좌우로 천천히 오감)
-    const orbit = Math.sin(age * 0.45);
-    const flip = orbit < 0;
+    // 카메라가 천천히 돎 — 몸이 정면에서 조금씩 옆으로, 한쪽으로만(약 5초에 걸쳐 돈 뒤 머묾).
+    // 예전엔 좌우로 오가다 장면 끝에 반대쪽으로 넘어가며 그림을 뒤집어, 머리카락이 한 장 만에 반대로 튀었다(2026-12-08 사용자)
+    const orbit = Math.sin(Math.min(age * 0.3, Math.PI / 2));
     const pose = { ...mixPose(POSE.stand, POSE.lookUp, 0.35 + 0.2 * Math.sin(age * 0.6)), la: [-0.5, -0.3] as [number, number], ra: [0.5 + 0.1 * Math.sin(t * 1.3), 0.35] as [number, number], face: Math.abs(orbit) * 0.4 };
     const wind = 0.7 + 0.2 * Math.sin(t * 0.8) * (1 - RAMP(t).k) + 0.25 * RAMP(t).k;
     orbitPetals(c, t, false);
@@ -210,13 +211,13 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
     c.translate(AYA_X, AYA_GROUND);
     c.rotate(orbit * 0.02);
     c.translate(-AYA_X, -AYA_GROUND);
-    figure(c, AYA_X, AYA_GROUND, AYA_HEIGHT, pose, { t, wind: flip ? -wind : wind, style: { kind: 'color', pal: ayaWashed(0.45) }, flip });
+    figure(c, AYA_X, AYA_GROUND, AYA_HEIGHT, pose, { t, wind, style: { kind: 'color', pal: ayaWashed(0.45) } });
     c.restore();
     orbitPetals(c, t, true);
     // 「되려 하네」의 「하」 — 회오리가 가장 거세진 자리에서 꽃잎이 화면을 덮음(다음 장면으로 넘어가는 막).
     // 예전엔 그 뒤 C6(200.7)에 터져 노래가 터지는 느낌보다 늦었다(2026-12-07 사용자)
-    if (t >= HA[1]) {
-      const a = t - HA[1];
+    if (t >= K().windCover) {
+      const a = t - K().windCover;
       petalBurst(c, a, { seed: 601, x: AYA_X, y: AYA_GROUND - AYA_HEIGHT * 0.6, count: 240, color: PETAL, heart: COL.pinkDeep, power: 1250, size: 34 });
     }
     depthPetals(c, t, { seed: 54, count: 8, color: PETAL, heart: COL.pink, layer: 'near', w: W, h: H, wind: 90, fall: 30, near: 170, far: 10, focus: 0.45 });

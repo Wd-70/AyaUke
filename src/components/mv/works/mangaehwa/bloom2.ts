@@ -6,7 +6,7 @@ import { TAU, clamp, easeOutCubic, hash, lerp } from '../../engine';
 import { InkBleed } from '../../ink';
 import { PINK_PLUM, WHITE_PLUM, flower } from '../../branch';
 import { depthPetals, drawBlurred, petalBurst, petalStack } from '../../depth';
-import { BAR, HA } from './timeline';
+import { BAR } from './timeline';
 import { COL, type Ctx, H, type Sheets, type SheetFonts, W } from './sheets';
 import { AYA_DAY } from '../chidori/figure';
 import { cloth, clothPoint } from './figure';
@@ -97,8 +97,8 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
     scroll(c, t, video);
     c.restore();
     // 「되려 하네」의 「하」에 족자 밖으로 꽃잎이 쏟아짐(예전엔 그 뒤 C6 시작 138.75 — 노래가 터지는 느낌보다 늦었다, 2026-12-07 사용자)
-    const age = t - HA[0];
-    if (age >= 0 && age < 5 && HA[0] > k.s[17] - 0.5 && HA[0] < k.s[18]) {
+    const age = t - k.pourScroll;
+    if (age >= 0 && age < 5 && k.pourScroll > k.s[17] - 0.5 && k.pourScroll < k.s[18]) {
       for (const [sx, sd] of [[-1, 0], [1, 1], [0, 2]] as const)
         petalBurst(c, age, { seed: 300 + sd, x: W / 2 + sx * 200, y: H * 0.5 + sd * 40, count: 70, color: PETAL, heart: COL.pinkDeep, power: 980, size: 28 });
     }
