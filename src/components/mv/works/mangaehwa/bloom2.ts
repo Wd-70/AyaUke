@@ -113,14 +113,17 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
   const BODY = 1.6;
   // 팔은 치마(반지름 74)보다 길게 — 위에서 보면 두 팔이 치마 밖으로 뻗어 천을 쥔다
   const ARM = 122 * BODY;
-  /** 도는 각도 — 한 마디에 한 바퀴 남짓, 박마다 조금 빨라짐(멈추지 않음) */
+  /**
+   * 도는 각도 — 일정한 빠르기로 한 마디에 한 바퀴 남짓. 박마다 빨라졌다 느려지던 것은 툭툭 끊겨 보여 뺐다(2026-12-07 사용자).
+   * 박 대신 마디 단위로 팔이 숨 쉬듯 올라갔다 내려옴(위에서 보면 손이 몸 쪽으로 조금 들어왔다 나감) — hand의 반지름.
+   */
   function spin(t: number) {
-    const b = beatPos(t);
-    return (b / 4) * TAU * 1.1 + 0.12 * Math.sin(TAU * b);
+    return (beatPos(t) / 4) * TAU * 1.1;
   }
+  const handR = (side: number, tt: number) => ARM * (1 - 0.05 * (0.5 - 0.5 * Math.cos((TAU * beatPos(tt)) / 4 + side * 0.6)));
   const hand = (side: 0 | 1) => (tt: number): Pt => {
     const a = spin(tt) + side * Math.PI;
-    const r = ARM + 6 * Math.sin(tt * 2 + side);
+    const r = handR(side, tt);
     return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
   };
   const CLOTH = { span: 0.9, width: 30, drift: [0, 0] as Pt, edge: 'rgba(120,70,90,0.35)', color: '#fffdf8' };
@@ -216,8 +219,9 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
       const ang = a + s * Math.PI;
       const sx = Math.cos(ang) * 22;
       const sy = Math.sin(ang) * 22;
-      const hx = Math.cos(ang) * (arm - 4);
-      const hy = Math.sin(ang) * (arm - 4);
+      const ar = (handR(s, t) / ARM) * arm;
+      const hx = Math.cos(ang) * (ar - 4);
+      const hy = Math.sin(ang) * (ar - 4);
       const nx = -Math.sin(ang);
       const ny = Math.cos(ang);
       c.fillStyle = pal.dress;
@@ -242,7 +246,7 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
       c.fill();
       c.fillStyle = pal.skin;
       c.beginPath();
-      c.ellipse(Math.cos(ang) * arm, Math.sin(ang) * arm, 7, 6, ang, 0, TAU);
+      c.ellipse(Math.cos(ang) * ar, Math.sin(ang) * ar, 7, 6, ang, 0, TAU);
       c.fill();
     }
     // 어깨·깃(노란 세일러 깃이 위에서 보임)

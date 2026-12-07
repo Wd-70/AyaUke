@@ -155,8 +155,23 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
       return [cx + Math.cos(a) * 420, cy + Math.sin(a) * 300];
     };
     const CL = { span: 1.1, width: 34, drift: [0, 0] as Pt, color: '#fffdf8', edge: 'rgba(150,110,130,0.35)' };
-    const behind = (side: 0 | 1) => Math.sin(t * 1.1 + side * Math.PI) < 0;
-    for (const side of [0, 1] as const) if (behind(side)) cloth(c, orbit(side), t, { ...CL, seed: side });
+    // 천 한 자락을 앞(타원 아래 반)·뒤(위 반)로 나눠 그린다 — 손 쪽만 보고 통째로 옮기면 꼬리가 영상 위에 걸린 채
+    // 앞으로 튀어나왔다(2026-12-07 사용자). 앞뒤가 바뀌는 자리는 타원의 양 끝(영상 밖)이다.
+    const parts = (side: 0 | 1, front: boolean) => {
+      const a = t * 1.1 + side * Math.PI;
+      const sweep = 1.1 * CL.span;
+      const kz = Math.floor(a / Math.PI) * Math.PI;
+      const cut = a - kz < sweep ? (a - kz) / sweep : 1;
+      const headFront = Math.sin(a - 1e-4) > 0;
+      const out: [number, number][] = [];
+      if (headFront === front && cut > 0) out.push([0, cut]);
+      if (headFront !== front && cut < 1) out.push([cut, 1]);
+      return out;
+    };
+    const drawCloth = (front: boolean) => {
+      for (const side of [0, 1] as const) for (const [u0, u1] of parts(side, front)) cloth(c, orbit(side), t, { ...CL, seed: side, u0, u1 });
+    };
+    drawCloth(false);
     // 영상 — 들어올 때 살짝 커지며 나타남
     const inK = easeOutCubic(clamp(age / 0.8));
     const sc = lerp(0.92, 1, inK);
@@ -199,7 +214,7 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
         petalBurst(c, fa, { seed: fi * 10 + q, x: p[0], y: p[1], count: 26, color: PETAL, heart: COL.pinkDeep, power: 520, size: 22 });
       }
     }
-    for (const side of [0, 1] as const) if (!behind(side)) cloth(c, orbit(side), t, { ...CL, seed: side });
+    drawCloth(true);
     depthPetals(c, t, { seed: 56, count: 8, color: PETAL, heart: COL.pink, layer: 'near', w: W, h: H, wind: 60, fall: 30, near: 170, far: 10, focus: 0.45 });
   }
 

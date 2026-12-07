@@ -48,6 +48,8 @@ export interface AyaOpts {
   outline?: number;
   flip?: boolean;
   alpha?: number;
+  /** 노란 세일러 깃(흰 줄)을 목둘레에 그리고 프릴 케이프 단에 옅은 선을 넣음 — 만개화(2026-12-07 사용자: 목의 카라를 살려 달라) */
+  sailor?: boolean;
 }
 
 /** 아야 한 명. (x, ground)가 발 닿는 바닥, h가 키 */
@@ -460,6 +462,49 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     collar(true);
   });
   fillPart(pal.dress, () => collar());
+  if (o.sailor) {
+    // 케이프 단 — 흰 옷 위 흰 케이프가 묻히지 않게 옅은 선
+    c.save();
+    c.strokeStyle = pal.line;
+    c.globalAlpha *= 0.3;
+    c.lineWidth = 0.0022;
+    c.lineJoin = 'round';
+    c.beginPath();
+    collar();
+    c.stroke();
+    c.restore();
+    // 세일러 깃 — 목 뒤에서 어깨 쪽으로 넓게 펴져 가슴 앞에서 V로 모임(전신 그림), 가장자리를 따라 흰 줄
+    const half = (s: number): Pt[] => [B(s * 0.018, 0.002), B(s * 0.032, -0.008), B(s * 0.092, 0.044), B(s * 0.012, 0.074), B(0, 0.068)];
+    fillPart(pal.accent, () => {
+      shape(c, half(-1), false);
+      shape(c, half(1), false);
+    });
+    c.save();
+    c.strokeStyle = pal.dress;
+    c.lineWidth = 0.0036;
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.beginPath();
+    for (const s of [-1, 1]) {
+      const p = [B(s * 0.036, 0.0), B(s * 0.078, 0.042), B(s * 0.014, 0.065)];
+      c.moveTo(p[0][0], p[0][1]);
+      c.lineTo(p[1][0], p[1][1]);
+      c.lineTo(p[2][0], p[2][1]);
+    }
+    c.stroke();
+    c.strokeStyle = pal.line;
+    c.globalAlpha *= 0.35;
+    c.lineWidth = 0.0022;
+    c.beginPath();
+    for (const s of [-1, 1]) {
+      const p = half(s);
+      c.moveTo(p[1][0], p[1][1]);
+      c.lineTo(p[2][0], p[2][1]);
+      c.lineTo(p[3][0], p[3][1]);
+    }
+    c.stroke();
+    c.restore();
+  }
   fillPart(pal.tie, tie);
   fillPart(pal.accent, sash);
   fillPart(pal.skin, () => {

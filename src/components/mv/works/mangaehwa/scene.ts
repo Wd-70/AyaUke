@@ -2,7 +2,7 @@
 // 콘셉트(PLAN.md): 먹으로 그린 마른 매화 가지가 노래가 이어지는 동안 다시 꽃을 피워 만개한다 — 홀로 남은 사람이 기억으로 피워 내는 두 번째 봄.
 // 시험판에서 확인한 그림(sheets.ts)은 그대로 그리고, 아직 그리지 않은 장면은 콘티(장면 바탕색 + 설명 + 마디·박 표시)로 그린다.
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
-import { TAU, beatGrid, chunksShown, clamp, easeOutCubic, fitSize, lerp, lineAt, setFont } from '../../engine';
+import { TAU, beatGrid, chunksShown, clamp, fitSize, lerp, lineAt, setFont } from '../../engine';
 import { COL, type Ctx, DEFAULT_KEYS, H, type Keys, type SheetFonts, W, createSheets } from './sheets';
 import { createNight } from './night';
 import { createBloom2 } from './bloom2';
@@ -271,11 +271,30 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       });
       c.restore();
     };
+    // 다음 줄이 오기 조금 전부터 앞 줄들이 천천히 한 칸씩 물러나 자리를 비운다(2026-12-07 사용자: 줄 넘김이 너무 급함).
+    // 물러난 만큼(age) 옅어지고, 두 칸 물러나면 사라짐 — 한 줄씩 툭 끊기지 않고 이어서 흘러간다.
+    const LEAD = 1.2;
+    const MOVE = 1.7;
+    const easeInOut = (k: number) => 0.5 - 0.5 * Math.cos(Math.PI * k);
+    const isVertical = (li: number) => sceneAt(lines[li].t + 0.01).def.lyric === 'vertical';
+    const ageOf = (li: number) => {
+      let a = 0;
+      for (let j = li + 1; j < Math.min(lines.length, li + 4); j++) {
+        if (!isVertical(j)) break;
+        a += easeInOut(clamp((t - (lines[j].t - LEAD)) / MOVE));
+      }
+      return a;
+    };
     const cur = lines[idx];
-    const shift = easeOutCubic(clamp((t - cur.t) / 0.5));
-    const prev = idx > 0 ? lines[idx - 1] : null;
-    if (prev && sceneAt(prev.t + 0.01).def.lyric === 'vertical') column(idx - 1, X0 - 60 * shift, lerp(1, 0.5, shift));
-    column(idx, X0, clamp((cur.end + 2 - t) / 1));
+    // 마지막 줄이 끝나고 2초 뒤 모두 함께 걷힘
+    const out = clamp((cur.end + 2 - t) / 1.2);
+    for (let li = Math.max(0, idx - 2); li <= Math.min(lines.length - 1, idx + 1); li++) {
+      if (!isVertical(li)) continue;
+      const age = ageOf(li);
+      if (age >= 2) continue;
+      const a = age <= 1 ? lerp(1, 0.45, age) : lerp(0.45, 0, age - 1);
+      column(li, X0 - 60 * age, a * (li > idx ? 1 : out));
+    }
   }
 
   // ── 메인 ────────────────────────────────────────────

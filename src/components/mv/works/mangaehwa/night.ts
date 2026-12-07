@@ -11,6 +11,7 @@ import { drawBlurred, petalStack } from '../../depth';
 import { BAR } from './timeline';
 import { type Ctx, H, NIGHT, type Sheets, type SheetFonts, W, chunkT } from './sheets';
 import { POSE, figure } from './figure';
+import { joints } from '../odo/pose';
 
 type Pt = [number, number];
 const GROUND = 560;
@@ -285,12 +286,20 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
     if (t > k.s[12] + 3) {
       c.save();
       c.globalAlpha = clamp((t - (k.s[12] + 3)) / 1.5);
+      const pose = { ...POSE.sit, head: 0.18 - 0.3 * clamp((t - k.s[14]) / 3) };
+      // 발은 땅에 닿고, 돌 윗면이 엉덩이 바로 밑에 오게(2026-12-07 사용자: 돌과 엉덩이 사이가 떠 있음)
+      const foot = GROUND + 1;
+      const jt = joints(pose, true);
+      const seatY = foot + (jt.hip[1] + 0.03) * AYA_H;
+      const seatX = AYA_AT[0] + (jt.hip[0] - 0.02) * AYA_H;
       c.fillStyle = '#070a16';
       c.beginPath();
-      c.ellipse(AYA_AT[0] - 6, GROUND + 2, 40, 26, 0, Math.PI, TAU);
+      c.moveTo(seatX - 52, GROUND + 3);
+      c.bezierCurveTo(seatX - 50, seatY + 6, seatX - 30, seatY - 2, seatX, seatY - 1);
+      c.bezierCurveTo(seatX + 26, seatY, seatX + 40, seatY + 8, seatX + 44, GROUND + 3);
+      c.closePath();
       c.fill();
-      const pose = { ...POSE.sit, head: 0.18 - 0.3 * clamp((t - k.s[14]) / 3) };
-      figure(c, AYA_AT[0], GROUND - 22, AYA_H, pose, { t, wind: 0.18, style: { kind: 'silhouette', color: '#070a16' } });
+      figure(c, AYA_AT[0], foot, AYA_H, pose, { t, wind: 0.18, style: { kind: 'silhouette', color: '#070a16' } });
       c.restore();
     }
   }

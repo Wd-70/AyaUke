@@ -707,19 +707,21 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
   function scentToBleed(c: Ctx, t: number, from: Pt, g: number, alpha: number) {
     const to = FOOT_C;
     const N = 60;
-    const n = Math.max(2, Math.ceil(N * easeOutCubic(g)));
+    // 끝은 정점 사이 어디든 멈출 수 있게(소수) — 정점 수로 자르면 느려지는 끝에서 한 칸씩 뚝뚝 자랐다(2026-12-07 사용자)
+    const uEnd = Math.max(1 / N, easeOutCubic(g));
     // 송이에서 위로 피어올라 오른쪽으로 크게 휘돌아 번짐 자리로 내려앉는 S자(늘어진 끈처럼 보이지 않게)
     const c1: Pt = [from[0] + 260, from[1] - 150];
     const c2: Pt = [to[0] + 110, to[1] - 230];
-    const pts: Pt[] = [];
-    for (let i = 0; i <= n; i++) {
-      const u = i / N;
+    const at = (u: number): Pt => {
       const a = 1 - u;
       const x = a * a * a * from[0] + 3 * a * a * u * c1[0] + 3 * a * u * u * c2[0] + u * u * u * to[0];
       const y = a * a * a * from[1] + 3 * a * a * u * c1[1] + 3 * a * u * u * c2[1] + u * u * u * to[1];
       const wv = Math.sin(u * 14 - t * 2.2) * 10 * Math.sin(Math.PI * u);
-      pts.push([x, y + wv]);
-    }
+      return [x, y + wv];
+    };
+    const pts: Pt[] = [];
+    for (let i = 0; i / N < uEnd; i++) pts.push(at(i / N));
+    pts.push(at(uEnd));
     c.save();
     c.globalAlpha = alpha * 0.75;
     c.lineCap = 'round';

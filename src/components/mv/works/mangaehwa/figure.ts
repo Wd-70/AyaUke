@@ -2,7 +2,7 @@
 // 이 곡에서 구간마다 바뀌는 그리는 방식(PLAN.md '인물')과 춤에 쓰는 '두 손의 긴 흰 천'을 더한다.
 //   1절·후렴1 먹 선화(담채) → 2절 달빛 역광 실루엣(옷 색 없음) → 후렴2·3 색을 입힌 아야(분홍 조명)
 // 얼굴에 눈·입은 그리지 않는다. 바보털은 노란색(선화에서는 옅은 담채로).
-import { clamp, easeOutBack, lerp } from '../../engine';
+import { clamp, lerp } from '../../engine';
 import { type Pose, type Pt, POSE, joints, mixPose } from '../odo/pose';
 import { AYA_DAY, type AyaPalette, aya } from '../chidori/figure';
 import { mixHex } from '../../paint';
@@ -56,8 +56,8 @@ export function figure(c: Ctx, x: number, ground: number, h: number, pose: Pose,
   if (s.kind === 'silhouette') aya(c, x, ground, h, pose, { t: o.t, wind: o.wind, silhouette: s.color, flip: o.flip, alpha: o.alpha });
   else if (s.kind === 'ink')
     // 작게 그릴수록 선이 상대적으로 굵어야 붓 선으로 읽힌다(키 150px에서 약 1.6px)
-    aya(c, x, ground, h, pose, { t: o.t, wind: o.wind, pal: AYA_INK, outline: clamp(1.7 / h, 0.006, 0.011), flip: o.flip, alpha: o.alpha });
-  else aya(c, x, ground, h, pose, { t: o.t, wind: o.wind, pal: s.pal, flip: o.flip, alpha: o.alpha });
+    aya(c, x, ground, h, pose, { t: o.t, wind: o.wind, pal: AYA_INK, outline: clamp(1.7 / h, 0.006, 0.011), flip: o.flip, alpha: o.alpha, sailor: true });
+  else aya(c, x, ground, h, pose, { t: o.t, wind: o.wind, pal: s.pal, flip: o.flip, alpha: o.alpha, sailor: true });
 }
 
 /** 손 위치(화면 좌표) — 천을 쥔 손 */
@@ -83,7 +83,10 @@ export const SLEEVE_DANCE: Pose[] = [
   D({ lean: -0.04, la: [-0.5, 0.35], ra: [0.5, -0.35], ll: [-0.3, 0.15], rl: [0.3, -0.1], head: 0.25, fold: 0.08 }),
 ];
 
-/** 춤 자세 — 동작 사이를 easeOutBack으로 넘어가고(조금 지나쳤다 돌아옴), 박마다 무릎을 굽힘. pos = 박 위치 */
+/**
+ * 춤 자세 — 동작 사이를 천천히 부드럽게(사인 곡선) 넘어가고, 한 동작에 한 번 숨 쉬듯 몸이 살짝 가라앉았다 올라온다.
+ * 박마다 무릎을 툭툭 굽히던 것은 이 곡에 경박해 보여 뺐다(2026-12-07 사용자). pos = 박 위치
+ */
 export function sleeveDanceAt(pos: number, beatsPerMove = 2): Pose {
   const seq = SLEEVE_DANCE;
   const m = pos / beatsPerMove;
@@ -91,11 +94,10 @@ export function sleeveDanceAt(pos: number, beatsPerMove = 2): Pose {
   const f = m - i;
   const a = seq[((i % seq.length) + seq.length) % seq.length];
   const b = seq[(((i + 1) % seq.length) + seq.length) % seq.length];
-  // 앞 60%에서 넘어가고 나머지는 머묾 — 다만 머무는 동안에도 팔이 조금 흘러 멈춰 보이지 않게
-  const k = easeOutBack(clamp(f / 0.6));
-  const p = mixPose(a, b, k * 0.92 + 0.08 * f);
-  const fb = pos - Math.floor(pos);
-  const dip = 0.035 * Math.exp(-fb * 4) * Math.min(1, fb / 0.08);
+  // 동작의 85% 동안 넘어가고 끝에서 잠깐 머묾 — 시작·끝이 모두 느려 휘두르는 천이 무게 있게 흐른다
+  const k = 0.5 - 0.5 * Math.cos(Math.PI * clamp(f / 0.85));
+  const p = mixPose(a, b, k);
+  const dip = 0.014 * (0.5 - 0.5 * Math.cos(2 * Math.PI * f));
   return { ...p, dip: (p.dip ?? 0) + dip };
 }
 
@@ -112,6 +114,9 @@ export interface ClothOpts {
   edge?: string;
   alpha?: number;
   seed?: number;
+  /** 천의 일부만(u0~u1) — 앞뒤 깊이가 바뀌는 자리에서 둘로 나눠 그릴 때 */
+  u0?: number;
+  u1?: number;
 }
 
 /**
@@ -133,8 +138,11 @@ export function cloth(c: Ctx, hand: (tt: number) => Pt, t: number, o: ClothOpts 
   const N = 28;
   const w0 = o.width ?? 14;
   const seed = o.seed ?? 0;
+  const u0 = o.u0 ?? 0;
+  const u1 = o.u1 ?? 1;
+  const uOf = (i: number) => lerp(u0, u1, i / N);
   const mid: Pt[] = [];
-  for (let i = 0; i <= N; i++) mid.push(clothPoint(hand, t, i / N, o));
+  for (let i = 0; i <= N; i++) mid.push(clothPoint(hand, t, uOf(i), o));
   const left: Pt[] = [];
   const right: Pt[] = [];
   for (let i = 0; i <= N; i++) {
@@ -143,7 +151,7 @@ export function cloth(c: Ctx, hand: (tt: number) => Pt, t: number, o: ClothOpts 
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const m = Math.hypot(dx, dy) || 1;
-    const u = i / N;
+    const u = uOf(i);
     // 천이 비틀리며 폭이 넓어졌다 좁아짐 — 납작한 끝(공처럼 보이지 않게 끝을 둥글리지 않음)
     const tw = 0.55 + 0.45 * Math.abs(Math.cos(t * 2.3 - u * 4 + seed));
     const w = w0 * lerp(1, 0.35, u) * tw * 0.5;
