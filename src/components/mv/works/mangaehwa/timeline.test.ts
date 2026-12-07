@@ -37,7 +37,8 @@ describe('scenesOf', () => {
     expect(at('stars')).toBe(LYRICS[24].ja[1].t);
     expect(at('seal')).toBe(CUES.songEnd);
     expect(barAt(at('fireflies'), CUES)).toBeCloseTo(21.5);
-    expect(barAt(at('slowPetal'), CUES)).toBeCloseTo(40);
+    expect(at('slowPetal')).toBe(LYRICS[16].t);
+    expect(at('inkPond')).toBe(CUES.stop);
   });
 
   it('원본 영상 장면은 네 곳', () => {
@@ -45,7 +46,7 @@ describe('scenesOf', () => {
   });
 
   it('그린 장면: 전주~후렴1(0~10), 간주1·2절 밤(11~15), 후렴2 첫 장면', () => {
-    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual(SCENES.map((_, i) => i).filter((i) => i <= 19));
+    expect(SCENES.map((d, i) => (d.drawn ? i : -1)).filter((i) => i >= 0)).toEqual(SCENES.map((_, i) => i).filter((i) => i <= 23));
     expect(SCENES.slice(11, 16).every((d) => d.drawn === 'night')).toBe(true);
   });
 
@@ -53,7 +54,7 @@ describe('scenesOf', () => {
     const moved = LYRICS.map((l, i) => (i === 8 ? { ...l, t: l.t + 0.2, ja: l.ja.map((c) => ({ ...c, t: c.t + 0.2 })) } : l));
     expect(scenesOf(moved, CUES).find((x) => x.id === 'fadingGrove')!.start).toBeCloseTo(LYRICS[8].t + 0.2);
     const s = scenesOf(LYRICS, { ...CUES, beatOffset: CUES.beatOffset + 0.08 });
-    expect(s.find((x) => x.id === 'slowPetal')!.start).toBeCloseTo(barTime(40, CUES) + 0.08);
+    expect(s.find((x) => x.id === 'fireflies')!.start).toBeCloseTo(barTime(21.5, CUES) + 0.08);
     expect(s.find((x) => x.id === 'fadingGrove')!.start).toBe(LYRICS[8].t);
   });
 

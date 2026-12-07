@@ -24,7 +24,7 @@ export const CUES: Cues = cuesDoc;
 export const CUE_LABELS: Record<keyof Cues, string> = {
   beatOffset: '박 보정 — 장면 전환·박 연출 전체 (+ 늦게 / − 일찍)',
   drums: '후렴2 드럼 첫 킥 — 빛 가지가 진짜 꽃가지로 (장면 16)',
-  stop: '브릿지 앞 거의 무음 — 꽃잎 하나만 느리게 떨어짐 (장면 20)',
+  stop: '브릿지 거의 무음 — 꽃잎이 먹물 연못에 닿음 (장면 21)',
   burst: '후렴3 첫 킥(빈 2초 뒤) — 먹 방울이 터지며 만개 (장면 24)',
   songEnd: '노래 끝 — 한지로 돌아와 낙관, 무음 꼬리 (장면 31)',
   outro: '페이드 아웃',
@@ -108,10 +108,10 @@ export const SCENES: SceneDef[] = [
   { id: 'danceAbove', at: [15, 0], what: '바로 위에서 내려다본 아야가 돌면 흰 천이 원을 그리고, 그 원을 따라 꽃이 고리처럼 핌', shot: '바로 위', tech: ['선화', '색'], tone: 'spring', drawn: 'bloom2' },
   { id: 'hyang', at: [16, 0], what: '「香」 한 글자가 화면을 채워 잘리고, 획 사이로 꽃잎이 쏟아져 차오름', shot: '글자 크게', tech: ['타이포', '입자'], tone: 'inkSpring', drawn: 'bloom2' },
   // 멈춤 · 브릿지 — 색을 걷어 냄
-  { id: 'slowPetal', at: 40, what: '꽃잎이 공중에 아주 느리게 떠 있고, 소리가 끊긴 동안 꽃잎 하나만 천천히 떨어짐', shot: '회청 여백, 꽃잎 작게', tech: ['여백'], tone: 'wind' },
-  { id: 'inkPond', at: [17, 0], what: '꽃잎이 먹물 연못에 닿아 파문, 물에 지난 봄의 매화 숲이 거꾸로 비쳤다 흔들림', shot: '바로 위, 수면', tech: ['수묵', '반사'], tone: 'wind' },
-  { id: 'windUp', at: [18, 0], what: '바람이 아래에서 불어 꽃잎이 위로 솟구침, 171 끊김에 한순간 떠서 멈칫(느려짐)', shot: '아래→위 틸트', tech: ['입자'], tone: 'wind' },
-  { id: 'joinStroke', at: [19, 0], what: '중간이 끊긴 먹 가지를 아야의 손이 붓으로 이어 그림 → 번짐 속에 원본 아야 영상 · 빈 2초 동안 붓끝에 먹 한 방울', shot: '손·붓 클로즈업 → 번짐', tech: ['수묵', '영상'], tone: 'paper' },
+  { id: 'slowPetal', at: [17, 0], what: '꽃잎이 공중에 아주 느리게 떠 있고, 꽃잎 하나만 천천히 떨어져 먹물 연못으로', shot: '회청 여백, 꽃잎 작게', tech: ['여백'], tone: 'wind', drawn: 'bridge', lyric: 'vertical' },
+  { id: 'inkPond', at: 'stop', what: '소리가 끊긴 순간 꽃잎이 먹물 연못에 닿아 파문, 물에 지난 봄의 매화 숲이 거꾸로 비쳤다 흔들림', shot: '바로 위, 수면', tech: ['수묵', '반사'], tone: 'night', drawn: 'bridge', lyric: 'vertical' },
+  { id: 'windUp', at: [18, 0], what: '바람이 아래에서 불어 꽃잎이 위로 솟구침, 171 끊김에 한순간 떠서 멈칫(느려짐)', shot: '아래→위 틸트', tech: ['입자'], tone: 'wind', drawn: 'bridge', lyric: 'vertical' },
+  { id: 'joinStroke', at: [19, 0], what: '중간이 끊긴 먹 가지를 아야의 손이 붓으로 이어 그림 → 번짐 속에 원본 아야 영상 · 빈 2초 동안 붓끝에 먹 한 방울', shot: '손·붓 클로즈업 → 번짐', tech: ['수묵', '영상'], tone: 'paper', drawn: 'bridge', lyric: 'vertical' },
   // 후렴 3 — 곡에서 가장 진한 화면
   { id: 'fullBloom', at: 'burst', what: '먹 방울이 터지며 화면 전체가 만개한 매화 숲 · 185.5 C6에 꽃잎이 한꺼번에 날림', shot: '와이드, 숲 가득', tech: ['수묵', '입자', '색'], tone: 'sky' },
   { id: 'ayaWind', at: [21, 0], what: '색을 입은 아야 정면 전신, 바람에 머리·치마가 날리고 꽃잎이 둘레를 휘돎', shot: '정면 전신, 천천히 돎', tech: ['선화', '입자', '색'], tone: 'sky' },
