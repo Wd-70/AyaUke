@@ -25,7 +25,7 @@ export const CUE_LABELS: Record<keyof Cues, string> = {
   beatOffset: '박 보정 — 장면 전환·박 연출 전체 (+ 늦게 / − 일찍)',
   drums: '후렴2 드럼 첫 킥 — 빛 가지가 진짜 꽃가지로 (장면 16)',
   stop: '브릿지 거의 무음 — 꽃잎이 먹물 연못에 닿음 (장면 21)',
-  burst: '후렴3 첫 킥(빈 2초 뒤) — 먹 방울이 터지며 만개 (장면 24)',
+  burst: '「생을 채우네」의 「네」 — 먹 방울이 터지며 만개 (장면 24, 첫 킥보다 약 0.65초 앞)',
   songEnd: '노래 끝 — 한지로 돌아와 낙관, 무음 꼬리 (장면 31)',
   outro: '페이드 아웃',
 };
@@ -43,6 +43,13 @@ export const CUE_LIST: MvCue[] = (Object.keys(CUE_LABELS) as (keyof Cues)[]).map
 
 /** 가사 타이밍 — lyrics.json (로컬 편집기 `/mv/[id]/edit`로 조정) */
 export const LYRICS: MvLyricLine[] = toLines(lyricsDoc as LyricsDoc);
+
+/**
+ * 「꽃잎이 되려 하네」의 「하」(후렴2·후렴3) — 꽃잎이 터지는 자리. 보컬에서 'ㅎ' 뒤 모음이 시작하는 순간을 쟀다
+ * (137.66~137.75·199.57~199.60 숨소리 뒤 G♯4). 그 뒤 「네」에서 C6로 뛰지만 터지는 느낌은 「하」(2026-12-07 사용자).
+ * 소리는 움직이지 않으므로 고정 시각
+ */
+export const HA = [137.78, 199.63] as const;
 
 /** 마디 번호(0부터, 소수 가능) → 시각 */
 export const barTime = (bar: number, c: Cues) => BEAT_PHASE + c.beatOffset + bar * BAR;
@@ -113,7 +120,7 @@ export const SCENES: SceneDef[] = [
   { id: 'windUp', at: [18, 0], what: '바람이 아래에서 불어 꽃잎이 위로 솟구침, 171 끊김에 한순간 떠서 멈칫(느려짐)', shot: '아래→위 틸트', tech: ['입자'], tone: 'wind', drawn: 'bridge', lyric: 'vertical' },
   { id: 'joinStroke', at: [19, 0], what: '중간이 끊긴 먹 가지를 아야의 손이 붓으로 이어 그림 → 번짐 속에 원본 아야 영상 · 빈 2초 동안 붓끝에 먹 한 방울', shot: '손·붓 클로즈업 → 번짐', tech: ['수묵', '영상'], tone: 'paper', drawn: 'bridge', lyric: 'vertical' },
   // 후렴 3 — 곡에서 가장 진한 화면
-  { id: 'fullBloom', at: 'burst', what: '먹 방울이 터지며 화면 전체가 만개한 매화 숲 · 185.5 C6에 꽃잎이 한꺼번에 날림', shot: '와이드, 숲 가득', tech: ['수묵', '입자', '색'], tone: 'sky', drawn: 'bloom3' },
+  { id: 'fullBloom', at: 'burst', what: '「채우네」의 「네」(183.61)에 먹 방울이 터지며 화면 전체가 만개한 매화 숲 · 185.5 C6에 꽃잎이 한꺼번에 날림 · 그 뒤 두 박마다 꽃잎 바람이 화면 가득', shot: '와이드, 숲 가득', tech: ['수묵', '입자', '색'], tone: 'sky', drawn: 'bloom3' },
   { id: 'ayaWind', at: [21, 0], what: '색을 입은 아야 정면 전신, 바람에 머리·치마가 날리고 꽃잎이 둘레를 휘돎', shot: '정면 전신, 천천히 돎', tech: ['선화', '입자', '색'], tone: 'sky', drawn: 'bloom3' },
   { id: 'footageBig', at: [22, 0], what: '원본 아야 영상 크게, 둘레를 흰 천과 꽃잎이 휘돎 · 201~203 C6에 영상 가장자리에서 꽃이 터져 나옴', shot: '영상 크게, 정면', tech: ['영상', '입자'], tone: 'sky', drawn: 'bloom3' },
   { id: 'firstBranchFull', at: [23, 0], what: '1절의 그 한 그루가 같은 구도로 끝까지 만개(전후 대비) · 향기 선이 가지 끝에서 하늘로', shot: '1절 한 그루 전체와 같은 구도', tech: ['수묵', '색', '향기선'], tone: 'blossom', drawn: 'bloom3' },

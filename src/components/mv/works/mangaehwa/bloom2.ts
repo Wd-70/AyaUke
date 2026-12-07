@@ -1,12 +1,12 @@
 // 만개화 — 후렴2 뒷부분(장면 17~19). 봄 낮 연분홍 하늘, 드럼과 함께 처음 크게 핀다.
-//   17 족자 — 위에서 족자가 펼쳐지며 그 안에 원본 아야(지금 화면). 139~141 C6에 족자 밖으로 꽃잎이 화면 가득 쏟아짐
+//   17 족자 — 위에서 족자가 펼쳐지며 그 안에 원본 아야(지금 화면). 「되려 하네」의 「하」(137.8)에 족자 밖으로 꽃잎이 화면 가득 쏟아짐
 //   18 바로 위에서 — 아야(색)가 돌면 두 손의 흰 천이 원을 그리고, 천 끝이 지나간 자리에 꽃이 고리처럼 핌
 //   19 「香」 — 한 글자가 먹으로 번져 화면을 채워 잘리고, 획 사이로 꽃잎이 쏟아져 차오름
 import { TAU, clamp, easeOutCubic, hash, lerp } from '../../engine';
 import { InkBleed } from '../../ink';
 import { PINK_PLUM, WHITE_PLUM, flower } from '../../branch';
 import { depthPetals, drawBlurred, petalBurst, petalStack } from '../../depth';
-import { BAR } from './timeline';
+import { BAR, HA } from './timeline';
 import { COL, type Ctx, H, type Sheets, type SheetFonts, W } from './sheets';
 import { AYA_DAY } from '../chidori/figure';
 import { cloth, clothPoint } from './figure';
@@ -15,7 +15,6 @@ type Pt = [number, number];
 const PETAL = '#f7cbd8';
 
 export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
-  const voice = sheets.voice;
   const K = () => sheets.keys();
   const beatPos = (t: number) => (t - K().bar0) / (BAR / 4);
 
@@ -97,10 +96,9 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
     c.translate(-W / 2, -H / 2);
     scroll(c, t, video);
     c.restore();
-    // 족자 둘레에서 꽃잎이 조금씩 날림 + C6 정점에 족자 밖으로 쏟아짐
-    const pk = voice.peakAt(t);
-    if (pk && pk.peak.t > k.s[17] - 0.5 && pk.peak.t < k.s[18] && pk.age < 5) {
-      const age = pk.age;
+    // 「되려 하네」의 「하」에 족자 밖으로 꽃잎이 쏟아짐(예전엔 그 뒤 C6 시작 138.75 — 노래가 터지는 느낌보다 늦었다, 2026-12-07 사용자)
+    const age = t - HA[0];
+    if (age >= 0 && age < 5 && HA[0] > k.s[17] - 0.5 && HA[0] < k.s[18]) {
       for (const [sx, sd] of [[-1, 0], [1, 1], [0, 2]] as const)
         petalBurst(c, age, { seed: 300 + sd, x: W / 2 + sx * 200, y: H * 0.5 + sd * 40, count: 70, color: PETAL, heart: COL.pinkDeep, power: 980, size: 28 });
     }

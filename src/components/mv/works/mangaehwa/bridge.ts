@@ -332,7 +332,9 @@ export function createBridge(sheets: Sheets, fonts: SheetFonts) {
         });
       const r = 2 + 40 * easeOutCubic(clamp((t - bleed0) / Math.max(1, drop0 - bleed0)));
       const [cv, g2] = sheets.layer(c);
-      const fh = 470;
+      // 번짐이 다 퍼지면 위아래 약 500·좌우 약 510까지 — 영상이 그보다 넉넉히 덮어야 번짐 위쪽에 영상 없는 빈 띠(곧은 윗변)가 안 생긴다
+      // (470일 때 윗변이 번짐 안에 걸려 비어 보였다, 2026-12-07 사용자)
+      const fh = 640;
       const fw = fh * 1.1;
       if (!sheets.footage(g2, video, JOIN_C[0] - fw / 2, JOIN_C[1] - fh / 2, fw, fh)) {
         g2.fillStyle = '#cbbbe0';

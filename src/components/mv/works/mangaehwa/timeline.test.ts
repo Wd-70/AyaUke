@@ -6,10 +6,14 @@ describe('cues', () => {
     expect(CUE_LIST.map((c) => c.id).sort()).toEqual(Object.keys(CUES).sort());
   });
 
-  it('후렴2 드럼·후렴3 터짐은 마디 첫 박(킥으로 확인한 자리)', () => {
+  it('후렴2 드럼은 마디 첫 박(킥으로 확인한 자리), 후렴3 터짐은 그 킥 바로 앞 「채우네」의 「네」', () => {
     // 킥 시각은 따로 맞추므로 박 보정과 반 박(0.125마디) 안쪽이면 된다
     expect(Math.abs(barAt(CUES.drums, CUES) - 32)).toBeLessThan(0.125);
-    expect(Math.abs(barAt(CUES.burst, CUES) - 47)).toBeLessThan(0.125);
+    // 터짐은 킥(47마디)이 아니라 노래 「네」에 맞춘다(2026-12-07 사용자) — 「채우네」 덩어리 시작 뒤, 킥 앞 한 박 안
+    const chae = LYRICS.flatMap((l) => l.ja).find((c) => c.text === '채우네')!;
+    expect(CUES.burst).toBeGreaterThan(chae.t);
+    expect(barAt(CUES.burst, CUES)).toBeGreaterThan(46.75);
+    expect(barAt(CUES.burst, CUES)).toBeLessThan(47);
     expect(BAR).toBeCloseTo(3.8707, 4);
   });
 });

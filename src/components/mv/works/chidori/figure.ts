@@ -483,8 +483,17 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     collar();
     c.stroke();
     c.restore();
-    // 세일러 깃 — 목 뒤에서 어깨 쪽으로 넓게 펴져 가슴 앞에서 V로 모임(전신 그림), 가장자리를 따라 흰 줄
-    const half = (s: number): Pt[] => [B(s * 0.018, 0.002), B(s * 0.032, -0.008), B(s * 0.092, 0.044), B(s * 0.012, 0.074), B(0, 0.068)];
+    // 세일러 깃 — 목을 감싸고(목 뒤로 넘어감) 어깨 위까지 이어진 좁은 띠가 가슴 앞에서 V로 모임(전신 그림), 바깥 가장자리를 따라 흰 줄.
+    // 처음엔 가슴 앞으로 넓게 펼친 판이라 깃이 아니라 턱받이처럼 보였다 — 폭을 반으로, 바깥 끝은 어깨에 닿게(2026-12-07 사용자)
+    const half = (s: number): Pt[] => [
+      B(s * 0.016, 0.0), // 목 앞 밑동
+      B(s * 0.026, -0.012), // 목 옆 — 뒤로 넘어가는 자리
+      B(s * 0.078, 0.014), // 어깨 위
+      B(s * 0.07, 0.038), // 어깨 쪽 아래 끝
+      B(s * 0.012, 0.078), // V 끝
+      B(0, 0.072),
+      B(s * 0.03, 0.036), // 안쪽 가장자리(V가 열려 가슴께가 보임)
+    ];
     fillPart(pal.accent, () => {
       shape(c, half(-1), false);
       shape(c, half(1), false);
@@ -496,10 +505,9 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     c.lineCap = 'round';
     c.beginPath();
     for (const s of [-1, 1]) {
-      const p = [B(s * 0.036, 0.0), B(s * 0.078, 0.042), B(s * 0.014, 0.065)];
+      const p = [B(s * 0.03, -0.004), B(s * 0.069, 0.018), B(s * 0.062, 0.034), B(s * 0.013, 0.069)];
       c.moveTo(p[0][0], p[0][1]);
-      c.lineTo(p[1][0], p[1][1]);
-      c.lineTo(p[2][0], p[2][1]);
+      for (const q of p.slice(1)) c.lineTo(q[0], q[1]);
     }
     c.stroke();
     c.strokeStyle = pal.line;
@@ -507,10 +515,10 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     c.lineWidth = 0.0022;
     c.beginPath();
     for (const s of [-1, 1]) {
+      // 바깥 가장자리(목 옆 → 어깨 → V 끝)에만 옅은 선
       const p = half(s);
       c.moveTo(p[1][0], p[1][1]);
-      c.lineTo(p[2][0], p[2][1]);
-      c.lineTo(p[3][0], p[3][1]);
+      for (const q of p.slice(2, 5)) c.lineTo(q[0], q[1]);
     }
     c.stroke();
     c.restore();
