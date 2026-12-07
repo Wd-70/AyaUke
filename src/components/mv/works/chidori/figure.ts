@@ -6,6 +6,7 @@
 // 이 곡 움직임의 주인공은 바람이다: 머리카락은 가닥(strand)마다 뿌리에서 끝으로 갈수록 바람 쪽으로 눕고 물결이 끝으로 흘러가며,
 // 치맛자락·스카프 끝·더듬이 머리가 같은 바람을 받는다. 얼굴에 눈·입은 그리지 않는다(검수 목록).
 import { TAU, clamp, lerp } from '../../engine';
+import { mixHex } from '../../paint';
 import { type Pose, type Pt, cap, dot, joints, shape } from '../odo/pose';
 import type { Ctx } from './kit';
 
@@ -313,11 +314,16 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   /** 어깨 아래 프릴 케이프 — 두 겹 물결, 바람 쪽 끝이 들썩 */
   const collar = (trim = false) => {
     const tt = trim ? 0.012 : 0;
-    const pts: Pt[] = [B(-0.098 - tt * 0.3, 0.045), B(-0.098 - tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045)];
+    // 세일러(만개화): 전신 그림처럼 바깥 끝이 팔 쪽으로 처져 어깨가 넓게 드러나고, 케이프가 조금 더 깊다
+    const top: Pt[] = o.sailor
+      ? [B(-0.11 - tt * 0.3, 0.07), B(-0.11 - tt * 0.3, 0.07), B(-0.05, 0.05), B(0.05, 0.05), B(0.11 + tt * 0.3, 0.07), B(0.11 + tt * 0.3, 0.07)]
+      : [B(-0.098 - tt * 0.3, 0.045), B(-0.098 - tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045), B(0.098 + tt * 0.3, 0.045)];
+    const pts: Pt[] = [...top];
     const n = 5;
+    const base = o.sailor ? 0.112 : 0.098;
     for (let i = 0; i <= n; i++) {
-      const u = lerp(0.112, -0.112, i / n) * (1 + tt);
-      const v = 0.098 + tt + (i % 2 ? 0.012 : 0) + aw * 0.006 * fl(i * 1.9, 6.5);
+      const u = lerp(0.112, -0.112, i / n) * (1 + tt) * (o.sailor ? 1.06 : 1);
+      const v = base + tt + (i % 2 ? 0.012 : 0) + aw * 0.006 * fl(i * 1.9, 6.5);
       const p = B(u, v);
       pts.push([p[0] + wind * 0.012 * (0.5 + 0.5 * Math.sign(u * wind)), p[1]]);
     }
@@ -365,9 +371,11 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     shape(c, [[a[0] + nx * r0, a[1] + ny * r0], [b[0] + nx * r1, b[1] + ny * r1], [b[0] - nx * r1, b[1] - ny * r1], [a[0] - nx * r0, a[1] - ny * r0]], false);
   };
   const SLEEVE_END = 0.9;
+  // 세일러(만개화): 어깨는 드러나고 비치는 소매는 케이프 단 밑에서 시작한다(전신 그림) — 소매 윗단이 케이프 안에 숨게 위팔 중간부터
+  const SLEEVE_START = o.sailor ? 0.42 : 0.12;
   const sleeves = () => {
     for (const [s, e, w] of armsOf) {
-      cap(c, [lerp(s[0], e[0], 0.12), lerp(s[1], e[1], 0.12)], e, 0.027, 0.03);
+      cap(c, [lerp(s[0], e[0], SLEEVE_START), lerp(s[1], e[1], SLEEVE_START)], e, 0.027, 0.03);
       band(e, w, 0, SLEEVE_END, 0.03, 0.044);
     }
   };
@@ -457,12 +465,14 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     skirt();
     bodice();
   });
-  fillPart(pal.accent, () => {
-    stripes();
-    collar(true);
-  });
-  fillPart(pal.dress, () => collar());
-  if (o.sailor) {
+  fillPart(pal.accent, stripes);
+  /** 프릴 케이프(노란 단 + 흰 겹) — 세일러에서는 깃·옅은 단 선까지 */
+  const cape = () => {
+    fillPart(pal.accent, () => collar(true));
+    fillPart(pal.dress, () => collar());
+    if (o.sailor) sailorCollar();
+  };
+  const sailorCollar = () => {
     // 케이프 단 — 흰 옷 위 흰 케이프가 묻히지 않게 옅은 선
     c.save();
     c.strokeStyle = pal.line;
@@ -504,19 +514,36 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     }
     c.stroke();
     c.restore();
+  };
+  const armsAndSleeves = () => {
+    fillPart(pal.skin, () => {
+      arms();
+      headNeck();
+    });
+    // 비치는 흰 소매 — 살이 살짝 비친다. 세일러(만개화)는 살빛을 섞은 불투명 — 반투명이면 소매 밑의 바깥 윤곽선이 비쳐
+    // 크게 그린 장면(28)에서 팔이 회색 유령처럼 보였다
+    c.save();
+    if (o.sailor) fillPart(mixHex(pal.dress, pal.skin, 0.3), sleeves);
+    else {
+      c.globalAlpha *= 0.86;
+      fillPart(pal.dress, sleeves);
+    }
+    c.restore();
+    fillPart(pal.accent, cuffs);
+  };
+  if (o.sailor) {
+    // 팔·소매를 케이프보다 먼저 — 드러난 어깨 위에 케이프와 깃이 얹히고, 소매는 케이프 단 밑에서 나온다
+    // (팔을 나중에 그리면 어깨·소매 윗단이 깃 위로 올라왔다, 2026-12-07 사용자)
+    fillPart(pal.accent, sash);
+    armsAndSleeves();
+    cape();
+    fillPart(pal.tie, tie);
+  } else {
+    cape();
+    fillPart(pal.tie, tie);
+    fillPart(pal.accent, sash);
+    armsAndSleeves();
   }
-  fillPart(pal.tie, tie);
-  fillPart(pal.accent, sash);
-  fillPart(pal.skin, () => {
-    arms();
-    headNeck();
-  });
-  // 비치는 흰 소매 — 살이 살짝 비친다
-  c.save();
-  c.globalAlpha *= 0.86;
-  fillPart(pal.dress, sleeves);
-  c.restore();
-  fillPart(pal.accent, cuffs);
   fillPart(pal.tie, earrings);
   fillPart(hairGrad, () => {
     sideLocks();

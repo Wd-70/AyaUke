@@ -137,7 +137,8 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
 
   // ── 장면 15: 빛 가지 — 후렴2 첫 화면의 그 가지 모양(화면 좌표) ──
   let starsFor = NaN;
-  let STARS: { p: Pt; twig: number; big: boolean }[] = [];
+  /** order: 먹 가지(T3)가 자라 이 점에 닿는 grow2 값 */
+  let STARS: { p: Pt; twig: number; big: boolean; order: number }[] = [];
   let LINKS: [number, number][] = [];
   function stars() {
     const k = K();
@@ -157,7 +158,7 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
         for (let s = acc; s < d; s += 34) {
           const p: Pt = [lerp(a[0], b[0], s / d) - cx, lerp(a[1], b[1], s / d) - cy];
           if (p[0] < -20 || p[0] > W + 20 || p[1] < -20 || p[1] > H + 20) continue;
-          pts.push({ p, twig: ti, big: false, order: tw.born + (tw.done - tw.born) * ((i - 1 + s / d) / tw.pts.length) });
+          pts.push({ p, twig: ti, big: false, order: tw.born + (tw.done - tw.born) * ((i - 1 + s / d) / (tw.pts.length - 1)) });
           if (prev >= 0) links.push([prev, pts.length - 1]);
           prev = pts.length - 1;
         }
@@ -180,10 +181,17 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
     const k = K();
     return k.s[15] + 0.8 + (i / Math.max(1, n)) * Math.max(2, k.drums - k.s[15] - 2.6);
   }
-  /** 빛 가지 — alpha 전체 농도, t에 따라 반딧불이 아래에서 날아와 자리 잡고 별자리 선이 이어짐 */
-  function lightBranch(c: Ctx, t: number, alpha: number) {
+  /**
+   * 빛 가지 — alpha 전체 농도, t에 따라 반딧불이 아래에서 날아와 자리 잡고 별자리 선이 이어짐.
+   * grow가 있으면(후렴2) 먹 가지가 자라 그 점에 닿는 순간 반딧불이 한 번 커졌다 먹 속으로 스며든다 — 빛 가지가 그대로 먹 가지가 된다.
+   * off는 후렴2 카메라가 움직인 만큼(별은 후렴2 첫 화면 기준 자리라서). 예전엔 먹이 닿기 전에 별이 한꺼번에 사라져
+   * 먹 가지가 별자리와 다른 길로 가는 것처럼 보였다(2026-12-07 사용자)
+   */
+  function lightBranch(c: Ctx, t: number, alpha: number, off: Pt = [0, 0], grow: number | null = null) {
     const st = stars();
     const n = st.length;
+    // 먹이 닿은 정도(0 아직 ~ 1 다 스며듦) — 한 점이 약 1초에 걸쳐(grow2는 1초에 약 0.03 자람)
+    const conv = (i: number) => (grow === null ? 0 : clamp((grow - st[i].order) / 0.03));
     c.save();
     // 별자리 선(두 점이 다 도착한 뒤)
     c.strokeStyle = 'rgba(240,246,190,1)';
@@ -192,10 +200,12 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
     for (const [a, b] of LINKS) {
       const k = clamp((t - Math.max(starArrive(a, n), starArrive(b, n))) / 0.5);
       if (k <= 0) continue;
-      c.globalAlpha = alpha * 0.35 * k;
+      const gone = Math.max(conv(a), conv(b));
+      if (gone >= 1) continue;
+      c.globalAlpha = alpha * 0.35 * k * (1 - gone);
       c.beginPath();
-      c.moveTo(st[a].p[0], st[a].p[1]);
-      c.lineTo(lerp(st[a].p[0], st[b].p[0], k), lerp(st[a].p[1], st[b].p[1], k));
+      c.moveTo(st[a].p[0] + off[0], st[a].p[1] + off[1]);
+      c.lineTo(lerp(st[a].p[0], st[b].p[0], k) + off[0], lerp(st[a].p[1], st[b].p[1], k) + off[1]);
       c.stroke();
     }
     const lv = voice.levelSmooth(t, 0.4);
@@ -204,12 +214,15 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
       const fly = 2.2;
       const u = clamp((t - (at - fly)) / fly);
       if (u <= 0) return;
+      const cv = conv(i);
+      if (cv >= 1) return;
       const from: Pt = [s.p[0] + (hash(i * 3.3) - 0.5) * 500, H + 40 + hash(i * 6.1) * 160];
       const e = easeOutCubic(u);
-      const x = lerp(from[0], s.p[0], e) + Math.sin(u * 5 + i) * 30 * (1 - e);
-      const y = lerp(from[1], s.p[1], e);
+      const x = lerp(from[0], s.p[0], e) + Math.sin(u * 5 + i) * 30 * (1 - e) + off[0];
+      const y = lerp(from[1], s.p[1], e) + off[1];
       const tw = 0.75 + 0.25 * Math.sin(t * 3.1 + i * 2.3);
-      firefly(c, x, y, (s.big ? 9 : 5.5) * (1 + 0.35 * lv), alpha * tw * clamp(u * 3));
+      const flare = 1 + 1.2 * Math.sin(Math.PI * Math.min(1, cv * 1.4));
+      firefly(c, x, y, (s.big ? 9 : 5.5) * (1 + 0.35 * lv) * flare, alpha * tw * clamp(u * 3) * (1 - cv * cv));
     });
     c.restore();
   }
@@ -384,14 +397,20 @@ export function createNight(sheets: Sheets, fonts: SheetFonts) {
     }
   }
 
-  /** 후렴2 첫 1.5마디 — 빛 가지가 먹 가지에 자리를 넘겨주며 사라짐(킥에 한 번 밝아졌다가) */
+  /** 후렴2(장면 16·17) — 빛 가지가 자라는 먹 가지에 한 점씩 자리를 넘겨줌(킥에 한 번 밝아졌다가) */
   function handoff(c: Ctx, t: number) {
     const k = K();
     const age = t - k.drums;
-    if (age < 0 || age > BAR * 1.6) return;
+    if (age < 0 || t > k.s[18]) return;
+    const [x0, y0] = sheets.cam2(k.drums + BAR * 0.6);
+    const [x1, y1] = sheets.cam2(t);
     c.save();
     c.globalCompositeOperation = 'source-over';
-    lightBranch(c, t, (1 - clamp(age / (BAR * 1.6))) * (0.6 + 0.4 * Math.exp(-age * 3)));
+    // 장면 18 직전까지 먹이 닿지 못한 점(화면 밖으로 지나간 곁가지 등)은 마지막 반 마디에 옅어짐
+    const tail = 1 - clamp((t - (k.s[18] - BAR * 0.5)) / (BAR * 0.5));
+    const g = sheets.grow2(t);
+    const off: Pt = [x0 - x1, y0 - y1];
+    lightBranch(c, t, (0.7 + 0.3 * Math.exp(-age * 3)) * tail, off, g);
     c.restore();
   }
 

@@ -86,8 +86,9 @@ export function createBloom2(sheets: Sheets, fonts: SheetFonts) {
 
   function sceneScroll(c: Ctx, t: number, video: HTMLVideoElement | null) {
     const k = K();
-    sheets.springSky(c, (t - k.drums) * 30, 0.45);
-    depthPetals(c, t, { seed: 21, count: 30, color: PETAL, heart: COL.pink, layer: 'far', w: W, h: H, wind: 30, fall: 26, near: 110, far: 10, focus: 0.4 });
+    // 바탕(하늘·먼 숲·자라는 가지)은 scene.ts가 sheets.chorus2로 먼저 그린다 — 족자가 떠 보이게 옅은 안개 한 겹
+    c.fillStyle = 'rgba(249,238,240,0.22)';
+    c.fillRect(0, 0, W, H);
     // 천천히 다가감
     const z = 1 + 0.05 * clamp((t - k.s[17]) / 7);
     c.save();

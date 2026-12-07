@@ -23,16 +23,68 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
   // ── 24 만개한 숲 ─────────────────────────────────
   const BURST_C: Pt = [W / 2, H * 0.55];
   // 화면을 가득 채우는 숲 — 뒷줄(작고 옅게)과 앞줄, 가지가 화면 가운데로 모이게 기울임
-  const MID: Plum[] = [
-    { x: 60, len: 430, dir: -1.05, seed: 81, w: 24 },
-    { x: 330, len: 470, dir: -1.3, seed: 82, w: 26 },
-    { x: 620, len: 420, dir: -1.6, seed: 89, w: 22 },
-    { x: 900, len: 470, dir: -1.85, seed: 83, w: 26 },
-    { x: 1220, len: 440, dir: -2.1, seed: 84, w: 24 },
-    { x: 200, len: 330, dir: -1.6, seed: 85, w: 18 },
-    { x: 1060, len: 340, dir: -1.5, seed: 86, w: 18 },
-  ].map((o) => growPlum({ seed: o.seed, root: [o.x, H + 40], dir: o.dir, length: o.len, width: o.w, depth: 4, flowers: 1, flowerSize: 26, shoots: 0.6 }));
+  // depth: 카메라가 숲으로 들어갈 때 다가오는 빠르기(뒷줄 작은 두 그루는 느리게)
+  const MID_DEF = [
+    { x: 60, len: 430, dir: -1.05, seed: 81, w: 24, depth: 1 },
+    { x: 330, len: 470, dir: -1.3, seed: 82, w: 26, depth: 1 },
+    { x: 620, len: 420, dir: -1.6, seed: 89, w: 22, depth: 0.85 },
+    { x: 900, len: 470, dir: -1.85, seed: 83, w: 26, depth: 1 },
+    { x: 1220, len: 440, dir: -2.1, seed: 84, w: 24, depth: 1 },
+    { x: 200, len: 330, dir: -1.6, seed: 85, w: 18, depth: 0.55 },
+    { x: 1060, len: 340, dir: -1.5, seed: 86, w: 18, depth: 0.55 },
+  ];
+  const MID: Plum[] = MID_DEF.map((o) => growPlum({ seed: o.seed, root: [o.x, H + 40], dir: o.dir, length: o.len, width: o.w, depth: 4, flowers: 1, flowerSize: 26, shoots: 0.6 }));
   const NEAR: Plum = growPlum({ seed: 88, root: [-80, 30], dir: 0.32, length: 980, width: 34, depth: 3, flowers: 1, flowerSize: 40, shoots: 0.3 });
+  /** 숲으로 들어가는 소실점 */
+  const VP: Pt = [W / 2, H * 0.42];
+
+  /**
+   * 「희미하게 스러졌다」(터짐 두 마디 뒤)부터 장면 끝까지: 마디마다 바람 한 줄기가 꽃잎을 왼쪽에서 오른쪽으로 쓸고 가고,
+   * 나무가 그 바람에 휘었다 돌아오며, 카메라는 숲 안으로 천천히 들어간다. 예전엔 터짐 뒤 8초 가까이 같은 화면이라
+   * 곡에서 가장 큰 자리가 심심했다(2026-12-07 사용자)
+   */
+  // 터짐 한 마디 뒤 = 「희미하게 스러졌다」(188.1), 그 뒤 반 마디(두 박)마다 한 줄기
+  const gustStart = () => K().s[24] + BAR;
+  const GUST_GAP = BAR / 2;
+  function gustEnv(t: number) {
+    let e = 0;
+    for (let j = 0; j < 5; j++) {
+      const a = t - (gustStart() + j * GUST_GAP);
+      if (a > 0) e += (a / 0.4) * Math.exp(1 - a / 0.4);
+    }
+    return e;
+  }
+  /** 한 그루를 뿌리를 축으로 바람 쪽으로 휨(위로 갈수록 많이) */
+  function swayed(c: Ctx, root: Pt, k: number, draw: () => void) {
+    c.save();
+    c.translate(root[0], root[1]);
+    c.transform(1, 0, -k, 1, 0, 0);
+    c.translate(-root[0], -root[1]);
+    draw();
+    c.restore();
+  }
+  function gusts(c: Ctx, t: number) {
+    const pf = petalStack(PETAL, COL.pinkDeep, false);
+    const pb = petalStack('#fbf7f2', '#f3dfe3', true);
+    const end = K().s[25];
+    for (let j = 0; j < 5; j++) {
+      const tg = gustStart() + j * GUST_GAP;
+      if (t < tg || tg > end) continue;
+      const yc = H * (0.3 + 0.35 * hash(j * 3.7 + 1));
+      for (let i = 0; i < 100; i++) {
+        const h1 = hash(j * 101 + i * 1.31);
+        const u = (t - tg - h1 * 0.55) / (1.3 + 0.5 * hash(i * 2.9 + j));
+        if (u <= 0 || u >= 1) continue;
+        const near = hash(i * 4.1 + j * 7);
+        const x = -80 + (W + 160) * u;
+        const y = yc + (hash(i * 5.7 + j) - 0.5) * 300 + Math.sin(u * Math.PI * 1.6 + i) * 50 - u * 60;
+        const flip = Math.cos(t * 3 + i);
+        c.globalAlpha = 0.65 + 0.35 * near;
+        drawBlurred(c, hash(i * 8.3) > 0.3 ? pf : pb, x, y, 14 + 26 * near, near < 0.25 ? 1.5 : 0, t * 2 + i, Math.max(0.15, Math.abs(flip)), 1);
+      }
+    }
+    c.globalAlpha = 1;
+  }
 
   function sceneForest(c: Ctx, t: number) {
     const k = K();
@@ -44,15 +96,25 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
     const grow = easeOutCubic(clamp(age / 1.6));
     const bloom = easeOutCubic(clamp((age - 0.3) / 2.2));
     const ls = voice.levelSmooth(t, 0.4);
-    const z = 1 + 0.08 * clamp(age / 10);
-    c.save();
-    c.translate(BURST_C[0], BURST_C[1]);
-    c.scale(z, z);
-    c.translate(-BURST_C[0], -BURST_C[1]);
-    MID.forEach((p, i) =>
-      drawPlum(c, p, grow, bloom, { ink: '#2a2124', flowers: i % 2 ? WHITE_PLUM : PINK_PLUM, budFlowers: WHITE_PLUM, breathe: (_b, j) => 0.9 + 0.25 * ls * (0.7 + 0.3 * hash(j + i * 50)) }),
-    );
-    c.restore();
+    // 숲으로 들어감 — 바람이 불기 시작할 무렵부터 장면 끝까지(시작·끝이 느린 곡선), 가까운 층일수록 빨리 커짐
+    const push = (() => {
+      const u = clamp((t - (gustStart() - BAR * 0.25)) / (k.s[25] - gustStart() + BAR * 0.25));
+      return u * u * (3 - 2 * u);
+    })();
+    const gust = gustEnv(t);
+    const sway = 0.045 * gust + 0.012 * Math.sin(t * 1.3);
+    MID.forEach((p, i) => {
+      const d = MID_DEF[i];
+      const z = 1 + 0.08 * clamp(age / 10) + d.depth * 0.75 * push;
+      c.save();
+      c.translate(VP[0], VP[1]);
+      c.scale(z, z);
+      c.translate(-VP[0], -VP[1]);
+      swayed(c, [d.x, H + 40], sway * (0.7 + 0.3 * hash(i * 3.3)), () =>
+        drawPlum(c, p, grow, bloom, { ink: '#2a2124', flowers: i % 2 ? WHITE_PLUM : PINK_PLUM, budFlowers: WHITE_PLUM, breathe: (_b, j) => 0.9 + 0.25 * ls * (0.7 + 0.3 * hash(j + i * 50)) }),
+      );
+      c.restore();
+    });
     // 먹 방울 터짐 — 잠깐 크게 튀고 숲 속으로 스며 사라짐
     if (age < 1.2) {
       c.save();
@@ -65,8 +127,17 @@ export function createBloom3(sheets: Sheets, fonts: SheetFonts) {
       c.fill();
       c.restore();
     }
-    // 가까운 큰 가지가 위를 감쌈(가장 가까운 층)
-    drawPlum(c, NEAR, easeOutCubic(clamp((age - 0.2) / 1.8)), bloom, { ink: COL.ink, flowers: PINK_PLUM, budFlowers: WHITE_PLUM, breathe: (_b, j) => 0.92 + 0.22 * ls * (0.7 + 0.3 * hash(j)) });
+    // 가까운 큰 가지가 위를 감쌈(가장 가까운 층) — 들어갈 때 가장 빨리 커지며 왼쪽 위로 빠져나감
+    c.save();
+    const zn = 1 + 1.3 * push;
+    c.translate(VP[0], VP[1]);
+    c.scale(zn, zn);
+    c.translate(-VP[0], -VP[1]);
+    swayed(c, [-80, 30], -sway * 0.6, () =>
+      drawPlum(c, NEAR, easeOutCubic(clamp((age - 0.2) / 1.8)), bloom, { ink: COL.ink, flowers: PINK_PLUM, budFlowers: WHITE_PLUM, breathe: (_b, j) => 0.92 + 0.22 * ls * (0.7 + 0.3 * hash(j)) }),
+    );
+    c.restore();
+    gusts(c, t);
     // 185.5 C6 — 꽃잎이 한꺼번에 날림
     const pk = peakIn(t0 - 0.5, t0 + 4);
     if (pk && t >= pk.t) {

@@ -341,7 +341,14 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       else if (span.def.drawn === 'chorus2') {
         sheets.chorus2(main, t);
         night.handoff(main, t);
-      } else if (span.def.drawn === 'bloom2') bloom2.draw(main, t, span.index, video);
+      } else if (span.def.drawn === 'bloom2') {
+        // 족자는 후렴2의 그 가지(계속 자라는 중) 앞에 걸린다
+        if (span.def.id === 'scroll') {
+          sheets.chorus2(main, t, { peak: false });
+          night.handoff(main, t);
+        }
+        bloom2.draw(main, t, span.index, video);
+      }
       else if (span.def.drawn === 'bridge') bridge.draw(main, t, span.index, video);
       else if (span.def.drawn === 'bloom3') bloom3.draw(main, t, span.index, video);
       else if (span.def.drawn === 'outro') outro.draw(main, t, span.index);

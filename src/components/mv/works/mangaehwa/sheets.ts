@@ -162,6 +162,29 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
       }
     }
   });
+  // 후렴2 가지(T3)의 줄기·큰 곁가지 위에 피는 꽃 자리 — 약 34px마다 셋에 하나, order는 먹이 그 자리에 닿는 grow 값
+  const C2_SPOTS: { x: number; y: number; order: number; size: number; rot: number; white: boolean }[] = [];
+  T3.twigs.forEach((tw, ti) => {
+    if (tw.depth > 1) return;
+    for (let i = 1; i < tw.pts.length; i++) {
+      const a = tw.pts[i - 1];
+      const b = tw.pts[i];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let s = 0; s < d; s += 34) {
+        const k = ti * 977 + i * 31 + s;
+        if (hash(k * 1.7) > 0.36) continue;
+        const side = hash(k * 2.3) > 0.5 ? 1 : -1;
+        C2_SPOTS.push({
+          x: lerp(a[0], b[0], s / d) + side * 5,
+          y: lerp(a[1], b[1], s / d) - 4 * hash(k * 3.1),
+          order: tw.born + (tw.done - tw.born) * ((i - 1 + s / d) / (tw.pts.length - 1)),
+          size: 20 + 12 * hash(k * 5.3),
+          rot: hash(k * 6.7) * TAU,
+          white: hash(k * 9.1) < 0.3,
+        });
+      }
+    }
+  });
   // 장면 4의 작은 아야(먹 선화) — 한 그루 밑동 오른쪽 여백에 서서 가지를 올려다봄
   const AYA1: Pt = [ROOT[0] + 380, 712];
   // 후렴1의 정점(한 옥타브 낮게 부른 C5) — 목소리 데이터에서 찾으므로 시각이 고정(소리는 움직이지 않는다)
@@ -284,8 +307,19 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     const step = nb <= 0 ? 0 : nb >= bars ? bars + (nb - bars) * 0.05 : nb + (A / TAU) * Math.sin(TAU * nb);
     return clamp(0.06 + (step / bars) * 0.94);
   }
-  /** 후렴2 카메라 — 가지 끝(박 흔들림을 뺀 고른 자람)을 앞뒤 1.5초 평균으로 */
+  /**
+   * 후렴2 카메라 — 가지 끝(박 흔들림을 뺀 고른 자람)을 앞뒤 1.5초 평균으로.
+   * 족자 장면(17)부터는 3할 빠르기로만 따라감 — 끝을 계속 화면 가운데(족자 뒤)에 두면 자라는 가지가 족자에 가려 안 보였다.
+   * 늦춘 만큼 가지가 족자 뒤를 지나 오른쪽으로 뻗어 나가는 것이 보인다
+   */
   function cam2(t: number): [number, number] {
+    const s17 = K.s[17];
+    if (s17 === undefined || t <= s17) return cam2Raw(t);
+    const a = cam2Raw(s17);
+    const b = cam2Raw(t);
+    return [a[0] + (b[0] - a[0]) * 0.3, a[1] + (b[1] - a[1]) * 0.3];
+  }
+  function cam2Raw(t: number): [number, number] {
     let x = 0;
     let y = 0;
     const n = 13;
@@ -468,22 +502,55 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
 
   /** 줄기 끝의 마른 눈 → 물방울 → 봉오리 → 「다시 피었다」에 첫 분홍 */
   function snowBud(c: Ctx, t: number) {
-    if (grow1(t) < lv0 * 0.97) return; // 줄기 끝이 그어진 뒤
+    if (t < K.stem - 1.4) return; // 줄기 끝이 그어질 무렵부터 눈송이가 내려옴
     const [x, y] = SNOW;
     const m0 = K.stem + 1.2;
     const m1 = Math.max(m0 + 1, K.verse - 1.4);
     const melt = clamp((t - m0) / (m1 - m0));
     c.save();
-    if (melt < 1) {
-      // 눈: 끝에 얹힌 흰 덩이(옅은 먹 테) — 녹으며 낮고 작아짐
-      const r = 12 * Math.pow(1 - melt, 0.7) + 0.5;
+    // 눈송이가 하나씩 내려앉아 쌓임 — 매끈한 타원 한 덩이가 갑자기 생기면 '흰 동그라미'로 읽혔다(2026-12-07 사용자)
+    const s0 = K.stem - 0.1;
+    const FLAKES = 7;
+    const land = (i: number) => s0 + 0.15 + i * 0.17;
+    for (let i = 0; i < FLAKES; i++) {
+      const u = (t - (land(i) - 1.3)) / 1.3;
+      if (u <= 0 || u >= 1) continue;
+      const fx = x + (hash(i * 4.3) - 0.5) * 140 * (1 - u) + Math.sin(u * 5 + i * 1.7) * 16 * (1 - u);
+      const fy = y - 8 - (130 + 50 * hash(i * 2.9)) * (1 - u);
+      c.globalAlpha = clamp(u * 4);
       c.fillStyle = '#ffffff';
-      c.strokeStyle = 'rgba(28,26,26,0.4)';
-      c.lineWidth = 1.2;
+      c.strokeStyle = 'rgba(28,26,26,0.3)';
+      c.lineWidth = 1;
       c.beginPath();
-      c.ellipse(x + 1, y - r * 0.5, r * 1.3, r * lerp(0.85, 0.5, melt), -0.25, 0, TAU);
+      c.arc(fx, fy, 2.6, 0, TAU);
       c.fill();
       c.stroke();
+    }
+    c.globalAlpha = 1;
+    let landed = 0;
+    for (let i = 0; i < FLAKES; i++) landed += clamp((t - land(i)) / 0.25);
+    const acc = landed / FLAKES;
+    if (melt < 1 && acc > 0) {
+      // 눈: 가지 끝에 얹힌 울퉁불퉁한 덩이 세 개(옅은 먹 테) — 쌓인 만큼 커지고, 녹으며 낮고 작아짐
+      const r = (10 * Math.pow(1 - melt, 0.7) + 0.5) * Math.sqrt(acc);
+      const flat = lerp(0.8, 0.5, melt);
+      const lumps: [number, number, number][] = [
+        [-0.55, 0.15, 0.75],
+        [0.1, -0.05, 1],
+        [0.75, 0.2, 0.7],
+      ];
+      const blob = (grow: number) => {
+        c.beginPath();
+        for (const [dx, dy, s] of lumps) {
+          c.moveTo(x + dx * r + (s * r + grow), y - r * 0.45 + dy * r);
+          c.ellipse(x + dx * r, y - r * 0.45 + dy * r, s * r + grow, s * r * flat + grow, -0.2, 0, TAU);
+        }
+        c.fill();
+      };
+      c.fillStyle = 'rgba(28,26,26,0.35)';
+      blob(1.1);
+      c.fillStyle = '#ffffff';
+      blob(0);
     }
     // 물방울: 다 녹을 무렵 맺혔다가 떨어짐
     const da = t - m1;
@@ -860,7 +927,12 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
-  function chorus2(c: Ctx, t: number) {
+  /**
+   * 후렴2의 가지 — 장면 16에서 자라기 시작해 장면 17(족자) 뒤에서도 계속 자란다(장면 18 직전까지 약 절반).
+   * (처음엔 장면 16의 네 마디만 쓰고 족자 장면은 다른 하늘이라, 길게 그린 가지의 절반도 못 보여 주고 넘어갔다 — 2026-12-07 사용자)
+   * peak false면 C6 꽃잎 터짐을 뺀다(족자 장면은 족자 밖으로 쏟아지는 자기 터짐이 있다)
+   */
+  function chorus2(c: Ctx, t: number, o: { peak?: boolean } = {}) {
     // 연분홍 봄 하늘
     const sky = c.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#f9eef0');
@@ -886,6 +958,14 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.translate(-camX, -camY);
     const ls = voice.levelSmooth(t, 0.5);
     drawPlum(c, T3, g, clamp(g * 1.02 - 0.06), { ink: COL.ink, flowers: PINK_PLUM, breathe: (_b, i) => 0.9 + 0.22 * ls * (0.7 + 0.3 * hash(i)) });
+    // 먹이 지나간 자리마다 매화가 핀다 — 반딧불(빛 가지)이 있던 그 줄기 위. 맨 먹 막대로만 길게 가지 않게(2026-12-07 사용자)
+    for (const s of C2_SPOTS) {
+      const open = clamp((g - s.order) / 0.06);
+      if (open <= 0) continue;
+      const sx = s.x - camX;
+      if (sx < -60 || sx > W + 60) continue;
+      flower(c, s.white ? WHITE_PLUM : PINK_PLUM, s.x, s.y, s.size * (0.9 + 0.2 * ls) * easeOutCubic(clamp(open * 2)), 0.15 + 0.85 * open, s.rot, 0.2);
+    }
     const tip = growTip(T3, g);
     c.restore();
     // 마디 첫 박에 가지 끝에서 꽃잎 몇 장
@@ -894,7 +974,7 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
       petalBurst(c, age, { seed: fi + 40, x: tip[0] - camX, y: tip[1] - camY, count: 14, color: '#f7cbd8', heart: COL.pinkDeep, power: 260, size: 18 });
     }
     const pk = voice.peakAt(t);
-    if (pk && pk.peak.t > 126 && pk.peak.t < 160 && pk.age < 4.5) {
+    if (o.peak !== false && pk && pk.peak.t > 126 && pk.peak.t < 160 && pk.age < 4.5) {
       petalBurst(c, pk.age, { seed: 777, x: W * 0.55, y: H * 0.45, count: 110, color: '#f7cbd8', heart: COL.pinkDeep, power: 760, size: 26 });
     }
     depthPetals(c, t, { seed: 7, count: 8, color: '#f7cbd8', heart: COL.pink, layer: 'near', w: W, h: H, wind: 40, fall: 24, near: 170, far: 10, focus: 0.35 });
@@ -947,7 +1027,7 @@ export function createSheets(clip: MvClipContext, fonts: SheetFonts) {
     c.restore();
   }
 
-  return { ensure, setKeys, keys: () => K, spring, chorus2, springSky, firstTreeFull, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, piecewise };
+  return { ensure, setKeys, keys: () => K, spring, chorus2, springSky, firstTreeFull, poster, paper, grain, voice, footage, layer, footageReady, T3, cam2, grow2, piecewise };
 }
 
 export type Sheets = ReturnType<typeof createSheets>;
