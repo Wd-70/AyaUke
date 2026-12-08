@@ -198,7 +198,22 @@ function stamp(c: Ctx, x: number, y: number, s: number, rot: number, text: strin
 }
 
 /** 자막 — 일본어 한 줄 + 한국어 번역 */
+/** 시안 자막을 그릴지 — 콘티 미리 보기에서는 진짜 가사 자막을 따로 쓰므로 끈다 */
+let subtitlesOn = true;
+
+/** 시안 자막을 그리는 장면 함수를 자막 없이 부른다 — 진짜 가사 자막과 겹치지 않게 */
+export function withoutSubtitles(draw: () => void) {
+  const prev = subtitlesOn;
+  subtitlesOn = false;
+  try {
+    draw();
+  } finally {
+    subtitlesOn = prev;
+  }
+}
+
 function subtitle(c: Ctx, ja: string, ko: string, f: Fonts, ink: string, halo: string, y = H - 74) {
+  if (!subtitlesOn) return;
   c.textAlign = 'center';
   c.lineJoin = 'round';
   setFont(c, 40, f.pop);
@@ -353,7 +368,7 @@ function footage(c: Ctx, video: HTMLVideoElement | null, x: number, y: number, w
 // ── 장면 ─────────────────────────────────────
 
 /** 0. 인물 시안 — 트윈테일·베레모·검은 리본·하트·별 핀, 길이는 허벅지께 */
-function sheetFigure(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sheetFigure(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.paper;
   c.fillRect(0, 0, W, H);
   c.strokeStyle = s.soft;
@@ -387,7 +402,7 @@ function sheetFigure(c: Ctx, s: Scheme, f: Fonts, t: number) {
 }
 
 /** 1. 「届きませんね。そのリプライ」 — 회색 리플라이가 하트 방패에 튕겨 나간다 */
-function sceneReply(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sceneReply(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.paper;
   c.fillRect(0, 0, W, H);
   halftone(c, 0, 0, W, H, 18, s.soft, (x, y) => 0.15 + 0.85 * clamp((x - 640) / 640) * (1 - y / H) * 1.4);
@@ -433,7 +448,7 @@ function sceneReply(c: Ctx, s: Scheme, f: Fonts, t: number) {
 }
 
 /** 2. 후렴 「Chu！可愛くてごめん」 — 화면을 꽉 채운 글자, 「ごめん」 도장, 진분홍 판 */
-function sceneChorus(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sceneChorus(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.main;
   c.fillRect(0, 0, W, H);
   halftone(c, 0, 0, W, H, 14, s.ink, (x, y) => 0.08 + 0.35 * (y / H) * (1 - x / W));
@@ -465,7 +480,7 @@ function sceneChorus(c: Ctx, s: Scheme, f: Fonts, t: number) {
 }
 
 /** 3. 사진 부스(프리쿠라) — 3·2·1 뒤 찰칵, 원본 화면 둘레에 납작한 스티커 낙서 */
-function scenePhotoBooth(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVideoElement | null) {
+export function scenePhotoBooth(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVideoElement | null) {
   c.fillStyle = s.soft;
   c.fillRect(0, 0, W, H);
   // 체크 무늬 바닥
@@ -516,7 +531,7 @@ function scenePhotoBooth(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVide
 }
 
 /** 4. 장비 — 「重い厚底ブーツ」「重すぎるっつーの！」 게임 화면 */
-function sceneGear(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sceneGear(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.soft;
   c.fillRect(0, 0, W, H);
   halftone(c, 0, 0, W, H, 20, s.paper, () => 0.55);
@@ -596,7 +611,7 @@ function sceneGear(c: Ctx, s: Scheme, f: Fonts, t: number) {
 }
 
 /** 5. 브릿지 「“それが私”」 — 줄 공책·연필, 거울 속은 진짜 아야, 하트가 다시 돌아옴 */
-function sceneMirror(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVideoElement | null) {
+export function sceneMirror(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVideoElement | null) {
   c.fillStyle = '#f1efea';
   c.fillRect(0, 0, W, H);
   c.strokeStyle = '#c9d3e2';
@@ -657,7 +672,7 @@ function sceneMirror(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLVideoEle
 }
 
 /** 6. 「ざまあｗ」 — ｗ가 풀처럼 자라 바닥을 덮는다 */
-function sceneGrass(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sceneGrass(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.ink;
   c.fillRect(0, 0, W, H);
   halftone(c, 0, 0, W, H, 16, s.main, (_x, y) => 0.06 + 0.25 * (1 - y / H));
@@ -706,7 +721,7 @@ function heart3(c: Ctx, style: HeartStyle, x: number, y: number, size: number, c
   if (!ok) heart(c, x, y, size / 2, color, o.rotZ ?? 0);
 }
 
-function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle) {
+export function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle) {
   c.fillStyle = s.soft;
   c.fillRect(0, 0, W, H);
   halftone(c, 0, 0, W, H, 16, s.main, (x, y) => 0.12 + 0.4 * (1 - y / H) * (x / W));
@@ -778,7 +793,7 @@ function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle)
 // ── 춤 설계 — 같은 움직임을 정면·3/4·옆에서 나란히(3D로 짠 움직임이 각 방향에서 어떻게 보이는지) ──
 export const DANCE_START = HEART3D_START + HEART_STYLES.length * HEART3D_LEN; // 100초부터
 export const DANCE_LEN = 8;
-function sceneDanceViews(c: Ctx, s: Scheme, f: Fonts, t: number) {
+export function sceneDanceViews(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.paper;
   c.fillRect(0, 0, W, H);
   // 모눈 — 몸이 내려가는 양이 보이게
