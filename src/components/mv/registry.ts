@@ -21,6 +21,7 @@ const WORKS: Record<string, () => Promise<MvWork>> = {
   '68610d4c042fb27d045427ac': () => import('./works/odo').then((m) => m.default),
   '6a3ea053f8b2d65ca2e858ec': () => import('./works/chidori').then((m) => m.default),
   '68610d2f042fb27d045424f5': () => import('./works/mangaehwa').then((m) => m.default),
+  '68610d53042fb27d04542860': () => import('./works/kawaikute').then((m) => m.default),
 };
 
 interface ApprovedClip {

@@ -21,4 +21,8 @@ export const TIMING_FILES: Record<string, { lyrics: string; cues?: string }> = {
     lyrics: 'src/components/mv/works/mangaehwa/lyrics.json',
     cues: 'src/components/mv/works/mangaehwa/cues.json',
   },
+  '68610d53042fb27d04542860': {
+    lyrics: 'src/components/mv/works/kawaikute/lyrics.json',
+    cues: 'src/components/mv/works/kawaikute/cues.json',
+  },
 };

@@ -51,6 +51,21 @@ export interface AyaOpts {
   alpha?: number;
   /** 노란 세일러 깃(흰 줄)을 목둘레에 그리고 프릴 케이프 단에 옅은 선을 넣음 — 만개화(2026-12-07 사용자: 목의 카라를 살려 달라) */
   sailor?: boolean;
+  /**
+   * 트윈테일 + 베레모(귀여워서 미안해 클립 2026.03.12의 머리) — 관자놀이 위에서 높이 묶은 두 갈래가 긴 머리와 비슷한 길이(허벅지께)로
+   * 내려오고, 묶은 자리에 검은 리본, 정수리에 검은 베레모, 머리카락에 작은 하트·별 핀. 등나무 꽃 장식은 없다.
+   */
+  twin?: TwinHair;
+}
+
+export interface TwinHair {
+  ribbon: string;
+  beret: string;
+  pin: string;
+  /** 두 갈래를 머리 쪽 묶은 자리를 축으로 흔드는 각(라디안, +는 화면 오른쪽으로) — 박마다 통통 튀게 부르는 쪽이 준다 */
+  swing?: number;
+  /** 베레모 생략(실루엣 비교 등) */
+  noBeret?: boolean;
 }
 
 /** 아야 한 명. (x, ground)가 발 닿는 바닥, h가 키 */
@@ -136,7 +151,140 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     seeds.push(0, 0, 0, 0, 0);
     return { pts, seeds };
   };
+  const twin = o.twin;
+  // ── 트윈테일 ──
+  // 묶은 자리(관자놀이 위)에서 바깥으로 한 번 부풀었다가 아래로 늘어지는 굵은 다발. 가운데 선을 따라 폭을 주고, 끝은 두세 갈래로 갈라진다.
+  // 바람은 끝으로 갈수록 크게, 흔들림(swing)은 묶은 자리를 축으로 돌린다 — 박마다 통통 튀는 2차 움직임은 부르는 쪽이 swing으로 준다.
+  const tailLen = Math.max(0.3, hairLen + 0.02);
+  // 묶은 자리는 머리 위쪽 옆(관자놀이보다 높게) — 얼굴 옆에 붙어 곧게 떨어지면 긴 생머리로 읽힌다(시안 1차)
+  const tieAt = (s: number): Pt => [hx + s * 0.084 * sideK - face * 0.02, hy - 0.07];
+  const tailMid = (s: number, u: number): Pt => {
+    const T = tieAt(s);
+    // 묶은 자리에서 위·바깥으로 한 번 솟았다가(고리) 얼굴에서 떨어져 바깥으로 크게 부풀고, 아래에서 살짝 안으로 모인다
+    const out = 0.03 + 0.088 * Math.sin(Math.min(1, u / 0.32) * (Math.PI / 2)) - 0.034 * clamp((u - 0.5) / 0.5);
+    const lift = 0.04 * Math.sin(Math.PI * clamp(u / 0.22));
+    const curl = 0.02 * u * Math.sin(u * 11 + s * 1.3 + t * 2.1); // 물결 진 굵은 웨이브(끝으로 갈수록 크게)
+    const p: Pt = [T[0] + s * (out * sideK + curl) - pose.lean * 0.2 * u, T[1] + u * tailLen - lift];
+    const a =
+      -(wind * 0.95 * Math.pow(u, 0.85)) -
+      (twin?.swing ?? 0) * Math.pow(u, 0.9) -
+      (0.03 + 0.12 * aw) * u * Math.sin(t * (3.2 + 1.4 * aw) + s - u * 5);
+    const dx = p[0] - T[0];
+    const dy = p[1] - T[1];
+    return [T[0] + dx * Math.cos(a) - dy * Math.sin(a), T[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+  };
+  // 묶은 자리는 잘록하게, 바로 아래에서 통통하게 부풀고 끝으로 가늘어진다(가장자리가 물결져 웨이브가 보이게)
+  const tailW = (u: number) =>
+    (u < 0.2 ? lerp(0.014, 0.056, Math.sin((u / 0.2) * (Math.PI / 2))) : u < 0.7 ? lerp(0.056, 0.046, (u - 0.2) / 0.5) : lerp(0.046, 0.01, (u - 0.7) / 0.3)) *
+    (1 + 0.12 * Math.sin(u * 22));
+  const tail = (s: number) => {
+    const N = 16;
+    const L: Pt[] = [];
+    const R: Pt[] = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const a = tailMid(s, Math.max(0, u - 0.03));
+      const b = tailMid(s, Math.min(1, u + 0.03));
+      const m = tailMid(s, u);
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const n = Math.hypot(dx, dy) || 1;
+      const w = tailW(u);
+      L.push([m[0] - (dy / n) * w, m[1] + (dx / n) * w]);
+      R.push([m[0] + (dy / n) * w, m[1] - (dx / n) * w]);
+    }
+    // 갈라진 끝 — 가운데 끝이 가장 길고 양옆이 짧다
+    const end = tailMid(s, 1);
+    const pre = tailMid(s, 0.93);
+    const tipL: Pt = [lerp(L[N - 1][0], end[0], 0.5) - 0.004, end[1] - 0.006];
+    const tipR: Pt = [lerp(R[N - 1][0], end[0], 0.5) + 0.004, end[1] - 0.01];
+    const tipM: Pt = [end[0] + (end[0] - pre[0]) * 0.6, end[1] + 0.02];
+    shape(c, [...L.slice(0, N), tipL, tipL, [lerp(L[N][0], end[0], 0.4), end[1] - 0.02], tipM, tipM, [lerp(R[N][0], end[0], 0.4), end[1] - 0.024], tipR, tipR, ...R.slice(0, N).reverse()]);
+    dot(c, tieAt(s), 0.026);
+  };
+  /** 짧은 뒷머리 — 뒤통수에서 목덜미까지(트윈테일로 다 묶어 올림) */
+  const backShort = () => {
+    const b = (dx: number, dy: number): Pt => [hx + dx * sideK - face * 0.02, hy + dy];
+    shape(c, [b(-0.088, -0.03), b(-0.094, 0.06), b(-0.06, 0.12), b(0, 0.13), b(0.06, 0.12), b(0.094, 0.06), b(0.088, -0.03), b(0, -0.098)]);
+  };
+  const tailLines = () => {
+    for (const s of [-1, 1]) {
+      for (const k of [-0.5, 0.5]) {
+        c.beginPath();
+        for (let i = 2; i <= 14; i++) {
+          const u = i / 16;
+          const m = tailMid(s, u);
+          const p: Pt = [m[0] + k * tailW(u) * 0.9, m[1]];
+          if (i > 2) c.lineTo(p[0], p[1]);
+          else c.moveTo(p[0], p[1]);
+        }
+        c.stroke();
+      }
+    }
+  };
+  /** 검은 리본 — 묶은 자리에 고리 둘과 짧은 끈 둘 */
+  const ribbons = () => {
+    for (const s of [-1, 1]) {
+      const T = tieAt(s);
+      // 고리 — 둥근 삼각 두 개(가위처럼 보이지 않게 끈보다 고리를 크게)
+      const loop = (dx: number) =>
+        shape(c, [T, [T[0] + dx, T[1] - 0.03], [T[0] + dx * 1.2, T[1] + 0.012], [T[0] + dx * 0.4, T[1] + 0.008]], true);
+      loop(-0.038);
+      loop(0.038);
+      const fl2 = 0.004 * Math.sin(t * 4 + s);
+      cap(c, T, [T[0] - 0.012 + wind * 0.02, T[1] + 0.032 + fl2], 0.007, 0.006);
+      cap(c, T, [T[0] + 0.014 + wind * 0.02, T[1] + 0.03 - fl2], 0.007, 0.006);
+      dot(c, T, 0.012);
+    }
+  };
+  /** 검은 베레모 — 정수리에 비스듬히(보는 쪽 왼쪽이 내려옴), 꼭지 하나 */
+  const beret = () => {
+    const cx = hx - 0.012 * sideK + face * 0.01;
+    const cy = hy - 0.078;
+    const rot = -0.2;
+    const pts: Pt[] = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU;
+      // 위쪽은 불룩, 아래쪽(이마 쪽)은 납작한 테
+      const rx = 0.112 * sideK + 0.01;
+      const ry = Math.sin(a) < 0 ? 0.06 : 0.022;
+      const x = Math.cos(a) * rx;
+      const y = Math.sin(a) * ry;
+      pts.push([cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]);
+    }
+    shape(c, pts);
+    dot(c, [cx + 0.012, cy - 0.066], 0.009);
+  };
+  /** 하트·별 핀 — 두 갈래 위에 번갈아 */
+  const heart = (p: Pt, r: number) => {
+    dot(c, [p[0] - r * 0.5, p[1] - r * 0.2], r * 0.55);
+    dot(c, [p[0] + r * 0.5, p[1] - r * 0.2], r * 0.55);
+    shape(c, [[p[0] - r * 1.02, p[1] - r * 0.05], [p[0] + r * 1.02, p[1] - r * 0.05], [p[0], p[1] + r * 1.05]], false);
+  };
+  const star = (p: Pt, r: number) => {
+    const pts: Pt[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU - Math.PI / 2;
+      const rr = i % 2 ? r * 0.45 : r;
+      pts.push([p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr]);
+    }
+    shape(c, pts, false);
+  };
+  const pins = () => {
+    for (const s of [-1, 1]) {
+      heart(tailMid(s, 0.34), 0.014);
+      star(tailMid(s, 0.6), 0.015);
+      heart(tailMid(s, 0.84), 0.011);
+    }
+  };
+
   const hairBack = () => {
+    if (twin) {
+      tail(-1);
+      tail(1);
+      backShort();
+      return;
+    }
     const { pts, seeds } = hairRest();
     shape(c, pts.map((p, i) => bend(p, 1, seeds[i])));
     dot(c, pivot, 0.09);
@@ -406,7 +554,10 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     sideLocks();
     fringe();
     ahoge();
-    flower();
+    if (twin) {
+      ribbons();
+      if (!twin.noBeret) beret();
+    } else flower();
   };
   const fillPart = (color: string | CanvasGradient, part: () => void) => {
     c.fillStyle = color;
@@ -443,15 +594,19 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   c.lineWidth = 0.0035;
   c.strokeStyle = pal.hairTip;
   c.globalAlpha *= 0.45;
-  hairLines();
+  if (twin) tailLines();
+  else hairLines();
   c.restore();
-  c.save();
-  c.lineCap = 'round';
-  c.lineWidth = 0.004;
-  c.strokeStyle = pal.hairTip;
-  c.globalAlpha *= 0.85;
-  flyaways();
-  c.restore();
+  if (twin) fillPart(twin.pin, pins);
+  else {
+    c.save();
+    c.lineCap = 'round';
+    c.lineWidth = 0.004;
+    c.strokeStyle = pal.hairTip;
+    c.globalAlpha *= 0.85;
+    flyaways();
+    c.restore();
+  }
   fillPart(pal.skin, () => {
     legs();
     chest();
@@ -552,11 +707,18 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     fillPart(pal.accent, sash);
     armsAndSleeves();
   }
-  fillPart(pal.tie, earrings);
+  if (!twin) fillPart(pal.tie, earrings);
   fillPart(hairGrad, () => {
     sideLocks();
     fringe();
   });
+  if (twin) {
+    fillPart(twin.ribbon, ribbons);
+    if (!twin.noBeret) fillPart(twin.beret, beret);
+    fillPart(pal.accent, ahoge);
+    c.restore();
+    return;
+  }
   c.save();
   c.lineCap = 'round';
   c.lineWidth = 0.011;
