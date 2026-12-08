@@ -242,12 +242,70 @@ const SASSY = P({ ...POSE.hips, head: -0.22, lean: -0.05, ll: [-0.1, -0.04], rl:
 /** 한 손 들어 Chu(손 키스) */
 const KISS = P({ ra: [2.0, -2.6], la: [-0.35, -0.2], head: 0.15, lean: 0.06, rl: [0.2, 0.14] });
 
+/** 볼 콕 — 두 주먹을 볼 옆에 */
+const CHEEK = P({ la: [-1.45, 2.3], ra: [1.45, -2.3], head: 0.14 });
+/** Chu 하기 전 — 오른손을 입가로 */
+const KISS_IN = P({ ra: [1.3, -2.15], la: [-0.5, 0.6], head: 0.1 });
+/** Chu — 오른손을 위로 날림 */
+const KISS_OUT = P({ ra: [2.25, 2.05], la: [-0.5, 0.6], head: -0.12, lean: -0.04 });
+
+/** 후렴 팔 동작 — 한 박에 하나, 두 마디(8박)를 돈다: 볼 콕 → 가슴 손하트 → Chu(입가→날림) → 머리 위 하트 */
+const CHORUS_ARMS: Pose[] = [
+  CHEEK, { ...CHEEK, head: -0.14 }, HEART_CHEST, { ...HEART_CHEST, head: -0.12 }, KISS_IN, KISS_OUT, HEART_UP, { ...HEART_UP, head: 0.12 },
+];
+const BEAT = 0.375;
+const PHASE = 0.48;
+const easeBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+/** 박 위치의 팔 동작 — 박이 떨어지면 다음 동작으로 탁(0.25박 동안, 살짝 지나쳤다 돌아옴) */
+function armsAt(seq: Pose[], t: number): Pose {
+  const pos = (t - PHASE) / BEAT;
+  const i = Math.floor(pos);
+  const f = pos - i;
+  const n = seq.length;
+  const cur = seq[((i % n) + n) % n];
+  const prev = seq[(((i - 1) % n) + n) % n];
+  const k = f < 0.25 ? easeBack(f / 0.25) : 1;
+  const m = (a: [number, number], b: [number, number]): [number, number] => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+  return { ...cur, la: m(prev.la, cur.la), ra: m(prev.ra, cur.ra), head: lerp(prev.head, cur.head, k), lean: lerp(prev.lean, cur.lean, k) };
+}
+
+/**
+ * 귀여운 스텝 — 무릎은 안으로 모으고(안짱다리), 두 박마다 무게를 옆으로 옮기며 반대쪽 발 뒤꿈치를 톡 든다.
+ * 박마다 아주 살짝 굽혔다 편다. 팔은 받은 포즈 그대로.
+ * (무릎을 바깥으로 굽혀 통통 뛰면 개다리춤처럼 보인다 — 2026-12-08 사용자 지적)
+ */
+function cuteStep(base: Pose, t: number): Pose {
+  if ((base.face ?? 0) > 0.5) return base; // 옆모습은 그대로
+  const pos = (t - PHASE) / BEAT;
+  const unit = Math.floor(pos / 2);
+  const f = pos / 2 - unit; // 두 박 안의 위치
+  const side = (u: number) => (((u % 2) + 2) % 2 ? 1 : -1);
+  const ease = f < 0.3 ? 0.5 - 0.5 * Math.cos((f / 0.3) * Math.PI) : 1;
+  const w = lerp(side(unit - 1), side(unit), ease); // +1 오른발에 무게
+  const u = (w + 1) / 2;
+  const mix = (a: [number, number], b: [number, number]): [number, number] => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+  // 무게 실은 다리는 거의 곧게(무릎만 살짝 안으로), 다른 다리는 무릎을 안으로 접고 발을 바깥 뒤로 든다
+  // 무릎을 너무 모으면 다리가 X자로 꼬여 보인다 — 든 다리도 무릎이 몸 가운데를 넘지 않게
+  const ll = mix([0.02, -0.05], [0.06, -0.36]);
+  const rl = mix([-0.06, 0.36], [-0.02, 0.05]);
+  const bf = pos - Math.floor(pos);
+  const dip = 0.007 * Math.exp(-bf * 6) * Math.min(1, bf / 0.08);
+  return {
+    ...base,
+    ll,
+    rl,
+    sway: (base.sway ?? 0) + 0.016 * w,
+    lean: base.lean - 0.035 * w,
+    head: base.head + 0.1 * w,
+    dip: (base.dip ?? 0) + dip,
+  };
+}
+
 function drawAya(c: Ctx, s: Scheme, x: number, ground: number, h: number, pose: Pose, t: number, flip = false) {
   // 박마다 통통 — 트윈테일이 몸보다 늦게 튄다
-  const beat = (t / 0.375) % 1;
+  const beat = (((t - PHASE) / BEAT) % 1 + 1) % 1;
   const swing = 0.16 * Math.sin(TAU * beat - 1.2);
-  const dip = 0.012 * Math.max(0, Math.cos(TAU * beat));
-  aya(c, x, ground, h, { ...pose, dip: (pose.dip ?? 0) + dip }, {
+  aya(c, x, ground, h, cuteStep(pose, t), {
     t,
     wind: 0,
     pal: ayaPal(s),
@@ -393,7 +451,7 @@ function sceneChorus(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillText('Chu!', 205, 482);
   sparkle(c, 340, 400, 16, s.paper);
   sparkle(c, 160, 560, 11, s.paper);
-  drawAya(c, s, 560, 700, 560, HEART_UP, t);
+  drawAya(c, s, 560, 700, 560, armsAt(CHORUS_ARMS, t), t);
   corner(c, f, s.ink, '02 — CHORUS', 'ごめん × 9');
   subtitle(c, 'Chu！可愛くてごめん', 'Chu! 귀여워서 미안해', f, s.ink, s.main === '#ffd45c' ? '#fff3c4' : s.soft);
 }
@@ -664,7 +722,7 @@ function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle)
     });
   }
 
-  drawAya(c, s, 960, 700, 560, KISS, t);
+  drawAya(c, s, 960, 700, 560, armsAt(CHORUS_ARMS, t), t);
 
   // 큰 하트 — 0.2초에 손끝(Chu!)에서 튀어나와 왼쪽으로, 4초부터 부풀고 6.2초에 터진 뒤 7.2초에 다시 나온다
   const hand: [number, number] = [905, 250];
