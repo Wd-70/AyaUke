@@ -24,6 +24,13 @@ export interface Pose {
   dip?: number;
   /** 골반을 옆으로 밀기(키 비율) — 발은 그 자리에 둔다 */
   sway?: number;
+  /**
+   * 무릎을 앞(보는 사람 쪽)으로 굽힌 각도 [왼, 오른](라디안). 화면 각도(ll·rl)와 따로 3D로 계산해 투영한다 —
+   * 정면에서는 허벅지·정강이가 짧아 보이며 몸이 내려가고, 옆모습에서는 무릎이 앞으로 나간다.
+   */
+  bend?: [number, number];
+  /** 뒤꿈치 들기 [왼, 오른] — 정강이를 bend보다 이만큼 더 뒤로 눕혀 발이 뒤로 들린다(라디안) */
+  heel?: [number, number];
 }
 
 const P = (o: Partial<Pose> = {}): Pose => ({
@@ -101,6 +108,8 @@ function mixRaw(a: Pose, b: Pose, k: number): Pose {
     face: lerp(a.face ?? 0, b.face ?? 0, k),
     dip: lerp(a.dip ?? 0, b.dip ?? 0, k),
     sway: lerp(a.sway ?? 0, b.sway ?? 0, k),
+    bend: mix2(a.bend ?? [0, 0], b.bend ?? [0, 0], k),
+    heel: mix2(a.heel ?? [0, 0], b.heel ?? [0, 0], k),
   };
 }
 
@@ -264,6 +273,9 @@ export interface Joints {
   lt: Pt;
   rt: Pt;
   face: number;
+  /** 무릎이 엉덩이보다 보는 사람 쪽으로 나온 거리(키 비율) — 가까울수록 조금 크게 그린다 */
+  lkz: number;
+  rkz: number;
 }
 
 const dir = (a: number, len: number): Pt => [Math.sin(a) * len, Math.cos(a) * len];
@@ -275,23 +287,23 @@ const SHIN = 0.25;
  * 엉덩이(h)와 발(f)이 정해졌을 때의 무릎 — 원래 무릎(k0, 그때 엉덩이 h0)이 꺾여 있던 쪽으로 꺾는다.
  * 다리가 거의 펴져 있었으면 out(바깥 또는 앞) 쪽으로.
  */
-function kneeFor(h: Pt, f: Pt, h0: Pt, k0: Pt, out: number): { k: Pt; f: Pt } {
+function kneeFor(h: Pt, f: Pt, h0: Pt, k0: Pt, out: number, TH = THIGH, SH = SHIN): { k: Pt; f: Pt } {
   const dx = f[0] - h[0];
   const dy = f[1] - h[1];
   const full = Math.hypot(dx, dy) || 1e-6;
-  if (full >= THIGH + SHIN - 1e-4) {
+  if (full >= TH + SH - 1e-4) {
     // 발이 닿지 않으면 다리를 곧게 뻗는다(발이 조금 뜬다)
     const ux = dx / full;
     const uy = dy / full;
-    return { k: [h[0] + ux * THIGH, h[1] + uy * THIGH], f: [h[0] + ux * (THIGH + SHIN), h[1] + uy * (THIGH + SHIN)] };
+    return { k: [h[0] + ux * TH, h[1] + uy * TH], f: [h[0] + ux * (TH + SH), h[1] + uy * (TH + SH)] };
   }
-  const a = Math.acos(clamp((THIGH * THIGH + full * full - SHIN * SHIN) / (2 * THIGH * full), -1, 1));
+  const a = Math.acos(clamp((TH * TH + full * full - SH * SH) / (2 * TH * full), -1, 1));
   const base = Math.atan2(dy, dx);
   const cross = (k0[0] - h0[0]) * (f[1] - h0[1]) - (k0[1] - h0[1]) * (f[0] - h0[0]);
   let s: number;
   if (Math.abs(cross) > 4e-4) s = cross > 0 ? -1 : 1;
   else s = Math.cos(base + a) * out >= Math.cos(base - a) * out ? 1 : -1;
-  return { k: [h[0] + Math.cos(base + s * a) * THIGH, h[1] + Math.sin(base + s * a) * THIGH], f };
+  return { k: [h[0] + Math.cos(base + s * a) * TH, h[1] + Math.sin(base + s * a) * TH], f };
 }
 
 /** 관절 위치(키 = 1, 바닥 y = 0, 위가 음수) */
@@ -302,13 +314,22 @@ export function joints(p: Pose, aya = false): Joints {
   const shW = (aya ? 0.066 : 0.088) * narrow;
   const upper = 0.16;
   const fore = 0.16;
-  const leg = (side: number, a: [number, number]) => {
-    const k = dir(a[0], THIGH);
-    const f = dir(a[1], SHIN);
-    return { k: [side * hipW + k[0], k[1]] as Pt, f: [side * hipW + k[0] + f[0], k[1] + f[1]] as Pt };
+  // 다리 한 토막을 3D로: 화면 각도 a로 옆·아래를 정하고, 앞뒤로 pitch만큼 눕힌 뒤 몸이 돈 만큼(face) 돌려 화면에 투영한다.
+  // 정면(face 0)에서는 앞으로 나온 만큼 짧아 보이고, 옆모습(face 1)에서는 그만큼 앞(+x)으로 나간다.
+  const yaw = (face * Math.PI) / 2;
+  const seg = (a: number, pitch: number, len: number) => {
+    const x = Math.sin(a) * len;
+    const y = Math.cos(a) * Math.cos(pitch) * len;
+    const z = Math.cos(a) * Math.sin(pitch) * len; // 몸 앞쪽 +
+    return { d: [x + z * Math.sin(yaw), y] as Pt, z: z * Math.cos(yaw), len: Math.hypot(x + z * Math.sin(yaw), y) };
   };
-  const L = leg(-1, p.ll);
-  const R = leg(1, p.rl);
+  const leg = (side: number, a: [number, number], bend: number, heel: number) => {
+    const k = seg(a[0], bend, THIGH);
+    const f = seg(a[1], -(bend + heel), SHIN);
+    return { k: [side * hipW + k.d[0], k.d[1]] as Pt, f: [side * hipW + k.d[0] + f.d[0], k.d[1] + f.d[1]] as Pt, kz: k.z, th: k.len, sh: f.len };
+  };
+  const L = leg(-1, p.ll, p.bend?.[0] ?? 0, p.heel?.[0] ?? 0);
+  const R = leg(1, p.rl, p.bend?.[1] ?? 0, p.heel?.[1] ?? 0);
   // 낮은 쪽 발이 바닥에 닿게 엉덩이 높이를 정한다
   const hipY0 = -Math.max(L.f[1], R.f[1], 0.12) - p.air;
   let lk: Pt = [L.k[0], hipY0 + L.k[1]];
@@ -322,8 +343,8 @@ export function joints(p: Pose, aya = false): Joints {
   const lhip: Pt = [-hipW + sway, hip[1]];
   const rhip: Pt = [hipW + sway, hip[1]];
   if (dip !== 0 || sway !== 0) {
-    const nl = kneeFor(lhip, lf, [-hipW, hipY0], lk, face > 0.5 ? 1 : -1);
-    const nr = kneeFor(rhip, rf, [hipW, hipY0], rk, 1);
+    const nl = kneeFor(lhip, lf, [-hipW, hipY0], lk, face > 0.5 ? 1 : -1, L.th, L.sh);
+    const nr = kneeFor(rhip, rf, [hipW, hipY0], rk, 1, R.th, R.sh);
     lk = nl.k;
     lf = nl.f;
     rk = nr.k;
@@ -348,15 +369,21 @@ export function joints(p: Pose, aya = false): Joints {
   const rh: Pt = [re[0] + rh0[0], re[1] + rh0[1]];
   const handLen = aya ? 0.02 : 0.026;
   // 발끝: 정강이에 수직으로. 정면이면 바깥쪽으로 짧게, 옆모습이면 앞으로 길게
-  const toe = (k: Pt, f: Pt, sd: number): Pt => {
+  const toe = (k: Pt, f: Pt, sd: number, heel: number): Pt => {
     const dx = f[0] - k[0];
     const dy = f[1] - k[1];
     const n = Math.hypot(dx, dy) || 1;
     const fwd = face > 0.5 ? 1 : sd;
     const len = (aya ? 0.05 : 0.062) * lerp(0.62, 1, face);
     // 정강이 방향 (dx,dy)/n 에 수직이고 fwd 쪽을 보는 벡터
-    const px = (dy / n) * fwd;
-    const py = (-dx / n) * fwd;
+    let px = (dy / n) * fwd;
+    let py = (-dx / n) * fwd;
+    // 뒤꿈치를 들면 발끝이 아래로 — 정면에서는 발이 세로로 서 보인다
+    const hk = clamp(heel / 0.9) * (1 - face);
+    if (hk > 0) {
+      px = lerp(px, 0.25 * fwd, hk);
+      py = lerp(py, 0.9, hk);
+    }
     return [f[0] + px * len, Math.min(f[1] + py * len, Math.max(f[1], 0))];
   };
   return {
@@ -377,9 +404,11 @@ export function joints(p: Pose, aya = false): Joints {
     rk,
     lf,
     rf,
-    lt: toe(lk, lf, -1),
-    rt: toe(rk, rf, 1),
+    lt: toe(lk, lf, -1, p.heel?.[0] ?? 0),
+    rt: toe(rk, rf, 1, p.heel?.[1] ?? 0),
     face,
+    lkz: L.kz,
+    rkz: R.kz,
   };
 }
 

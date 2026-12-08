@@ -394,11 +394,31 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   };
 
   // ── 몸 ──
+  // 무릎이 앞으로 나오면(pose.bend) 보는 사람에게 가까워져 조금 굵게 — 허벅지·정강이가 짧아지는 것과 함께 앞으로 굽힌 다리로 읽힌다
+  const kneeZ = [j.lkz, j.rkz];
   const legs = () => {
-    for (const [hp, k, f] of limbs) {
-      cap(c, hp, k, 0.038, 0.028);
-      cap(c, k, f, 0.028, 0.019);
-    }
+    limbs.forEach(([hp, k, f], i) => {
+      const kr = 0.028 * (1 + Math.max(0, kneeZ[i]) * 2.2);
+      cap(c, hp, k, 0.038, kr);
+      cap(c, k, f, kr, 0.019);
+    });
+  };
+  /** 앞으로 굽힌 무릎 아래 그늘 — 무릎뼈 밑의 짧은 호 */
+  const kneeShade = () => {
+    limbs.forEach(([, k], i) => {
+      const z = kneeZ[i];
+      if (z < 0.02) return;
+      c.save();
+      c.globalAlpha *= Math.min(1, (z - 0.02) / 0.05) * 0.45;
+      c.lineWidth = 0.004;
+      c.lineCap = 'round';
+      c.strokeStyle = pal.line;
+      const r = 0.028 * (1 + z * 2.2) * 0.7;
+      c.beginPath();
+      c.arc(k[0], k[1] - r * 0.1, r, Math.PI * 0.2, Math.PI * 0.8);
+      c.stroke();
+      c.restore();
+    });
   };
   const shoes = () => {
     for (const [, , f, tt] of limbs) {
@@ -423,7 +443,8 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   // 치마 — 바람 쪽으로 자락이 밀리고(바람 반대쪽은 다리에 붙음), 단의 물결이 바람에 떤다
   const sw = wind * 0.055 - pose.lean * 0.09 - face * 0.02;
   const flare = (pose.dip ?? 0) * 1.4 + aw * 0.018;
-  const hemY = j.hip[1] + 0.115;
+  // 무릎이 앞으로 나오면 치마 앞자락이 무릎에 밀려 살짝 들린다
+  const hemY = j.hip[1] + 0.115 - 0.3 * Math.max(0, (j.lkz + j.rkz) / 2);
   const skirtHalf = (side: number) => {
     const base = Math.max(0.15 * lerp(1, 0.8, face), (side < 0 ? j.hip[0] - j.lk[0] : j.rk[0] - j.hip[0]) + 0.07) + flare;
     return base + (side * wind > 0 ? aw * 0.03 : -aw * 0.035);
@@ -609,6 +630,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     legs();
     chest();
   });
+  kneeShade();
   fillPart(pal.accent, () => {
     shoes();
     petticoat();

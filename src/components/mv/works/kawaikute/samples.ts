@@ -270,34 +270,35 @@ function armsAt(seq: Pose[], t: number): Pose {
 }
 
 /**
- * 귀여운 스텝 — 무릎은 안으로 모으고(안짱다리), 두 박마다 무게를 옆으로 옮기며 반대쪽 발 뒤꿈치를 톡 든다.
- * 박마다 아주 살짝 굽혔다 편다. 팔은 받은 포즈 그대로.
- * (무릎을 바깥으로 굽혀 통통 뛰면 개다리춤처럼 보인다 — 2026-12-08 사용자 지적)
+ * 앞뒤 그루브 — 3D로 생각한 움직임을 화면에 투영한다(2026-12-08 사용자 지적: 옆으로 굽히면 개다리춤, 앞뒤로 타야 한다).
+ *   3D: 박이 떨어질 때 두 무릎이 앞으로 굽으며 몸이 내려가고 윗몸이 살짝 숙여진다(고개 끄덕) → 박 사이에 다시 펴짐.
+ *       두 박마다 한쪽 다리에 무게를 싣고, 다른 다리는 무릎을 더 앞으로 내밀며 뒤꿈치를 든다(번갈아).
+ *   정면 2D: 무릎이 옆으로 벌어지지 않고 허벅지·정강이가 짧아 보이며 몸이 내려간다. 앞으로 나온 무릎은 조금 굵고
+ *       무릎 아래 그늘이 생기며, 뒤꿈치를 든 발은 발끝이 아래로 서고 그 다리만 짧아 보인다. 치마 앞자락이 살짝 들린다.
  */
-function cuteStep(base: Pose, t: number): Pose {
-  if ((base.face ?? 0) > 0.5) return base; // 옆모습은 그대로
+export function groove(base: Pose, t: number): Pose {
   const pos = (t - PHASE) / BEAT;
-  const unit = Math.floor(pos / 2);
-  const f = pos / 2 - unit; // 두 박 안의 위치
-  const side = (u: number) => (((u % 2) + 2) % 2 ? 1 : -1);
-  const ease = f < 0.3 ? 0.5 - 0.5 * Math.cos((f / 0.3) * Math.PI) : 1;
-  const w = lerp(side(unit - 1), side(unit), ease); // +1 오른발에 무게
-  const u = (w + 1) / 2;
-  const mix = (a: [number, number], b: [number, number]): [number, number] => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
-  // 무게 실은 다리는 거의 곧게(무릎만 살짝 안으로), 다른 다리는 무릎을 안으로 접고 발을 바깥 뒤로 든다
-  // 무릎을 너무 모으면 다리가 X자로 꼬여 보인다 — 든 다리도 무릎이 몸 가운데를 넘지 않게
-  const ll = mix([0.02, -0.05], [0.06, -0.36]);
-  const rl = mix([-0.06, 0.36], [-0.02, 0.05]);
   const bf = pos - Math.floor(pos);
-  const dip = 0.007 * Math.exp(-bf * 6) * Math.min(1, bf / 0.08);
+  // 박에서 가장 낮고(1) 박 사이에서 가장 높다(0) — 내려가는 쪽을 빠르게
+  const d = Math.pow(0.5 + 0.5 * Math.cos(TAU * bf), 1.6);
+  const unit = Math.floor(pos / 2);
+  const uf = pos / 2 - unit;
+  const side = (((unit % 2) + 2) % 2) ? 1 : -1; // +1이면 왼발을 든다(오른발에 무게)
+  // 든 발: 두 박 중 첫 박에서 톡 들었다 내려놓는다(두 박 내내 들고 있으면 학다리처럼 보임)
+  const e = Math.pow(Math.sin(Math.PI * clamp(uf / 0.6)), 0.7);
+  const knee = 0.1 + 0.32 * d;
+  const lifted = (s: number) => (side === s ? e : 0);
+  const L = lifted(1);
+  const R = lifted(-1);
   return {
     ...base,
-    ll,
-    rl,
-    sway: (base.sway ?? 0) + 0.016 * w,
-    lean: base.lean - 0.035 * w,
-    head: base.head + 0.1 * w,
-    dip: (base.dip ?? 0) + dip,
+    ll: [-0.035 + 0.035 * L, -0.02 + 0.03 * L],
+    rl: [0.035 - 0.035 * R, 0.02 - 0.03 * R],
+    bend: [knee + 0.18 * L, knee + 0.18 * R],
+    heel: [0.45 * L, 0.45 * R],
+    fold: (base.fold ?? 0) + 0.02 + 0.06 * d,
+    sway: (base.sway ?? 0) + 0.008 * (R - L),
+    head: base.head + 0.06 * (R - L),
   };
 }
 
@@ -305,7 +306,7 @@ function drawAya(c: Ctx, s: Scheme, x: number, ground: number, h: number, pose: 
   // 박마다 통통 — 트윈테일이 몸보다 늦게 튄다
   const beat = (((t - PHASE) / BEAT) % 1 + 1) % 1;
   const swing = 0.16 * Math.sin(TAU * beat - 1.2);
-  aya(c, x, ground, h, cuteStep(pose, t), {
+  aya(c, x, ground, h, groove(pose, t), {
     t,
     wind: 0,
     pal: ayaPal(s),
@@ -767,8 +768,62 @@ function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle)
   subtitle(c, 'Chu！可愛くてごめん', 'Chu! 귀여워서 미안해', f, s.ink, s.soft);
 }
 
+// ── 춤 설계 — 같은 움직임을 정면·3/4·옆에서 나란히(3D로 짠 움직임이 각 방향에서 어떻게 보이는지) ──
+export const DANCE_START = HEART3D_START + HEART_STYLES.length * HEART3D_LEN; // 100초부터
+export const DANCE_LEN = 8;
+function sceneDanceViews(c: Ctx, s: Scheme, f: Fonts, t: number) {
+  c.fillStyle = s.paper;
+  c.fillRect(0, 0, W, H);
+  // 모눈 — 몸이 내려가는 양이 보이게
+  c.strokeStyle = s.soft;
+  c.lineWidth = 1;
+  for (let y = 40; y < H; y += 40) {
+    c.beginPath();
+    c.moveTo(0, y);
+    c.lineTo(W, y);
+    c.stroke();
+  }
+  const ground = 640;
+  c.strokeStyle = s.ink;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(60, ground);
+  c.lineTo(W - 60, ground);
+  c.stroke();
+  const arms = armsAt(CHORUS_ARMS, t);
+  const views: [number, number, string][] = [
+    [170, 0, '정면'],
+    [480, 0.25, '비스듬'],
+    [790, 0.5, '3/4'],
+    [1100, 1, '옆'],
+  ];
+  for (const [x, face, name] of views) {
+    drawAya(c, s, x, ground, 500, { ...arms, face }, t);
+    setFont(c, 22, f.ko);
+    c.fillStyle = s.ink;
+    c.textAlign = 'center';
+    c.fillText(name, x, ground + 40);
+  }
+  c.textAlign = 'left';
+  // 박 표시 — 지금 박(한 마디 네 칸)
+  const pos = (t - PHASE) / BEAT;
+  const b = ((Math.floor(pos) % 4) + 4) % 4;
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = i === b ? s.main : s.soft;
+    c.beginPath();
+    c.arc(560 + i * 54, 50, 14, 0, TAU);
+    c.fill();
+  }
+}
+
 /** 시안 한 장 — t를 SLOT초 칸으로 나눠 (장면, 색 조합)을 고른다 */
 export function drawSample(c: Ctx, t: number, f: Fonts, video: HTMLVideoElement | null) {
+  if (t >= DANCE_START) {
+    c.save();
+    sceneDanceViews(c, SCHEMES[0], f, (t - DANCE_START) % DANCE_LEN);
+    c.restore();
+    return;
+  }
   if (t >= HEART3D_START) {
     const k = Math.floor((t - HEART3D_START) / HEART3D_LEN) % HEART_STYLES.length;
     const v = HEART_STYLES[k];
