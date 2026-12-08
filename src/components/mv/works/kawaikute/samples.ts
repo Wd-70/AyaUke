@@ -249,9 +249,16 @@ const KISS_IN = P({ ra: [1.3, -2.15], la: [-0.5, 0.6], head: 0.1 });
 /** Chu — 오른손을 위로 날림 */
 const KISS_OUT = P({ ra: [2.25, 2.05], la: [-0.5, 0.6], head: -0.12, lean: -0.04 });
 
-/** 후렴 팔 동작 — 한 박에 하나, 두 마디(8박)를 돈다: 볼 콕 → 가슴 손하트 → Chu(입가→날림) → 머리 위 하트 */
+/** 「ごめ〜ん」 — 검지로 볼을 콕, 다른 손은 허리, 고개를 그쪽으로 갸웃 */
+const POKE = P({ ra: [1.45, -2.3], la: [-0.7, 0.55], head: 0.2 });
+
+/**
+ * 후렴 한 줄(「Chu！可愛くてごめん」, 두 마디 8박) 팔 동작. 유행 안무에서 알려진 두 동작을 발췌해 넣는다(사용자 허용 2026-12-08):
+ * 후렴 머리 「Chu!」의 손 키스, 「ごめ〜ん」에서 볼에 손가락 대기. 나머지는 우리 동작.
+ * 시안은 박 순서로 돌리고, 정식 장면에서는 가사 덩어리 시각(사용자 탭 뒤)에 붙인다.
+ */
 const CHORUS_ARMS: Pose[] = [
-  CHEEK, { ...CHEEK, head: -0.14 }, HEART_CHEST, { ...HEART_CHEST, head: -0.12 }, KISS_IN, KISS_OUT, HEART_UP, { ...HEART_UP, head: 0.12 },
+  KISS_IN, KISS_OUT, CHEEK, { ...CHEEK, head: -0.14 }, POKE, { ...POKE, head: 0.3 }, HEART_CHEST, HEART_UP,
 ];
 const BEAT = 0.375;
 const PHASE = 0.48;
