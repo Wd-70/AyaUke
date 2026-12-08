@@ -246,7 +246,8 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
     c.fillStyle = COL.ink;
     c.fillText('リュック', 250, 620);
     // 칸 4×2
-    const [x, y] = win(c, F, 640, 100, 560, 400, 'もちもの', { bar: COL.ink, barInk: COL.white, size: 24 });
+    // 무게 막대까지 창 안에(사용자 지적 99.7초 — 아래 글자가 잘리고 막대가 창 밖으로)
+    const [x, y] = win(c, F, 640, 90, 560, 450, 'もちもの', { bar: COL.ink, barInk: COL.white, size: 24 });
     for (let i = 0; i < 8; i++) {
       const sx = x + 26 + (i % 4) * 130;
       const sy = y + 34 + Math.floor(i / 4) * 150;

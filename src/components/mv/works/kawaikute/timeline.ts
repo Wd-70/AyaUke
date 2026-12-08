@@ -216,7 +216,7 @@ export const SCENES: SceneDef[] = [
 ];
 
 /**
- * 음이 올라가는 「ご・め・ん」(Chu! 줄 끝) — 「ん」이 떨어지는 마디 위치. ご·め는 그 한 박·두 박 앞.
+ * 음이 올라가는 「ご・め・ん」(Chu! 줄 끝) — 「ん」이 떨어지는 마디 위치. ご·め는 그 한 박 반·한 박 앞(gomenBeats).
  * voice.py 음높이(D4 → F#4 → B4~C#5)로 찾음. 목소리만 남는 후렴3 앞(49·51줄)은 넣지 않는다(사용자 2026-12-08).
  * 사용자 탭(2026-12-08) 뒤 확인: 열 곳 모두 그 줄 「Chu!」 약 2초(1.9~2.3) 뒤에 「ん」, 다음 줄 전 — 후렴3은 마디 안 위치만 두 박 다르다(Chu!가 다른 박에서 들어옴).
  */
@@ -233,10 +233,15 @@ export const GOMEN3: { line: number; nBar: number }[] = [
   { line: 55, nBar: 131.75 },
 ];
 
-/** 「ご・め・ん」 세 박 시각 [ご, め, ん] — 박 보정을 따른다 */
+/**
+ * 「ご・め・ん」 세 글자 시각 [ご, め, ん] — 박 보정을 따른다.
+ * 음높이로 다시 재 보니(2026-12-08 사용자: 「한 박씩 빠르다」) 열 곳 모두 ご는 め보다 8분음표(반 박) 앞,
+ * め·ん은 박보다 약 0.06초 늦게 들어온다(ご n−0.51, め n−0.32, ん n+0.07 — 곳마다 ±0.04). 그래서 ご를 한 박 반 앞에 두고 셋 다 0.06 늦춘다.
+ */
+export const GOMEN_LAG = 0.06;
 export const gomenBeats = (g: { nBar: number }, c: Cues): [number, number, number] => {
-  const n = barTime(g.nBar, c);
-  return [n - 2 * BEAT_PERIOD, n - BEAT_PERIOD, n];
+  const n = barTime(g.nBar, c) + GOMEN_LAG;
+  return [n - 1.5 * BEAT_PERIOD, n - BEAT_PERIOD, n];
 };
 
 export interface SceneSpan extends MvSection {

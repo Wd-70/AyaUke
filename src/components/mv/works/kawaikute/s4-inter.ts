@@ -55,7 +55,7 @@ const PAL_UI = { g: COL.gray, w: COL.white, k: COL.ink, p: COL.pink, y: COL.yell
 type Mode = 'run' | 'power' | 'score' | 'clear';
 
 /** 도트 게임 한 화면 — t0 게임 시작(STAGE 2), mode에 따라 리플라이를 뛰어넘거나(run) 무적으로 부수거나(power) 하트로 쏜다(score) */
-export function pixelGame(c: Ctx, K: Kit, f: SceneFrame, t0: number, mode: Mode, label = 'STAGE 2') {
+export function pixelGame(c: Ctx, K: Kit, f: SceneFrame, t0: number, mode: Mode, label = 'STAGE 2', world0 = t0) {
   const F = K.fonts;
   const t = f.t;
   const v = 70; // 게임 칸/초
@@ -64,19 +64,22 @@ export function pixelGame(c: Ctx, K: Kit, f: SceneFrame, t0: number, mode: Mode,
   c.imageSmoothingEnabled = false;
   // 구름(느린 겹)
   for (let i = 0; i < 5; i++) {
-    const x = ((((i * 61 - (t - t0) * v * 0.25) % 260) + 260) % 260) - 30;
+    const x = ((((i * 61 - (t - world0) * v * 0.25) % 260) + 260) % 260) - 30;
     pixels(c, CLOUD, { w: COL.white }, x * S, (14 + (i % 3) * 12) * S, S);
   }
   // 땅
   const gy = 96;
-  const scroll = (t - t0) * v;
+  // 땅·구름은 간주 내내 이어서 흐른다(컷마다 처음부터 다시 그리면 땅이 튀어 깜빡여 보였다 — 사용자 지적 74.9초)
+  const scroll = (t - world0) * v;
   for (let x = -1; x < W / S / 6 + 2; x++) {
     const wx = x * 6 - (scroll % 12);
+    const px0 = Math.round(wx * S);
+    const pw = Math.round((wx + 6) * S) - px0;
     c.fillStyle = COL.pink;
-    c.fillRect(wx * S, gy * S, 6 * S, 2 * S);
+    c.fillRect(px0, gy * S, pw, 2 * S);
     for (let y = 0; y < 4; y++) {
       c.fillStyle = (Math.floor((x * 6 + scroll - (scroll % 12)) / 6) + y) % 2 ? COL.hot : '#ff8fb9';
-      c.fillRect(wx * S, (gy + 2 + y * 6) * S, 6 * S, 6 * S);
+      c.fillRect(px0, (gy + 2 + y * 6) * S, pw, 6 * S);
     }
   }
   const ax = 48;
@@ -167,8 +170,8 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   const t0 = () => K.start('pixelRun');
 
   const pixelRun: SceneFn = (c, f) => pixelGame(c, K, f, t0(), 'run');
-  const pixelPower: SceneFn = (c, f) => pixelGame(c, K, f, f.span.start, 'power');
-  const pixelScore: SceneFn = (c, f) => pixelGame(c, K, f, f.span.start, 'score');
+  const pixelPower: SceneFn = (c, f) => pixelGame(c, K, f, f.span.start, 'power', 'STAGE 2', t0());
+  const pixelScore: SceneFn = (c, f) => pixelGame(c, K, f, f.span.start, 'score', 'STAGE 2', t0());
 
   // 셀카 폰(2절 A) — 화면 안쪽 자리
   const PX = 470;
@@ -193,7 +196,7 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
     c.beginPath();
     c.rect(0, 0, W, H);
     c.clip();
-    pixelGame(c, K, f, f.span.start, 'clear');
+    pixelGame(c, K, f, f.span.start, 'clear', 'STAGE 2', t0());
     const word = 'STAGE CLEAR';
     setFont(c, 96, F.dot);
     const ww = c.measureText(word).width;

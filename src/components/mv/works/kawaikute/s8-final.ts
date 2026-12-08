@@ -44,7 +44,9 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
 
   // ── 드롭 — 리듬 게임 ──
 
+  /** 노트는 「FULL COMBO」 컷 직전 박까지만 — 마지막 노트가 판정선에 닿은 다음 박에 FULL COMBO(사용자 지적 174초: 노트가 남았는데 떴다) */
   function rhythmGame(c: Ctx, f: SceneFrame, withAya: boolean) {
+    const lastT = K.start('fullCombo') + 0.01;
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
     corner(c, F, COL.gray, '08 — DROP', 'RHYTHM', 0.7);
@@ -74,6 +76,7 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
     const bNow = Math.floor((f.t - K.phase()) / BEAT);
     for (let b = Math.max(b0, bNow - 2); b <= bNow + 4; b++) {
       const tb = K.phase() + b * BEAT;
+      if (tb > lastT) continue;
       const lane = Math.floor(hash(b * 7) * 4);
       const y = jy - (tb - f.t) * speed;
       const x = lx + lane * lw + lw / 2;
@@ -97,7 +100,8 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
         }
       }
     }
-    const combo = Math.max(0, bNow - b0 + 1);
+    const bLast = Math.floor((lastT - K.phase()) / BEAT);
+    const combo = Math.max(0, Math.min(bNow, bLast) - b0 + 1);
     const cd = f.t - (K.phase() + bNow * BEAT);
     c.save();
     c.textAlign = 'center';
@@ -279,10 +283,11 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
       [890, 390, 290],
     ];
     ['ご', 'め', 'ん'].forEach((ch, i) => {
-      const dt = f.t - g[i] + 0.25;
-      if (dt < 0) return;
+      // 0.15초 떨어져 그 글자를 부르는 순간 바닥에 닿고, 닿은 뒤 작게 통통(사용자 지적 192.4초: 빨랐다)
+      const dt = f.t - g[i];
+      if (dt < -0.15) return;
       const [x, y, s] = rest[i];
-      const yy = lerp(-200, y, bounce(dt / 0.35));
+      const yy = dt < 0 ? lerp(-200, y, ((dt + 0.15) / 0.15) ** 2) : y - 26 * Math.exp(-dt * 9) * Math.abs(Math.sin(dt * 22));
       c.save();
       c.translate(x, yy);
       c.rotate([-0.08, 0.06, -0.04][i]);

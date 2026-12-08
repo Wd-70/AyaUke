@@ -437,16 +437,18 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
     // 한 박에 한 걸음 — 한 바퀴(두 걸음)에 몸 0.8배만큼 간다
     const ph = (f.age / (2 * BEAT)) * TAU;
     const x = 330 + (ph / TAU) * h * 0.8;
+    // 양산 든 팔은 걸음에 따라 흔들지 않고 어깨 앞에 고정(사용자 지적 39초) — 다른 팔만 걸음에 맞춰 흔든다
     // 지나온 자리에 작은 하트 발자국
     for (let i = 0; i < 12; i++) {
       const fx = 330 + i * h * 0.4;
       if (fx > x - 30) break;
       heart(c, fx, ground + 14 + (i % 2) * 8, 5, COL.pink);
     }
-    const pose = walk(ph);
-    drawAya(c, K, x, ground, h, pose, f.t, { groove: 0 });
+    const pose = { ...walk(ph), ra: [0.4, 1.45] as [number, number] };
     const hand = jointAt(K, x, ground, h, pose, f.t, 'rhand', { groove: 0 });
-    parasol(c, hand[0], hand[1], h * 0.75, COL.pink, COL.ink, -0.25);
+    // 손잡이는 손에, 양산은 늘 같은 기울기 — 걸음의 위아래만 따라간다
+    parasol(c, hand[0], hand[1], h * 0.75, COL.pink, COL.ink, -0.12);
+    drawAya(c, K, x, ground, h, pose, f.t, { groove: 0 });
     // 멀리 떠 있는 하트 풍선 하나
     const by = 200 + 10 * Math.sin(f.t * 1.5);
     c.strokeStyle = COL.ink;

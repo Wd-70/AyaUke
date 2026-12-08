@@ -96,8 +96,9 @@ function heartGeometry(): THREE.BufferGeometry {
     const z = p.getZ(i);
     const rho = Math.hypot(x, y);
     const r = rho > 1e-6 ? radius(Math.atan2(y, x)) : 1;
-    // 두께는 가운데가 가장 두껍고 가장자리로 둥글게 — 위쪽 두 볼록은 조금 더 통통하게
-    const plump = 0.4 + 0.08 * Math.max(0, y);
+    // 두께는 가운데가 가장 두껍고 가장자리로 둥글게 — 위쪽 두 볼록은 조금 더 통통하게.
+    // max(0, y)로 꺾으면 y=0에서 면이 접혀 하트 가운데에 가로 선이 보인다(사용자 지적 4.7초) → 매끄러운 곡선(softplus 꼴)
+    const plump = 0.4 + 0.04 * (y + Math.sqrt(y * y + 0.05));
     p.setXYZ(i, x * r, y * r, z * plump);
   }
   g.deleteAttribute('normal');

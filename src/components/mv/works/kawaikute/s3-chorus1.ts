@@ -557,7 +557,8 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     c.textAlign = 'left';
     // 왼쪽 — 입력 중 표시(점 셋이 통통)가 박마다 하나씩 늘어남
     for (let i = 0; i <= Math.min(3, nb); i++) {
-      const y = iy + 170 + i * 72;
+      // 창 안에 들어가게(사용자 지적 54초 — 넷째 줄이 창 밖으로 나갔다)
+      const y = iy + 150 + i * 64;
       c.fillStyle = COL.grayPale;
       c.beginPath();
       c.roundRect(ix + 30, y, 130, 56, 28);
