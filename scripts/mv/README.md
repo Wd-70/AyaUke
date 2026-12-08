@@ -172,6 +172,10 @@ python scripts/mv/gen_image.py "<영어 프롬프트>" --aspect 16:9 --out D:/ca
 - 순서: 스튜디오 `/video/<id>/edit` → '자세히 보기'에서 **동영상 언어 = 곡 언어**, **제목 및 설명 언어 = 한국어** → 저장.
   그다음 `/video/<id>/translations`에서 곡 언어 줄의 '제목 및 설명' 연필 → 입력 → '게시'(번역만 게시, 영상은 비공개 그대로).
   (업로드 창에는 '제목 및 설명 언어'가 없어서 세부정보 편집 화면에서 한다. 초안 상태에서도 된다.)
+- **스튜디오 번역 칸이 잠겨 있으면**(「임시본 상태의 동영상에서는 사용할 수 없는 기능」 — 업로드 직후 임시본, 2026-12-08 귀여워서 미안해) API로 넣는다:
+  `node scripts/mv/youtube-localize.mjs <videoId> <json {title, desc}> --lang ja` (part=localizations만 바꿈 — 제목·설명 언어는 스튜디오에서 먼저 정해 둔다).
+  처음 한 번 `node scripts/mv/youtube-auth.mjs`로 동의(채널 관리 계정 → 채널 선택 '아야 뮤비'). 클라이언트 JSON·토큰은 `D:\cache\ayauke-mv\secrets\`(저장소 밖).
+  동의 화면이 테스트 모드라 토큰은 약 7일이면 만료 — 갱신 실패가 나면 동의를 다시 한다. 쓰자마자 다시 읽으면 아직 안 보일 수 있다(몇 초 뒤 확인).
 - 일본어 판 틀:
   ```
   제목: 【歌枠切り抜き】<원제> / <원곡자>（covered by AyaUke）モーショングラフィックスMV
