@@ -95,8 +95,8 @@ export interface SceneDef {
   tech: Tech[];
   tone: Tone;
   preview?: Preview;
-  /** 가사 놓는 법 — 기본은 아래 가운데, 'none' = 장면이 직접 씀 */
-  lyric?: 'none';
+  /** 가사 놓는 법 — 기본은 아래 가운데. 'ko' = 장면이 일본어 가사를 디자인 글자로 직접 쓰므로 번역 줄만, 'none' = 자막 없음 */
+  lyric?: 'none' | 'ko';
 }
 
 /** PLAN.md 스토리보드 — 「(같은 화면)」 줄은 앞 컷의 also로 합쳤다 */
@@ -109,7 +109,7 @@ export const SCENES: SceneDef[] = [
   { id: 'introDance', at: 5, what: '완성된 아야가 비스듬히 그루브, 분홍 망점', also: '9.48 춤추는 아야 위로 제목 「可愛くてごめん」이 박마다 한 글자씩 + 「아야 AyaUke cover」', tech: ['춤', '큰글자'], tone: 'soft', preview: 'dance' },
   { id: 'stop1', at: 'stop1', what: '정지 — 검정 바탕에 회색 알림 「リプライ 1件」 하나만 톡', tech: ['정지', '리플라이'], tone: 'black' },
   // 1절 A — SNS 입력창·회색 리플라이 vs Chu! 하트 방패
-  { id: 'typing', at: [1, 0], what: '글 쓰기 입력창에 한 글자씩 타이핑(커서 깜빡)', also: '「愛して」 「게시」 → 좋아요 하트가 3D로 톡', tech: ['SNS', '3D하트'], tone: 'paper' },
+  { id: 'typing', lyric: 'ko', at: [1, 0], what: '글 쓰기 입력창에 한 글자씩 타이핑(커서 깜빡)', also: '「愛して」 「게시」 → 좋아요 하트가 3D로 톡', tech: ['SNS', '3D하트'], tone: 'paper' },
   { id: 'sassy', at: [2, 0], what: '아야 새침 포즈(허리에 손), 「？」 도장이 박마다', tech: ['인물', '도장'], tone: 'paper' },
   { id: 'peek', at: [2, 1], what: '회색 말풍선들이 화면 가장자리에서 빼꼼', tech: ['리플라이'], tone: 'paper' },
   { id: 'bounce1', at: [3, 0], what: '「痛い」 말풍선이 날아와 Chu! 하트 방패에 튕김', tech: ['리플라이', '3D하트'], tone: 'paper' },
@@ -127,19 +127,19 @@ export const SCENES: SceneDef[] = [
   { id: 'countdown', at: 27.75, what: '사진 부스 화면 — 「3·2·1」 박마다', tech: ['스티커'], tone: 'soft', preview: 'booth' },
   // 후렴1
   { id: 'booth', at: [11, 0], what: '찰칵(사진 틀 안만 하얗게) → 사진 부스 + 원본 화면, 스티커 낙서가 박마다', also: '줄 끝 「ご・め・ん」 스티커 계단', tech: ['원본', '스티커'], tone: 'soft', preview: 'booth' },
-  { id: 'bornTyping', at: [12, 0], what: '입력창 타이핑 → 화면을 뚫는 큰 글자로', tech: ['SNS', '큰글자'], tone: 'black' },
-  { id: 'stamp1', at: [12, 1], what: '「ごめん」 도장 쾅', tech: ['도장'], tone: 'hot' },
+  { id: 'bornTyping', lyric: 'ko', at: [12, 0], what: '입력창 타이핑 → 화면을 뚫는 큰 글자로', tech: ['SNS', '큰글자'], tone: 'black' },
+  { id: 'stamp1', lyric: 'ko', at: [12, 1], what: '「ごめん」 도장 쾅', tech: ['도장'], tone: 'hot' },
   { id: 'azatoi', at: [13, 0], what: '아야 후렴 춤(비스듬), 손 키스에서 3D 하트가 날아감', also: '줄 끝 「あざとさ」 게이지 — 「ご・め・ん」 한 박에 한 칸씩 올라 MAX', tech: ['춤', '3D하트', '게임UI'], tone: 'soft', preview: 'heart' },
   { id: 'kidoku', at: [14, 0], what: '회색 말풍선에 「既読」이 박마다 늘어남', tech: ['SNS', '리플라이'], tone: 'paper' },
-  { id: 'stamp2', at: [14, 1], what: '도장 두 개째', tech: ['도장'], tone: 'hot' },
-  { id: 'bigKawaii', at: [15, 0], what: '화면을 꽉 채워 잘리는 「可愛くて」 + 「ご」「め」「ん」 도장이 대각선으로 올라감', tech: ['큰글자', '도장'], tone: 'hot', preview: 'chorus' },
+  { id: 'stamp2', lyric: 'ko', at: [14, 1], what: '도장 두 개째', tech: ['도장'], tone: 'hot' },
+  { id: 'bigKawaii', lyric: 'ko', at: [15, 0], what: '화면을 꽉 채워 잘리는 「可愛くて」 + 「ご」「め」「ん」 도장이 대각선으로 올라감', tech: ['큰글자', '도장'], tone: 'hot', preview: 'chorus' },
   { id: 'effort', at: [16, 0], what: '만화 네 칸: 스킨케어·공부·스트레칭·앞머리 — 박마다 한 칸씩', tech: ['만화칸'], tone: 'paper' },
   { id: 'gacha', at: [17, 0], what: '캡슐 뽑기 — 손잡이 돌림 → 캡슐 톡', tech: ['가챠'], tone: 'soft' },
   { id: 'urCard', at: [17, 1], what: '「UR 아야」 카드 — 「ご・め・ん」 캡슐 셋이 한 박에 하나, 셋째가 UR(광택 하트 반짝)', tech: ['가챠', '3D하트'], tone: 'black' },
   { id: 'hexagon', at: [18, 0], what: '여자력 육각형 그래프가 틀 밖으로 넘침', tech: ['게임UI'], tone: 'paper' },
-  { id: 'levelUp', at: [18, 1], what: '「LEVEL UP!」 + 도장', tech: ['게임UI', '도장'], tone: 'hot' },
+  { id: 'levelUp', lyric: 'ko', at: [18, 1], what: '「LEVEL UP!」 + 도장', tech: ['게임UI', '도장'], tone: 'hot' },
   { id: 'steam', at: [19, 0], what: '회색 말풍선들이 부들부들 김이 남', tech: ['리플라이'], tone: 'paper' },
-  { id: 'stop2', at: 'stop2', what: '정지 — 검정 바탕 분홍 「ざまあｗ」, 「ｗ」에서 풀 첫 싹', tech: ['정지', '풀'], tone: 'black', preview: 'grass' },
+  { id: 'stop2', lyric: 'ko', at: 'stop2', what: '정지 — 검정 바탕 분홍 「ざまあｗ」, 「ｗ」에서 풀 첫 싹', tech: ['정지', '풀'], tone: 'black', preview: 'grass' },
   { id: 'grassCover', at: 47, what: '반주가 돌아오는 박에 풀이 한꺼번에 자라 화면 아래를 덮음 → 도트 게임으로', tech: ['풀', '전환'], tone: 'soft' },
   // 간주 — 도트 미니 게임
   { id: 'pixelRun', at: 48, what: '「STAGE 2」 — 도트 아야가 달리며 회색 리플라이를 박마다 뛰어넘음', tech: ['도트게임'], tone: 'soft' },
@@ -157,7 +157,7 @@ export const SCENES: SceneDef[] = [
   { id: 'backpack', at: [25, 0], what: '가방 장착, 가방 칸에 소지품이 박마다 들어감', tech: ['게임UI'], tone: 'soft' },
   { id: 'fringe', at: [26, 0], what: '앞머리 확대 + 「앞머리 HP」 막대', also: '빗질 — 반짝이가 앞머리를 쓸고 지나감', tech: ['게임UI', '인물'], tone: 'paper' },
   { id: 'map', at: [27, 0], what: '지도 — 집 핀에서 점선 길이 박마다 늘어남', tech: ['게임UI'], tone: 'paper' },
-  { id: 'karui', at: [28, 0], what: '「軽い女？」 회색 말풍선이 앞을 막음', tech: ['리플라이'], tone: 'paper' },
+  { id: 'karui', lyric: 'ko', at: [28, 0], what: '「軽い女？」 회색 말풍선이 앞을 막음', tech: ['리플라이'], tone: 'paper' },
   { id: 'kick', at: [28, 1], what: '아야 옆모습 발차기 → 말풍선이 화면 밖으로', tech: ['인물'], tone: 'hot' },
   { id: 'overweight', at: [29, 0], what: '무게 게이지 MAX·저울 바늘 빙글', tech: ['게임UI'], tone: 'soft', preview: 'gear' },
   { id: 'warnings', at: 73.5, what: '「重量オーバー」 경고 창이 겹쳐 뜸 → 바탕화면으로', tech: ['바탕화면', '전환'], tone: 'paper' },
@@ -168,7 +168,7 @@ export const SCENES: SceneDef[] = [
   { id: 'flipPhone', at: [31, 1], what: '폴더폰 화면(도트 아야)', also: '「ごめん」에서 폴더폰이 펼쳐지듯 스마트폰으로 — 「ごめん」 도장', tech: ['시대', '도트게임', '도장'], tone: 'paper' },
   { id: 'standOut', at: [32, 0], what: '회색 말풍선 수십 개 사이 분홍 아야 하나 — 「ご・め・ん」 분홍 말풍선이 위로 차례로 켜짐', tech: ['리플라이', '인물'], tone: 'paper' },
   { id: 'turnHeads', at: [33, 0], what: '말풍선들이 아야 쪽으로 고개를 돌림(꼬리 방향)', tech: ['리플라이'], tone: 'paper' },
-  { id: 'stamp3', at: [33, 1], what: '도장', tech: ['도장'], tone: 'hot' },
+  { id: 'stamp3', lyric: 'ko', at: [33, 1], what: '도장', tech: ['도장'], tone: 'hot' },
   { id: 'magazine', at: [34, 0], what: '잡지 표지 — 원본 아야 두 색 인쇄 + 표제가 「ご・め・ん」 한 자씩 꽂힘', tech: ['잡지', '원본', '리소'], tone: 'hot' },
   { id: 'shine', at: [35, 0], what: '반짝 쓸기가 화면을 닦고 지나감', tech: ['전환'], tone: 'soft' },
   { id: 'mirrorTease', at: 85.35, what: '거울 앞 아야(아직 그림만)', tech: ['인물'], tone: 'paper' },
@@ -176,11 +176,11 @@ export const SCENES: SceneDef[] = [
   { id: 'cloneKiss', at: 87.5, what: '셋이 동시에 손 키스 → 3D 하트 셋', tech: ['춤', '3D하트'], tone: 'soft', preview: 'heart' },
   { id: 'captive', at: [37, 0], what: '회색 말풍선이 하트에 닿는 대로 분홍으로 바뀜', also: '분홍이 된 말풍선들 위에 「ごめん」 도장', tech: ['리플라이', '도장'], tone: 'paper' },
   { id: 'zamaa2', at: [38, 0], what: '분홍이 된 말풍선들 사이로 「ざまあｗ」', tech: ['큰글자', '풀'], tone: 'hot' },
-  { id: 'stop3', at: 'stop3', what: '정지 — 풀이 화면 반까지 자람', tech: ['정지', '풀'], tone: 'black', preview: 'grass' },
+  { id: 'stop3', lyric: 'ko', at: 'stop3', what: '정지 — 풀이 화면 반까지 자람', tech: ['정지', '풀'], tone: 'black', preview: 'grass' },
   // 브릿지 — 공책(색 빼기)
   { id: 'hobby', at: [39, 0], what: '줄 공책 — 연필 낙서(리본·통굽·양산)', tech: ['손그림'], tone: 'note' },
-  { id: 'kawarimono', at: [40, 0], what: '「変わり者」를 쓰고 두 줄로 지움', tech: ['손그림'], tone: 'note', preview: 'mirror' },
-  { id: 'baka', at: [41, 0], what: '「バカ」 지우개로 박박 — 지우개 가루', tech: ['손그림'], tone: 'note' },
+  { id: 'kawarimono', lyric: 'ko', at: [40, 0], what: '「変わり者」를 쓰고 두 줄로 지움', tech: ['손그림'], tone: 'note', preview: 'mirror' },
+  { id: 'baka', lyric: 'ko', at: [41, 0], what: '「バカ」 지우개로 박박 — 지우개 가루', tech: ['손그림'], tone: 'note' },
   { id: 'page1', at: 95.75, what: '공책 장이 넘어감', tech: ['손그림', '전환'], tone: 'note' },
   { id: 'straight', at: [42, 0], what: '자로 곧은 선 — 옆모습 아야가 꼿꼿이', tech: ['손그림', '인물'], tone: 'note' },
   { id: 'monster', at: [43, 0], what: '커다란 회색 낙서 괴물이 작은 아야 앞에서 쪼그라듦', tech: ['손그림'], tone: 'note' },
@@ -189,7 +189,7 @@ export const SCENES: SceneDef[] = [
   { id: 'ally', at: [45, 0], what: '그린 아야 둘이 손을 잡음(연필 선)', tech: ['손그림', '인물'], tone: 'note' },
   { id: 'firstPink', at: [46, 0], what: '두 손에 든 하트 하나만 분홍(색이 처음 돌아옴)', tech: ['손그림', '3D하트'], tone: 'note' },
   { id: 'tape', at: [47, 0], what: '공책을 묶은 테이프가 박마다 하나씩 뜯김', tech: ['손그림'], tone: 'note' },
-  { id: 'mirror', at: [48, 0], what: '(에너지 최고) 공책 장이 찢어지며 「“それが私”」 거울 — 그린 아야가 보면 거울 속은 원본 아야, 분홍·검정이 돌아옴', tech: ['원본', '인물'], tone: 'note', preview: 'mirror' },
+  { id: 'mirror', lyric: 'ko', at: [48, 0], what: '(에너지 최고) 공책 장이 찢어지며 「“それが私”」 거울 — 그린 아야가 보면 거울 속은 원본 아야, 분홍·검정이 돌아옴', tech: ['원본', '인물'], tone: 'note', preview: 'mirror' },
   // 드롭 — 리듬 게임
   { id: 'rhythm', at: 111, what: '리듬 게임 화면 — 하트 노트가 박마다 판정선으로, 「PERFECT」', tech: ['리듬게임'], tone: 'black' },
   { id: 'combo', at: 113, what: '콤보 숫자가 커지고, 뒤에서 아야가 춤(3/4)', tech: ['리듬게임', '춤'], tone: 'black' },
@@ -207,7 +207,7 @@ export const SCENES: SceneDef[] = [
   { id: 'recapGacha', at: [55, 0], what: '가챠 UR 카드 + 「ご・め・ん」 캡슐 셋', also: '198.48 마디부터 UR 카드 옆으로 육각형 그래프가 밀고 들어옴', tech: ['가챠', '게임UI'], tone: 'black' },
   { id: 'recapClones', at: 132.68, what: '분신 셋 춤, 스티커 더미가 화면 반', tech: ['춤', '스티커'], tone: 'soft', preview: 'dance' },
   { id: 'buried', at: [57, 0], what: '회색 말풍선이 스티커 더미에 파묻힘', tech: ['스티커', '리플라이'], tone: 'soft' },
-  { id: 'grassAll', at: [57, 1], what: '「ざまあｗ」 — 풀이 화면을 다 덮고 풀밭 위 아야', tech: ['풀', '인물'], tone: 'soft', preview: 'grass' },
+  { id: 'grassAll', lyric: 'ko', at: [57, 1], what: '「ざまあｗ」 — 풀이 화면을 다 덮고 풀밭 위 아야', tech: ['풀', '인물'], tone: 'soft', preview: 'grass' },
   // 아웃트로
   { id: 'stop4', at: 'stop4', what: '정지 — 풀밭 사진처럼', tech: ['정지'], tone: 'soft', preview: 'grass' },
   { id: 'finalPose', at: 'hit', what: '마지막 포즈(머리 위 하트) + 만화풍 3D 하트 큼직', tech: ['인물', '3D하트'], tone: 'hot', preview: 'heart' },

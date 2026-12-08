@@ -1,25 +1,20 @@
-// 귀여워서 미안해 MV 렌더러 — 지금은 뼈대(콘티): 컷마다 바탕색·번호·설명·기법·마디 표시를 그리고,
-// 시안에서 확인한 그림이 있는 컷(SceneDef.preview)은 그 그림을 미리 보기로 그린다. 장면을 만들면 컷 단위로 바꿔 끼운다.
-// 음이 올라가는 「ご・め・ん」 세 박(GOMEN3)과 진짜 가사 자막은 모든 컷 위에 얹어 타이밍을 본다.
+// 귀여워서 미안해 MV 렌더러 — A안 「리플라이는 안 닿아요」(PLAN.md): 회색 리플라이가 날아올 때마다 아야는 Chu! 하트로 튕겨 내고,
+// 좋아하는 걸로 자기를 꾸며 외출한다. 리소그래프 두 색 + 구간마다 SNS·게임·손글씨로 기법 전환.
+// 컷은 timeline.ts SCENES, 그림은 구간별 파일(s1~s8). 아직 그리지 않은 컷은 콘티(설명 글자)로 그린다.
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../engine';
+import { HEART_UP, drawAya } from './aya';
+import { COL, type Ctx, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, W, cropRect, heart, heart3, paper, sparkle } from './kit';
+import { scenesIntro } from './s1-intro';
+import { scenesVerse1B } from './s2-verse1b';
+import { scenesChorus1 } from './s3-chorus1';
+import { scenesInter } from './s4-inter';
+import { scenesVerse2B } from './s5-verse2b';
+import { scenesChorus2 } from './s6-chorus2';
+import { scenesBridge } from './s7-bridge';
+import { scenesFinal } from './s8-final';
 import {
-  type Fonts,
-  H,
-  SCHEMES,
-  W,
-  sceneChorus,
-  sceneDanceViews,
-  sceneGear,
-  sceneGrass,
-  sceneHeart3d,
-  sceneMirror,
-  scenePhotoBooth,
-  sceneReply,
-  sheetFigure,
-  withoutSubtitles,
-} from './samples';
-import {
+  BAR,
   BEAT_PERIOD,
   BEAT_PHASE,
   CUES,
@@ -28,129 +23,110 @@ import {
   LYRICS,
   type SceneSpan,
   type Tone,
+  barTime,
   gomenBeats,
   scenesOf,
 } from './timeline';
 
-type Ctx = CanvasRenderingContext2D;
-const A = SCHEMES[0];
-
-/** 컷 바탕 — A안 핑크·블랙. text 글자색, halo 자막 테 */
+/** 컷 바탕 — 자막 글자색·테 */
 const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: string }> = {
-  paper: { bg: '#fbf6f3', accent: A.ink, text: A.ink, halo: 'rgba(251,246,243,0.92)' },
-  soft: { bg: A.soft, accent: A.main, text: A.ink, halo: 'rgba(255,230,238,0.92)' },
-  hot: { bg: A.main, accent: '#ffffff', text: A.ink, halo: 'rgba(255,214,230,0.92)' },
-  black: { bg: A.ink, accent: A.main, text: '#ffffff', halo: 'rgba(29,26,31,0.85)' },
-  note: { bg: '#eceae6', accent: '#8d8a86', text: '#3a3836', halo: 'rgba(236,234,230,0.92)' },
+  paper: { bg: COL.paper, accent: COL.ink, text: COL.ink, halo: 'rgba(251,246,243,0.92)' },
+  soft: { bg: COL.soft, accent: COL.pink, text: COL.ink, halo: 'rgba(255,230,238,0.92)' },
+  hot: { bg: COL.pink, accent: COL.white, text: COL.ink, halo: 'rgba(255,214,230,0.92)' },
+  black: { bg: COL.ink, accent: COL.pink, text: COL.white, halo: 'rgba(29,26,31,0.85)' },
+  note: { bg: COL.note, accent: '#8d8a86', text: '#3a3836', halo: 'rgba(236,234,230,0.92)' },
 };
 
-export function createKawaikuteRenderer(_clip: MvClipContext, fonts: Fonts): MvRenderer {
+export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRenderer {
   let lines = LYRICS;
   let C: Cues = CUES;
   let scenes = scenesOf(lines, C);
   let beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
-  let gomen = GOMEN3.map((g) => gomenBeats(g, C));
+  let starts = new Map(scenes.map((s) => [s.id, s.start]));
 
   function derive() {
     scenes = scenesOf(lines, C);
     beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + C.beatOffset);
-    gomen = GOMEN3.map((g) => gomenBeats(g, C));
+    starts = new Map(scenes.map((s) => [s.id, s.start]));
   }
 
   const sceneAt = (t: number) => scenes.find((s) => t >= s.start && t < s.end) ?? scenes[scenes.length - 1];
   const footageReady = (v: HTMLVideoElement | null): v is HTMLVideoElement => !!v && v.readyState >= 2 && v.videoWidth > 0;
+  const region = clip.footage ?? DEFAULT_FOOTAGE;
 
-  // ── 콘티 ────────────────────────────────────────────
+  const K: Kit = {
+    fonts,
+    lines: () => lines,
+    cues: () => C,
+    beat: () => beat,
+    phase: () => BEAT_PHASE + C.beatOffset,
+    bar: (n) => barTime(n, C),
+    chunk(line, i = 0) {
+      const l = lines[line - 1];
+      return l?.ja[Math.min(i, l.ja.length - 1)]?.t ?? 0;
+    },
+    start: (id) => starts.get(id) ?? 0,
+    gomen(line) {
+      const g = GOMEN3.find((x) => x.line === line);
+      return g ? gomenBeats(g, C) : [-99, -99, -99];
+    },
+    footage(c, video, x, y, w, h, zoom = 1) {
+      if (!footageReady(video)) {
+        // 영상이 없을 때(정지 미리 보기·재생 전) — 연보라 바탕 + 작은 아야 실루엣 자리
+        const g = c.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, '#cdb8f5');
+        g.addColorStop(1, '#f3e9ff');
+        c.fillStyle = g;
+        c.fillRect(x, y, w, h);
+        return false;
+      }
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const [sx, sy, sw, sh] = cropRect(vw * region.x, vw * region.w, vh, vw * region.faceX, vh * region.faceY, w / h, zoom);
+      c.drawImage(video, sx, sy, sw, sh, x, y, w, h);
+      return true;
+    },
+  };
 
-  /** 마디 진행 막대 + 박 점 네 개 — 박 느낌을 본다 */
-  function barMeter(c: Ctx, t: number, color: string) {
-    const pos = beat.pos(t);
-    const p = pos / 4 - Math.floor(pos / 4);
-    const x0 = 140;
-    const x1 = W - 140;
-    const y = H * 0.56;
+  // 장면 그리기는 구간별 파일로 — 없으면 콘티
+  const DRAW: Partial<Record<string, SceneFn>> = {
+    ...scenesIntro(K),
+    ...scenesVerse1B(K),
+    ...scenesChorus1(K),
+    ...scenesInter(K),
+    ...scenesVerse2B(K),
+    ...scenesChorus2(K),
+    ...scenesBridge(K),
+    ...scenesFinal(K),
+  };
+
+  function drawScene(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
+    const start = Math.max(0, span.start);
+    const f: SceneFrame = {
+      t,
+      k: clamp((t - start) / Math.max(0.01, span.end - start)),
+      age: t - start,
+      dur: span.end - start,
+      span,
+      video,
+    };
     c.save();
-    c.fillStyle = color;
-    c.globalAlpha = 0.22;
-    c.fillRect(x0, y - 3, x1 - x0, 6);
-    c.globalAlpha = 0.6;
-    c.fillRect(x0, y - 3, (x1 - x0) * p, 6);
-    const inBar = Math.floor(p * 4);
-    for (let i = 0; i < 4; i++) {
-      c.globalAlpha = i === inBar ? 0.4 + 0.6 * beat.pulse(t, 5) : 0.25;
-      c.beginPath();
-      c.arc(x0 + ((x1 - x0) * (i + 0.5)) / 4, y - 34, i === 0 ? 14 : 9, 0, TAU);
-      c.fill();
-    }
+    (DRAW[span.id] ?? storyboard)(c, f);
     c.restore();
   }
 
-  /** 긴 설명을 maxLines 줄까지 접어 쓴다(한국어는 띄어쓰기 단위) */
-  function wrap(c: Ctx, text: string, x: number, y: number, maxW: number, lh: number, maxLines: number) {
-    const words = text.split(' ');
-    let line = '';
-    let n = 0;
-    for (let i = 0; i < words.length; i++) {
-      const next = line ? `${line} ${words[i]}` : words[i];
-      if (c.measureText(next).width > maxW && line) {
-        c.fillText(line, x, y + n * lh, maxW);
-        n++;
-        if (n >= maxLines - 1) {
-          line = words.slice(i).join(' ');
-          break;
-        }
-        line = words[i];
-      } else line = next;
-    }
-    c.fillText(line, x, y + n * lh, maxW);
-    return n + 1;
-  }
+  // ── 콘티(아직 그리지 않은 컷) ──────────────────────
 
-  /** 오른쪽 위 마디·박 */
-  function beatMark(c: Ctx, t: number, color: string) {
-    const idx = beat.index(t);
-    const inBar = ((idx % 4) + 4) % 4;
-    c.save();
-    c.fillStyle = color;
-    c.textBaseline = 'top';
-    c.textAlign = 'right';
-    setFont(c, 17, fonts.ko);
-    c.globalAlpha = 0.85;
-    c.fillText(`마디 ${Math.floor(idx / 4)} · 박 ${inBar + 1}`, W - 84, 30);
-    c.globalAlpha = 0.3 + 0.7 * beat.pulse(t, 5);
-    c.beginPath();
-    c.arc(W - 58, 40, inBar === 0 ? 12 : 6, 0, TAU);
-    c.fill();
-    c.restore();
-  }
-
-  function storyboard(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
-    const { def, index } = span;
+  function storyboard(c: Ctx, f: SceneFrame) {
+    const { def, index } = f.span;
     const tone = TONE[def.tone];
     c.fillStyle = tone.bg;
     c.fillRect(0, 0, W, H);
-    barMeter(c, t, tone.accent);
-    // 원본 화면이 들어가는 컷은 그 자리를 미리 보여 준다
     if (def.tech.includes('원본')) {
-      const w = 360;
-      const h = 202;
-      const x = W / 2 - w / 2;
-      const y = 196;
-      if (video) {
-        const vw = video.videoWidth;
-        const vh = video.videoHeight;
-        // 이 방송의 아바타 자리(x 0.33~0.80)
-        const sx = vw * 0.33;
-        const sw = vw * 0.47;
-        const sh = Math.min(vh, (sw * h) / w);
-        c.drawImage(video, sx, (vh - sh) * 0.3, sw, sh, x, y, w, h);
-      } else {
-        c.fillStyle = 'rgba(128,128,128,0.25)';
-        c.fillRect(x, y, w, h);
-      }
+      K.footage(c, f.video, W / 2 - 180, 196, 360, 202);
       c.strokeStyle = tone.accent;
       c.lineWidth = 3;
-      c.strokeRect(x, y, w, h);
+      c.strokeRect(W / 2 - 180, 196, 360, 202);
     }
     c.fillStyle = tone.text;
     c.textBaseline = 'top';
@@ -159,101 +135,48 @@ export function createKawaikuteRenderer(_clip: MvClipContext, fonts: Fonts): MvR
     c.fillText(String(index + 1).padStart(3, '0'), 40, 34);
     c.globalAlpha = 1;
     setFont(c, 24, fonts.ko);
-    const n = wrap(c, def.what, 196, 40, W - 440, 32, 2);
+    c.fillText(def.what, 196, 40, W - 300);
     setFont(c, 17, fonts.ko);
     c.globalAlpha = 0.75;
-    c.fillText(`${def.tech.join(' + ')}  ·  ${def.tone}  ·  ${def.id}`, 196, 48 + n * 32, W - 440);
-    if (def.also) {
-      c.globalAlpha = 0.9;
-      wrap(c, `＋ ${def.also}`, 196, 76 + n * 32, W - 440, 24, 2);
-    }
+    c.fillText(`${def.tech.join(' + ')}  ·  ${def.tone}  ·  ${def.id}`, 196, 80, W - 300);
+    const idx = beat.index(f.t);
+    const inBar = ((idx % 4) + 4) % 4;
+    c.globalAlpha = 0.3 + 0.7 * beat.pulse(f.t, 5);
+    c.beginPath();
+    c.arc(W - 58, 40, inBar === 0 ? 12 : 6, 0, TAU);
+    c.fill();
     c.globalAlpha = 1;
-    beatMark(c, t, tone.text);
+    c.textBaseline = 'alphabetic';
   }
 
-  /** 시안 그림 위의 작은 컷 표시 */
-  function previewLabel(c: Ctx, span: SceneSpan, t: number) {
-    const { def, index } = span;
-    c.save();
-    c.textBaseline = 'top';
-    setFont(c, 15, fonts.ko);
-    const head = `${String(index + 1).padStart(3, '0')}  ${def.what}`;
-    const sub = def.also ? `＋ ${def.also}` : '(시안 그림 — 제작 때 이 컷에 맞춰 다시 그림)';
-    const w = Math.min(W - 260, Math.max(c.measureText(head).width, c.measureText(sub).width) + 20);
-    c.fillStyle = 'rgba(20,18,22,0.6)';
-    c.fillRect(12, 12, w, 48);
-    c.fillStyle = '#fff';
-    c.fillText(head, 22, 18, w - 20);
-    c.fillStyle = '#ffc6da';
-    c.fillText(sub, 22, 38, w - 20);
-    c.fillStyle = 'rgba(20,18,22,0.6)';
-    c.fillRect(W - 230, 18, 210, 44);
-    c.restore();
-    beatMark(c, t, '#ffffff');
-  }
+  // ── 「ご・め・ん」 세 박 — 장면이 직접 그리지 않을 때만(지금은 열 곳 모두 장면이 그 재료로 그린다) ──
 
-  /** 시안 그림 — 그 컷 안의 시각(lt)으로 그린다. 시안 자막은 끄고 진짜 가사 자막을 따로 얹는다 */
-  function preview(c: Ctx, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
-    const lt = t - span.start;
-    withoutSubtitles(() => {
-      switch (span.def.preview) {
-        case 'figure':
-          sheetFigure(c, A, fonts, lt);
-          break;
-        case 'reply':
-          sceneReply(c, A, fonts, lt);
-          break;
-        case 'chorus':
-          sceneChorus(c, A, fonts, lt);
-          break;
-        case 'booth':
-          scenePhotoBooth(c, A, fonts, lt, video);
-          break;
-        case 'gear':
-          sceneGear(c, A, fonts, lt);
-          break;
-        case 'mirror':
-          sceneMirror(c, SCHEMES[1], fonts, lt, video);
-          break;
-        case 'grass':
-          sceneGrass(c, A, fonts, lt);
-          break;
-        case 'heart':
-          sceneHeart3d(c, A, fonts, lt % 8, span.def.id === 'inflate' || span.def.id === 'burst' ? 'gloss' : 'toon');
-          break;
-        case 'dance':
-          sceneDanceViews(c, A, fonts, lt);
-          break;
-      }
-    });
-  }
+  const OWN_GOMEN = new Set(['booth', 'azatoi', 'bigKawaii', 'urCard', 'videoWindow', 'standOut', 'magazine', 'cloneKiss', 'fallingGomen', 'recapGacha']);
 
-  // ── 「ご・め・ん」 세 박 ─────────────────────────────
-
-  /** 음높이처럼 계단으로 올라가며 커지는 세 글자 — 박마다 하나씩 톡(살짝 지나쳤다 돌아옴) */
-  function gomen3(c: Ctx, t: number) {
-    for (const g of gomen) {
-      if (t < g[0] - 0.05 || t > g[2] + 0.9) continue;
-      const out = clamp((g[2] + 0.9 - t) / 0.25);
+  function gomen3(c: Ctx, t: number, id: string) {
+    if (OWN_GOMEN.has(id)) return;
+    for (const g of GOMEN3) {
+      const b = gomenBeats(g, C);
+      // 그 「ご・め・ん」을 장면이 직접 그렸으면 다음 컷으로 넘어와 덧그리지 않는다
+      if (OWN_GOMEN.has(sceneAt(b[0]).id)) continue;
+      if (t < b[0] - 0.05 || t > b[2] + 0.9) continue;
+      const out = clamp((b[2] + 0.9 - t) / 0.25);
       const chars = ['ご', 'め', 'ん'];
-      const xs = [430, 640, 870];
-      const ys = [430, 350, 260];
-      const sizes = [74, 100, 136];
       c.save();
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
       for (let i = 0; i < 3; i++) {
-        const k = clamp((t - g[i]) / 0.12);
+        const k = clamp((t - b[i]) / 0.12);
         if (k <= 0) continue;
-        const pop = k < 1 ? 0.4 + 0.75 * k : 1 + 0.12 * Math.exp(-(t - g[i] - 0.12) * 10);
+        const pop = k < 1 ? 0.4 + 0.75 * k : 1 + 0.12 * Math.exp(-(t - b[i] - 0.12) * 10);
         c.globalAlpha = out;
-        setFont(c, sizes[i] * pop, fonts.pop);
+        setFont(c, [74, 100, 136][i] * pop, fonts.pop);
         c.lineWidth = 12;
-        c.strokeStyle = '#ffffff';
-        c.strokeText(chars[i], xs[i], ys[i]);
-        c.fillStyle = i === 2 ? A.main : A.ink;
-        c.fillText(chars[i], xs[i], ys[i]);
+        c.strokeStyle = COL.white;
+        c.strokeText(chars[i], [430, 640, 870][i], [430, 350, 260][i]);
+        c.fillStyle = i === 2 ? COL.pink : COL.ink;
+        c.fillText(chars[i], [430, 640, 870][i], [430, 350, 260][i]);
       }
       c.restore();
     }
@@ -261,38 +184,68 @@ export function createKawaikuteRenderer(_clip: MvClipContext, fonts: Fonts): MvR
 
   // ── 가사 ────────────────────────────────────────────
 
-  /** 아래 가운데 자막 — 덩어리가 순서대로 나오고, 번역 줄은 작게 */
-  function caption(c: Ctx, t: number, line: MvLyricLine, tone: (typeof TONE)[Tone]) {
-    const shown = chunksShown(line, t);
-    const full = line.ja.map((j) => j.text).join('');
+  /** 아래 가운데 자막 — 덩어리가 순서대로 톡 나오고, 번역 줄은 작게 */
+  function caption(c: Ctx, t: number, line: MvLyricLine, tone: (typeof TONE)[Tone], ja: boolean) {
     const out = clamp((line.end + 0.3 - t) / 0.3);
     c.save();
-    const size = fitSize(c, full, fonts.pop, 40, 1100);
-    setFont(c, size, fonts.pop);
     c.lineJoin = 'round';
-    let x = W / 2 - c.measureText(full).width / 2;
-    for (let i = 0; i < line.ja.length; i++) {
-      const text = line.ja[i].text;
-      const w = c.measureText(text).width;
-      if (i < shown) {
-        c.globalAlpha = out * clamp((t - line.ja[i].t) / 0.12);
-        c.lineWidth = 10;
-        c.strokeStyle = tone.halo;
-        c.strokeText(text, x, H - 70);
-        c.fillStyle = tone.text;
-        c.fillText(text, x, H - 70);
+    if (ja) {
+      const shown = chunksShown(line, t);
+      const full = line.ja.map((j) => j.text).join('');
+      const size = fitSize(c, full, fonts.pop, 40, 1100);
+      setFont(c, size, fonts.pop);
+      let x = W / 2 - c.measureText(full).width / 2;
+      for (let i = 0; i < line.ja.length; i++) {
+        const text = line.ja[i].text;
+        const w = c.measureText(text).width;
+        if (i < shown) {
+          const k = clamp((t - line.ja[i].t) / 0.12);
+          c.globalAlpha = out * k;
+          const y = H - 70 + (1 - k) * 8;
+          c.lineWidth = 10;
+          c.strokeStyle = tone.halo;
+          c.strokeText(text, x, y);
+          c.fillStyle = tone.text;
+          c.fillText(text, x, y);
+        }
+        x += w;
       }
-      x += w;
     }
     if (line.ko) {
-      c.globalAlpha = out;
+      c.globalAlpha = out * clamp((t - line.t) * 6);
       c.textAlign = 'center';
       setFont(c, 21, fonts.ko);
       c.lineWidth = 7;
+      c.strokeStyle = tone.halo;
+      c.fillStyle = tone.text;
       c.strokeText(line.ko, W / 2, H - 36);
       c.fillText(line.ko, W / 2, H - 36);
     }
     c.restore();
+  }
+
+  function poster(c: Ctx) {
+    paper(c, COL.soft, { key: 'poster', color: COL.pink, step: 14, k: (x, y) => 0.06 + 0.5 * clamp((x - 640) / 640) * (0.4 + 0.6 * (1 - y / H)) });
+    drawAya(c, K, 930, 690, 600, { ...HEART_UP, face: 0.25 }, 0.3, { groove: 0 });
+    heart3(c, 'toon', 930, 110, 120, COL.hot, { rotY: 0.4, rotZ: -0.1 });
+    c.save();
+    setFont(c, 116, fonts.pop);
+    c.fillStyle = COL.white;
+    c.fillText('可愛くて', 96, 266);
+    c.fillText('ごめん', 96, 400);
+    c.fillStyle = COL.ink;
+    c.fillText('可愛くて', 90, 260);
+    c.fillText('ごめん', 90, 394);
+    setFont(c, 26, fonts.dot);
+    c.fillText('HoneyWorks', 96, 470);
+    setFont(c, 28, fonts.ko);
+    c.fillText(clip.sungDateLabel ? `아야 AyaUke cover · ${clip.sungDateLabel}` : '아야 AyaUke cover', 96, 514);
+    setFont(c, 20, fonts.ko);
+    c.globalAlpha = 0.7;
+    c.fillText('▶  아래 플레이어에서 재생하면 MV가 시작됩니다', 96, 640);
+    c.restore();
+    heart(c, 600, 170, 26, COL.white, 0.2, COL.ink, 3);
+    sparkle(c, 700, 560, 18, COL.white);
   }
 
   // ── 메인 ────────────────────────────────────────────
@@ -309,39 +262,50 @@ export function createKawaikuteRenderer(_clip: MvClipContext, fonts: Fonts): MvR
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
     render(main, frame) {
       const s = main.canvas.width / W;
-      main.setTransform(s, 0, 0, s, 0, 0);
-      main.globalAlpha = 1;
-      main.globalCompositeOperation = 'source-over';
-      main.filter = 'none';
-      main.textAlign = 'left';
-      main.textBaseline = 'alphabetic';
-      const t = frame.t ?? 0;
+      const reset = (c: Ctx) => {
+        c.setTransform(s, 0, 0, s, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+        c.shadowBlur = 0;
+        c.shadowColor = 'transparent';
+        c.filter = 'none';
+        c.setLineDash([]);
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.imageSmoothingEnabled = true;
+      };
+      reset(main);
+      if (frame.t === null) {
+        poster(main);
+        return;
+      }
+      const t = frame.t;
       const video = footageReady(frame.footage) ? frame.footage : null;
       const span = sceneAt(t);
       main.save();
       main.beginPath();
       main.rect(0, 0, W, H);
       main.clip();
-      if (span.def.preview) {
-        preview(main, span, t, video);
-        main.restore();
-        main.save();
-        previewLabel(main, span, t);
-      } else storyboard(main, span, t, video);
+      drawScene(main, span, t, video);
       main.restore();
-      main.textAlign = 'left';
-      main.textBaseline = 'alphabetic';
-      gomen3(main, t);
+      reset(main);
+      gomen3(main, t, span.id);
       if (span.def.lyric !== 'none') {
         const line = lineAt(lines, t);
-        if (line) caption(main, t, line, TONE[span.def.tone]);
+        // 가사가 컷 전환 직전(반 박 안)에 먼저 시작하면 자막은 전환에 맞춰 새 컷과 함께 띄운다
+        const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= BAR / 8) : undefined;
+        if (line && !(cut && t < cut.start)) {
+          const capSpan = cut && t >= cut.start ? sceneAt(Math.max(t, cut.start)) : span;
+          caption(main, t, line, TONE[capSpan.def.tone], capSpan.def.lyric !== 'ko');
+        }
       }
       // 시작/끝 페이드
       const fade = Math.max(1 - clamp(t / 0.3), clamp((t - C.outro) / 1.5));
       if (fade > 0) {
+        main.setTransform(1, 0, 0, 1, 0, 0);
         main.globalAlpha = fade;
-        main.fillStyle = TONE.paper.bg;
-        main.fillRect(0, 0, W, H);
+        main.fillStyle = COL.paper;
+        main.fillRect(0, 0, main.canvas.width, main.canvas.height);
         main.globalAlpha = 1;
       }
     },
