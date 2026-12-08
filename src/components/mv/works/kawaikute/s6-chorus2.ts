@@ -11,7 +11,6 @@ import {
   type SceneFrame,
   W,
   button,
-  corner,
   duotone,
   easeIn,
   easeOut,
@@ -134,7 +133,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   const crt: SceneFn = (c, f) => {
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '06 — CHORUS 2', '1999', 0.7);
     const x = 330;
     const y = 90;
     const w = 620;
@@ -187,7 +185,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
     paper(c, COL.paper, { key: 'era', color: COL.soft, k: (x, y) => 0.15 + 0.4 * ((Math.floor(x / 80) + Math.floor(y / 80)) % 2) });
     const mT = f.span.start + 1.0;
     const m = easeOut((f.t - mT) / 0.3);
-    corner(c, F, COL.ink, '06 — CHORUS 2', m > 0.5 ? '2026' : '2005');
     const cx = 640 + 10 * Math.sin(f.t * 2.2);
     const w = lerp(220, 300, m);
     const h = lerp(560, 560, m);
@@ -243,7 +240,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선 무리 속 분홍 아야 — 「ご・め・ん」 분홍 말풍선이 위로 차례로 켜짐 */
   const standOut: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'ONLY ONE');
     const g = K.gomen(32);
     const lit: Record<number, number> = { 17: 0, 10: 1, 4: 2 };
     for (let r = 0; r < 5; r++) {
@@ -269,7 +265,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 말풍선들이 아야 쪽으로 고개(꼬리)를 돌림 */
   const turnHeads: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'turn', color: COL.soft, k: (x, y) => 0.4 - 0.4 * clamp(Math.hypot(x - 640, y - 420) / 500) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', '…！？');
     const ax = 640;
     const ay = 420;
     const nb = f.age / BEAT;
@@ -291,7 +286,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 잡지 표지 — 원본 아야 두 색 인쇄 + 표제 「ご・め・ん」 한 자씩 */
   const magazine: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'mag', color: COL.hot, step: 12, k: () => 0.3 });
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'MAGAZINE');
     const s = 1 - 0.04 * easeOut(f.age / 2.8);
     zoomAt(c, s, 640, 330, () => {
       const x = 400;
@@ -347,7 +341,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 반짝 쓸기 — 대각선 띠가 화면을 닦고 지나감 */
   const shine: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'shine', color: COL.white, k: (x, y) => 0.2 + 0.3 * Math.sin((x + y) / 60) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'SHINE');
     drawAya(c, K, 640, 700, 600, { ...HEART_CHEST, face: 0.25 }, f.t);
     const u = easeInOutQuad(f.age / 0.8);
     const bx = lerp(-400, W + 400, u);
@@ -375,7 +368,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 거울 앞 아야(아직 그림만) */
   const mirrorTease: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'mtease', color: COL.soft, k: (x) => 0.1 + 0.5 * clamp((x - 600) / 680) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'MIRROR');
     const mx = 860;
     const my = 330;
     c.fillStyle = COL.ink;
@@ -437,14 +429,12 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
 
   const clones: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'clones', color: COL.white, step: 18, k: (_x, y) => 0.2 + 0.3 * (y / H) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', '×3');
     clonesDraw(c, f, false);
   };
 
   /** 가까이 — 셋이 「ご」「め」「ん」을 하나씩 외침(말풍선이 위로) */
   const cloneKiss: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'cloneKiss', color: COL.pink, step: 14, k: (x) => 0.08 + 0.3 * (0.5 + 0.5 * Math.sin(x / 50)) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'ご・め・ん');
     // 뒤에서 하트 셋이 박마다
     const nb = Math.floor((f.t - K.phase()) / BEAT);
     for (let i = 0; i < 3; i++) {
@@ -471,7 +461,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선이 하트에 닿는 대로 분홍으로 + 「ごめん」 도장 */
   const captive: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '06 — CHORUS 2', '虜');
     for (let i = 0; i < 12; i++) {
       const x = 130 + (i % 4) * 300 + (Math.floor(i / 4) % 2) * 120;
       const y = 120 + Math.floor(i / 4) * 160 + 6 * Math.sin(f.t * 3 + i);
@@ -494,7 +483,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   /** 분홍이 된 말풍선들이 부들부들 — 「ムカついちゃうでしょ？」 */
   const zamaa2: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'zamaa2', color: COL.hot, step: 14, k: (_x, y) => 0.15 + 0.3 * (y / H) });
-    corner(c, F, COL.ink, '06 — CHORUS 2', 'ムカッ');
     for (let i = 0; i < 10; i++) {
       const x = 120 + (i % 5) * 260;
       const y = 150 + Math.floor(i / 5) * 230;
@@ -516,7 +504,6 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
   const stop3: SceneFn = (c, f) => {
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '06 — CHORUS 2 END', '…', 0.5);
     const z = K.chunk(38, 1);
     const dt = f.t - z;
     grassField(c, F, 0.08 + 0.42 * easeOut((dt - 0.3) / 1.2), f.t, [COL.pink, COL.hot, COL.soft]);

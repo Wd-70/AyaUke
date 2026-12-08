@@ -10,7 +10,6 @@ import {
   type SceneFn,
   W,
   bow,
-  corner,
   easeIn,
   easeOut,
   heart,
@@ -90,7 +89,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 옷장 문이 열리며 옷 입히기 게임 — 옷걸이가 박마다 넘어가고 세일러 원피스 ✓ */
   const dressGame: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'dressGame', color: COL.white, k: () => 0.3 });
-    corner(c, F, COL.ink, '02 — VERSE B', 'きせかえ');
     const [ix, iy, iw, ih] = win(c, F, 70, 70, 440, 540, 'きせかえ ▸ アヤ', { bar: COL.pink });
     c.save();
     c.beginPath();
@@ -196,7 +194,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 화장 팔레트 — 박마다 색칸을 톡, 볼터치가 쌓인다 */
   const makeup: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'makeup', color: COL.pink, k: (x, y) => 0.08 + 0.4 * clamp((x - 640) / 640) * (y / H) });
-    corner(c, F, COL.ink, '02 — VERSE B', 'MAKE UP');
     const x = 900;
     const ground = 1650;
     const h = 1600;
@@ -270,7 +267,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 머리 확대(3/4) — 리본이 「キュッ」 묶이고 트윈테일이 튀어나옴 */
   const hairTie: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'hairTie', color: COL.soft, k: (x, y) => 0.2 + 0.6 * clamp(1 - Math.hypot(x - 640, y - 300) / 700) });
-    corner(c, F, COL.ink, '02 — VERSE B', 'HALF TWIN');
     const tie = K.chunk(7, 1);
     const dt = f.t - tie;
     const x = 640;
@@ -323,7 +319,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
       c.lineTo(W, y);
     }
     c.stroke();
-    corner(c, F, COL.ink, '02 — VERSE B', 'くるっ');
     const x = 470;
     const ground = 720;
     const h = 640;
@@ -383,7 +378,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 「おでかけ準備 100%」 배지가 뒤집히며 열림 */
   const badge: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'badge', color: COL.hot, step: 14, k: (x, y) => 0.15 + 0.4 * (Math.hypot(x - 640, y - 330) / 700) });
-    corner(c, F, COL.ink, '02 — VERSE B', 'UNLOCK');
     const a = f.age;
     const flip = clamp(a / 0.4);
     const sx = Math.cos(Math.PI * (1 - flip));
@@ -425,7 +419,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 텅 빈 넓은 화면 — 작은 아야가 양산 들고 옆모습으로 걸음(여백) */
   const parasolWalk: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '02 — VERSE B', 'ぼっち', 0.5);
     const ground = 520;
     c.strokeStyle = COL.ink;
     c.lineWidth = 2;
@@ -465,7 +458,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
     const z = 1 + 0.08 * Math.exp(-f.age * 9);
     zoomAt(c, z, W / 2, H / 2, () => {
       paper(c, COL.soft, { key: 'happy', color: COL.pink, step: 14, k: (x, y) => 0.1 + 0.45 * (1 - y / H) * clamp(x / W) });
-      corner(c, F, COL.ink, '02 — VERSE B', 'HAPPY');
       c.save();
       c.translate(80, 470);
       c.rotate(-0.06);
@@ -482,7 +474,6 @@ export function scenesVerse1B(K: Kit): Record<string, SceneFn> {
   /** 사진 부스 — 「3·2·1」 박마다 */
   const countdown: SceneFn = (c, f) => {
     const [fx, fy, fw] = boothFrame(c, K, f.video, f.t);
-    corner(c, F, COL.ink, '02 — CHORUS IN', 'PHOTO 1/4');
     const marks: [number, string][] = [
       [K.bar(28), '3'],
       [K.bar(28.25), '2'],

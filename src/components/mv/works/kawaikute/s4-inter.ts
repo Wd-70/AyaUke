@@ -11,7 +11,6 @@ import {
   type SceneFrame,
   W,
   bubble,
-  corner,
   duotone,
   easeIn,
   easeOut,
@@ -78,7 +77,8 @@ export function pixelGame(c: Ctx, K: Kit, f: SceneFrame, t0: number, mode: Mode,
     c.fillStyle = COL.pink;
     c.fillRect(px0, gy * S, pw, 2 * S);
     for (let y = 0; y < 4; y++) {
-      c.fillStyle = (Math.floor((x * 6 + scroll - (scroll % 12)) / 6) + y) % 2 ? COL.hot : '#ff8fb9';
+      // 칸 색은 정수로만 — (x·6 + 스크롤 − 나머지)/6을 내림하면 소수점 오차로 한 기둥이 체크가 깨져 깜빡였다(사용자 지적)
+      c.fillStyle = (((x + y) % 2) + 2) % 2 ? COL.hot : '#ff8fb9';
       c.fillRect(px0, (gy + 2 + y * 6) * S, pw, 6 * S);
     }
   }
@@ -275,7 +275,6 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   /** 셀카 앱 속 원본 아야 — 옆으로 알림이 쌓임 */
   const selfie: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'selfie', color: COL.soft, k: (x) => 0.2 + 0.6 * Math.abs(x - 640) / 640 });
-    corner(c, F, COL.ink, '04 — VERSE 2A', 'SELFIE');
     const pop = popIn(f.age / 0.25);
     c.save();
     c.translate(640, 360);
@@ -306,7 +305,6 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   /** 「おやすみ」 켜짐 → 알림을 박마다 하나씩 밀어서 지움 */
   const dnd: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'selfie', color: COL.soft, k: (x) => 0.2 + 0.6 * Math.abs(x - 640) / 640 });
-    corner(c, F, COL.ink, '04 — VERSE 2A', 'DO NOT DISTURB');
     phoneBody(c);
     const done = screenFootage(c, f, 0.35);
     const [x, y, w] = IN;
@@ -370,7 +368,6 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선들이 새 떼처럼 — 아야는 딴청(분홍 음료) */
   const flock: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'flock', color: COL.white, k: (_x, y) => 0.15 + 0.35 * (1 - y / H) });
-    corner(c, F, COL.ink, '04 — VERSE 2A', 'FLOCK');
     const n = 22;
     for (let i = 0; i < n; i++) {
       const u = (f.age / 2.6 - hash(i * 3) * 0.6 + 0.15);
@@ -418,7 +415,6 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   /** 아야가 분홍 헤드폰을 씀 */
   const headphones: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'hp', color: COL.pink, step: 14, k: (x, y) => 0.08 + 0.4 * clamp(1 - Math.hypot(x - 640, y - 300) / 600) });
-    corner(c, F, COL.ink, '04 — VERSE 2A', 'NOISE CANCEL');
     const x = 640;
     const ground = 1700;
     const h = 1640;
@@ -481,7 +477,6 @@ export function scenesInter(K: Kit): Record<string, SceneFn> {
   /** 속닥이는 말풍선이 음표로 바뀌어 흘러감 — 분홍·검정 망점으로 인쇄한 원본 위로 */
   const whisper: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'whisper', color: COL.hot, step: 12, k: () => 0.35 });
-    corner(c, F, COL.ink, '04 — VERSE 2A', 'RISO PRINT');
     const x = 230;
     const y = 50;
     const w = 820;

@@ -14,7 +14,6 @@ import {
   bounce,
   bow,
   bubble,
-  corner,
   easeIn,
   easeOut,
   heart,
@@ -49,7 +48,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
     const lastT = K.start('fullCombo') + 0.01;
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '08 — DROP', 'RHYTHM', 0.7);
     const t0 = K.start('rhythm');
     if (withAya) {
       c.save();
@@ -101,7 +99,8 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
       }
     }
     const bLast = Math.floor((lastT - K.phase()) / BEAT);
-    const combo = Math.max(0, Math.min(bNow, bLast) - b0 + 1);
+    // 곡 중간부터 하는 판처럼 콤보는 100부터(사용자: 15는 적어 보인다)
+    const combo = bNow < b0 ? 99 : 99 + Math.min(bNow, bLast) - b0 + 1;
     if (hideCombo) return combo;
     const cd = f.t - (K.phase() + bNow * BEAT);
     c.save();
@@ -244,7 +243,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 반주가 돌아옴 — 사진 부스·도장·큰 글자를 한 화면에 */
   const recap: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'recap', color: COL.hot, step: 14, k: (x, y) => 0.1 + 0.3 * (((x / 100) | 0) % 2 ? y / H : 1 - y / H) });
-    corner(c, F, COL.ink, '09 — CHORUS 3', 'ALL!!');
     c.save();
     c.translate(330, 320);
     c.rotate(-0.06);
@@ -288,7 +286,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 「ご・め・ん」 큰 글자가 한 박에 하나씩 떨어져 계단으로 쌓임 → 스티커도 떨어지기 시작 */
   const fallingGomen: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'fall', color: COL.white, step: 18, k: () => 0.35 });
-    corner(c, F, COL.ink, '09 — CHORUS 3', 'ご・め・ん');
     const g = K.gomen(53);
     pile(c, f.t, g[2] + 0.2, 9);
     const rest: [number, number, number][] = [
@@ -336,7 +333,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 분신 셋 춤 + 스티커 더미가 화면 반 */
   const recapClones: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'clones', color: COL.white, step: 18, k: (_x, y) => 0.2 + 0.3 * (y / H) });
-    corner(c, F, COL.ink, '09 — CHORUS 3', '×3');
     const arms = armsFrom(CHORUS_ARMS, f.t, f.span.start);
     ([[270, 0], [640, 0.25], [1010, 1]] as const).forEach(([x, face]) => drawAya(c, K, x, 600, 440, { ...arms, face }, f.t));
     pile(c, f.t, f.span.start - 1.2, 16);
@@ -345,7 +341,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선이 스티커 더미에 파묻힘 */
   const buried: SceneFn = (c, f) => {
     paper(c, COL.soft);
-    corner(c, F, COL.ink, '09 — CHORUS 3', 'ムカッ');
     for (let i = 0; i < 8; i++) {
       const x = 150 + (i % 4) * 330;
       const y = 300 + Math.floor(i / 4) * 200 + 4 * Math.sin(f.t * 40 + i);
@@ -358,7 +353,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 「ざまあｗ」 — 풀(이번엔 연두)이 화면을 다 덮고 풀밭 위 아야 */
   function grassAllDraw(c: Ctx, t: number, age: number) {
     paper(c, COL.soft, { key: 'gall', color: COL.white, step: 18, k: (_x, y) => 0.3 * (1 - y / H) });
-    corner(c, F, COL.ink, '09 — CHORUS 3', 'ｗｗｗｗｗ');
     grassField(c, F, lerp(0.2, 0.62, easeOut(age / 0.8)), t, [COL.grassDeep, COL.grass, COL.white]);
     drawAya(c, K, 960, 520, 380, KISS, t);
     const s = popIn(age / 0.2);
@@ -397,7 +391,6 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   /** 마지막 한 방 — 머리 위 하트 + 만화풍 3D 하트 */
   const finalPose: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'final', color: COL.hot, step: 14, k: (x, y) => 0.1 + 0.4 * clamp(Math.hypot(x - 640, y - 260) / 700) });
-    corner(c, F, COL.ink, '10 — OUTRO', 'FIN');
     heart3(c, 'toon', 640, 200 + 8 * Math.sin(f.t * 2), 420 * popIn(f.age / 0.35), COL.white, { rotY: TAU * easeOut(f.age / 1.2) + 0.3 * Math.sin(f.t * 1.4), rotZ: 0.05 }, COL.ink);
     drawAya(c, K, 640, 760, 660, HEART_UP, f.t, { groove: 0.6 });
     for (let i = 0; i < 10; i++) {

@@ -12,7 +12,6 @@ import {
   W,
   bow,
   bubble,
-  corner,
   drawGlyph,
   easeIn,
   easeOut,
@@ -62,7 +61,6 @@ export function gachaScene(c: Ctx, K: Kit, f: SceneFrame, chuT: number, dropT: n
     c.ellipse(420, 640, 340, 60, 0, 0, TAU);
     c.fill();
   } else paper(c, COL.soft, { key: 'gacha', color: COL.white, k: (x) => 0.15 + 0.5 * clamp(x / W) });
-  corner(c, F, dark ? COL.gray : COL.ink, '03 — CHORUS', 'GACHA');
   const mx = 400;
   // 몸통
   c.fillStyle = COL.pink;
@@ -185,7 +183,6 @@ function bounceY(x: number) {
 export function effortPanels(c: Ctx, K: Kit, f: SceneFrame, step: number, gomenT: number) {
   const F = K.fonts;
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '03 — CHORUS', '努力');
     const cells: [number, number, number, string][] = [
       [70, 60, -0.02, 'スキンケア'],
       [660, 50, 0.018, 'べんきょう'],
@@ -326,7 +323,6 @@ export function hexChart(c: Ctx, K: Kit, f: SceneFrame, cx: number, cy: number, 
 export function stampsScene(c: Ctx, K: Kit, f: SceneFrame, n: number, at: number) {
   const F = K.fonts;
     paper(c, COL.pink, { key: `stamps${n}`, color: COL.hot, step: 14, k: (x, y) => 0.1 + 0.35 * (((x + y) / 140) % 2 < 1 ? 1 : 0.3) });
-    corner(c, F, COL.ink, '03 — CHORUS', `ごめん × ${n}`);
     const spots: [number, number, number, number][] = [
       [470, 300, -0.12, 120],
       [820, 400, 0.14, 120],
@@ -367,7 +363,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 찰칵 → 사진 부스 + 원본, 스티커 낙서가 박마다 + 「ご・め・ん」 스티커 계단 */
   const booth: SceneFn = (c, f) => {
     const [fx, fy, fw, fh] = boothFrame(c, K, f.video, f.t);
-    corner(c, F, COL.ink, '03 — CHORUS', 'PHOTO 1/4');
     // 찰칵 — 틀 안만 하얗게(화면 전체 섬광 아님)
     const flash = 1 - clamp(f.age / 0.3);
     if (flash > 0) {
@@ -423,7 +418,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   const bornTyping: SceneFn = (c, f) => {
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '03 — CHORUS', 'INPUT', 0.6);
     const text = K.lines()[11]?.ja[0]?.text.trim() ?? '';
     const t0 = K.chunk(12, 0);
     const n = clamp(Math.floor((f.t - t0) / 0.06) + 1, 0, text.length);
@@ -463,7 +457,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 후렴 춤(비스듬) — 손 키스에서 3D 하트가 날아가고, 「あざとさ」 게이지가 ご・め・ん 한 칸씩 */
   const azatoi: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'azatoi', color: COL.pink, step: 14, k: (x, y) => 0.06 + 0.45 * clamp((640 - x) / 640) * (1 - y / H) });
-    corner(c, F, COL.ink, '03 — CHORUS', 'あざとさ');
     const chu = K.chunk(13, 0);
     const x = 400;
     const pose = { ...armsFrom(CHORUS_ARMS, f.t, chu - BEAT), face: 0.25 };
@@ -536,7 +529,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 「既読」이 박마다 늘어남 */
   const kidoku: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'kidoku', color: COL.soft, k: (x) => 0.1 + 0.6 * clamp((x - 900) / 380) });
-    corner(c, F, COL.ink, '03 — CHORUS', 'CHAT');
     const [ix, iy, iw] = win(c, F, 250, 80, 700, 470, 'トーク', { bar: COL.soft });
     // 아야의 분홍 말풍선
     c.fillStyle = COL.pink;
@@ -593,7 +585,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
       const [x, y, r, s] = spots[i];
       stampHit(c, F, f.t - g[i], x, y, s, r, ch, i === 2 ? COL.white : COL.ink, COL.pink, i * 7 + 3);
     });
-    corner(c, F, COL.ink, '03 — CHORUS', 'ご・め・ん');
   };
 
   const effort: SceneFn = (c, f) => effortPanels(c, K, f, BEAT, K.chunk(16, 1));
@@ -603,7 +594,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
 
   const hexagon: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'hex', color: COL.soft, k: (x, y) => 0.12 + 0.5 * clamp(Math.hypot(x - 640, y - 330) / 700) });
-    corner(c, F, COL.ink, '03 — CHORUS', 'STATUS');
     // 그래프 틀(창) — 여자력 꼭짓점이 틀을 뚫고 나간다
     win(c, F, 330, 70, 620, 520, 'ステータス', { bar: COL.soft });
     hexChart(c, K, f, 640, 350, 180, f.span.start + 0.1);
@@ -623,7 +613,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 「LEVEL UP!」 + 도장 */
   const levelUp: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'lv', color: COL.white, step: 18, k: (_x, y) => 0.1 + 0.3 * (y / H) });
-    corner(c, F, COL.ink, '03 — CHORUS', 'Lv.100');
     const word = 'LEVEL UP!';
     setFont(c, 120, F.dot);
     let x = W / 2 - c.measureText(word).width / 2;
@@ -647,7 +636,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선들이 부들부들 김이 남 */
   const steam: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '03 — CHORUS', 'ムカッ');
     const spots: [number, number, string][] = [
       [200, 200, '…'],
       [430, 140, '…！'],
@@ -694,7 +682,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   const stop2: SceneFn = (c, f) => {
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '03 — CHORUS END', '…', 0.5);
     const z = K.chunk(19, 1);
     const dt = f.t - z;
     if (dt >= 0) {
@@ -723,7 +710,6 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   /** 반주가 돌아오는 박에 풀이 한꺼번에 자라 화면을 덮음 → 도트로 바뀌며 도트 게임으로 */
   const grassCover: SceneFn = (c, f) => {
     paper(c, COL.soft);
-    corner(c, F, COL.ink, '03 — CHORUS END', 'ｗｗｗ');
     const cover = lerp(0.08, 1.05, easeOut(f.age / 0.9));
     grassField(c, F, cover, f.t, [COL.hot, COL.pink, COL.white]);
     // 끝 반 마디 — 큰 도트 칸이 차례로 덮여 도트 게임 하늘이 된다

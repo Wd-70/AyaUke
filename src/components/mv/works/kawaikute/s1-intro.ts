@@ -15,7 +15,6 @@ import {
   bow,
   bubble,
   button,
-  corner,
   easeIn,
   easeOut,
   heart,
@@ -66,7 +65,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   const loading: SceneFn = (c, f) => {
     const t = f.t;
     paper(c, COL.paper, { key: 'load', color: COL.soft, k: (x, y) => 0.1 + 0.9 * clamp((x - 700) / 600) * clamp((y - 300) / 420) * 1.3 });
-    corner(c, F, COL.ink, '00 — INTRO', 'NOW LOADING');
     // 0~1.85는 앞 곡 말소리 구간(음소거) — 막대가 차고 반주 첫 박(1.90)에 100%
     const p = easeOut(clamp(t / 1.85) * 0.92) / easeOut(0.92);
     const bob = Math.sin(t * 5) * 6;
@@ -82,7 +80,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   const heartPop: SceneFn = (c, f) => {
     const a = f.age;
     paper(c, COL.soft, { key: 'pop', color: COL.pink, k: (x, y) => 0.08 + 0.45 * (1 - y / H) * (1 - x / W) });
-    corner(c, F, COL.ink, '00 — INTRO', 'LOAD COMPLETE');
     if (a < 0.35) loadingBar(c, 1, W / 2, 410, 1 - a / 0.35);
     // 반짝이 — 박마다 하나씩, 하트 둘레 정해진 자리에
     const b = Math.floor(bp(f.t));
@@ -127,7 +124,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 만화 칸 2×2 — 베레모·리본·통굽·양산이 박마다 하나씩 */
   const itemPanels: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '00 — INTRO', 'ITEM GET');
     const cells: [number, number, number, string][] = [
       [180, 60, -0.025, 'ベレー帽'],
       [660, 70, 0.02, 'リボン'],
@@ -190,7 +186,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 빈 실루엣 아야에게 아이템이 박마다 날아와 붙는다 */
   const dressUp: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'dress', color: COL.white, k: () => 0.35 });
-    corner(c, F, COL.ink, '00 — INTRO', 'DRESS UP');
     const x = 640;
     const ground = 700;
     const h = 600;
@@ -233,7 +228,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 완성된 아야가 비스듬히 그루브 + 제목이 한 글자씩 */
   const introDance: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'introDance', color: COL.pink, step: 14, k: (x, y) => 0.06 + 0.5 * clamp((x - 640) / 640) * (0.4 + 0.6 * (1 - y / H)) });
-    corner(c, F, COL.ink, '00 — INTRO', 'HoneyWorks');
     // 바닥 그림자
     c.fillStyle = COL.pink;
     c.globalAlpha = 0.45;
@@ -284,7 +278,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   const stop1: SceneFn = (c, f) => {
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
-    corner(c, F, COL.gray, '00 — INTRO', '…', 0.5);
     const a = f.age;
     const s = popIn((a - 0.12) / 0.25);
     // 끝 무렵 알약이 늘어나 다음 장면의 입력창이 된다
@@ -322,7 +315,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 글 쓰기 입력창에 한 글자씩 → 「게시」 → 좋아요 하트 */
   const typing: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'typing', color: COL.soft, k: (x) => 0.12 + 0.8 * clamp((x - 820) / 460) });
-    corner(c, F, COL.ink, '01 — VERSE A', 'POST');
     const lines = K.lines();
     const l1 = lines[0];
     // 카드
@@ -399,7 +391,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
     c.lineTo(760, H);
     c.lineTo(340, H);
     c.fill();
-    corner(c, F, COL.ink, '01 — VERSE A', '？？？');
     drawAya(c, K, 700, 700, 600, SASSY, f.t);
     const spots: [number, number, number, number][] = [
       [250, 230, -0.2, 120],
@@ -423,7 +414,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 회색 말풍선들이 가장자리에서 빼꼼 */
   const peek: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'peek', color: COL.grayPale, k: (x, y) => 0.5 * (Math.abs(x - 640) / 640 + Math.abs(y - 360) / 360) - 0.25 });
-    corner(c, F, COL.ink, '01 — VERSE A', 'REPLY ×6');
     const b = Math.floor(f.age / BEAT);
     const look = b % 2 ? 0.22 : -0.22;
     drawAya(c, K, 640, 690, 470, { ...P({ la: [-0.4, 2.2], ra: [0.4, -2.2] }), head: look, face: 0.15 }, f.t, { flip: b % 2 === 1 });
@@ -503,20 +493,17 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
 
   const bounce1: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'b1', color: COL.soft, k: (x) => 0.1 + 0.6 * clamp((x - 700) / 580) });
-    corner(c, F, COL.ink, '01 — VERSE A', 'BLOCK!');
     shield(c, f, '痛い', -1, COL.ink);
   };
 
   const bounce2: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'b2', color: COL.white, k: (x) => 0.1 + 0.6 * clamp((560 - x) / 560) });
-    corner(c, F, COL.ink, '01 — VERSE A', 'BLOCK!!');
     shield(c, f, '変わってる', 1, COL.white);
   };
 
   /** 「送信できませんでした ⚠」 — 말풍선이 부서져 흩어짐 */
   const sendFail: SceneFn = (c, f) => {
     paper(c, COL.paper);
-    corner(c, F, COL.ink, '01 — VERSE A', 'ERROR');
     const a = f.age;
     drawAya(c, K, 1040, 700, 470, SASSY, f.t, { flip: true });
     // 보내는 중 막대 → 실패
@@ -574,7 +561,6 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
   /** 「ミュート」 토글 ON → 말풍선이 점으로 줄어들어 빨려 들어감 */
   const mute: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'mute', color: COL.soft, k: (_x, y) => 0.15 + 0.4 * (y / H) });
-    corner(c, F, COL.ink, '01 — VERSE A', 'MUTE');
     const a = f.age;
     const onT = 0.22;
     const on = easeOut((a - onT) / 0.18);

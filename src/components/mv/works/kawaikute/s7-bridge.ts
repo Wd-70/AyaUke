@@ -65,21 +65,14 @@ function writeText(c: Ctx, text: string, x: number, y: number, size: number, fon
 export function scenesBridge(K: Kit): Record<string, SceneFn> {
   const F = K.fonts;
 
-  function base(c: Ctx, right: string) {
+  /** 줄 공책 바탕 — 구석 글자(구간 이름)는 영상에서 메모처럼 보여서 뺐다(사용자 지적) */
+  function base(c: Ctx) {
     notebook(c);
-    setFont(c, 15, F.dot);
-    c.fillStyle = '#8d8a86';
-    c.globalAlpha = 0.8;
-    c.textAlign = 'right';
-    c.fillText(right, W - 28, 34);
-    c.textAlign = 'left';
-    c.fillText('07 — BRIDGE', 140, 34);
-    c.globalAlpha = 1;
   }
 
   /** 줄 공책 — 연필 낙서(리본·통굽·양산) */
   const hobby: SceneFn = (c, f) => {
-    base(c, '趣味');
+    base(c);
     const a = f.age;
     // 리본
     pencil(c, a / 0.45, 900, (g) => {
@@ -125,7 +118,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 「変わり者と」 쓰고 「変わり者」를 두 줄로 지움 */
   const kawarimono: SceneFn = (c, f) => {
-    base(c, '変わり者');
+    base(c);
     const text = K.lines()[39]?.ja[0]?.text.trim() ?? '';
     const word = '変わり者';
     const x = 200;
@@ -145,7 +138,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 「バカにされても」 — 「バカ」를 지우개로 박박 */
   const baka: SceneFn = (c, f) => {
-    base(c, 'ゴシゴシ');
+    base(c);
     const text = K.lines()[40]?.ja[0]?.text.trim() ?? '';
     const x = 170;
     const y = 360;
@@ -201,8 +194,8 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
   };
 
   /** 공책 장 넘기기 — 오른쪽 끝에서 접히며 왼쪽으로 */
-  function pageTurn(c: Ctx, f: SceneFrame, label: string) {
-    base(c, label);
+  function pageTurn(c: Ctx, f: SceneFrame) {
+    base(c);
     const u = easeInOutCubic(f.age / 0.7);
     if (u < 1) {
       const fx = lerp(W, 110, u);
@@ -239,12 +232,12 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
       }
     }, 3);
   }
-  const page1: SceneFn = (c, f) => pageTurn(c, f, 'p.2');
-  const page2: SceneFn = (c, f) => pageTurn(c, f, 'p.3');
+  const page1: SceneFn = (c, f) => pageTurn(c, f);
+  const page2: SceneFn = (c, f) => pageTurn(c, f);
 
   /** 자로 곧은 선 — 옆모습 아야가 꼿꼿이 */
   const straight: SceneFn = (c, f) => {
-    base(c, '曲げたくない');
+    base(c);
     const p = easeOut(f.age / 0.9);
     // 자
     c.save();
@@ -289,7 +282,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 커다란 회색 낙서 괴물이 작은 아야 앞에서 쪼그라듦 */
   const monster: SceneFn = (c, f) => {
-    base(c, '怖くもない');
+    base(c);
     const nb = f.age / BEAT;
     const sc = lerp(1, 0.28, clamp((Math.floor(nb) + easeOut((nb % 1) / 0.2)) / 3.5));
     const jit = 6 * kick((nb % 1) * BEAT, 0.08);
@@ -329,7 +322,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 회색 말풍선을 구겨 종이 공으로 → 휴지통 */
   const crumple: SceneFn = (c, f) => {
-    base(c, 'ポイッ');
+    base(c);
     const a = f.age;
     const crush = easeIn(a / 0.35);
     const fly = clamp((a - 0.45) / 0.6);
@@ -413,7 +406,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
   }
 
   const ally: SceneFn = (c, f) => {
-    base(c, '味方');
+    base(c);
     const [hx, hy] = pair(c, f);
     c.fillStyle = '#f3f1ed';
     c.strokeStyle = PEN;
@@ -431,7 +424,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 두 손에 든 하트 하나만 분홍 — 색이 처음 돌아옴 */
   const firstPink: SceneFn = (c, f) => {
-    base(c, '大切に');
+    base(c);
     const [hx, hy] = pair(c, f);
     const s = popIn(f.age / 0.6);
     heart3(c, 'toon', hx, hy - 90 + 8 * Math.sin(f.t * 2), 170 * s, COL.pink, { rotY: 0.4 * Math.sin(f.t * 1.3), rotZ: 0.05 }, PEN);
@@ -443,7 +436,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   /** 공책을 묶은 테이프가 박마다 하나씩 뜯김 */
   const tape: SceneFn = (c, f) => {
-    base(c, '我慢しない');
+    base(c);
     drawAya(c, K, 640, 650, 470, { ...HEART_SMALL }, f.t, { pal: PENCIL });
     heart(c, 640, 250 + 6 * Math.sin(f.t * 3), 18, COL.pink);
     const strips: [number, number, number][] = [

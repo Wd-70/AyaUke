@@ -14,7 +14,6 @@ import {
   bow,
   bubble,
   button,
-  corner,
   easeIn,
   easeOut,
   heart,
@@ -111,7 +110,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
     c.save();
     shake(c, nb >= 0 ? 10 * kick(dt, 0.08) : 0, f.t);
     paper(c, COL.soft, { key: 'gear', color: COL.white, step: 20, k: () => 0.5 });
-    corner(c, F, COL.ink, '05 — VERSE 2B', 'EQUIP');
     c.fillStyle = COL.white;
     c.beginPath();
     c.ellipse(320, 662, 190, 32, 0, 0, TAU);
@@ -216,7 +214,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 가방 장착 — 가방 칸에 소지품이 박마다 */
   const backpack: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'gear', color: COL.white, step: 20, k: () => 0.5 });
-    corner(c, F, COL.ink, '05 — VERSE 2B', 'INVENTORY');
     const gotT = K.chunk(25, 1);
     const n = f.t >= gotT ? Math.min(8, 1 + Math.floor((f.t - gotT) / (BEAT / 1))) : 0;
     // 큰 가방
@@ -268,7 +265,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 앞머리 확대 + 「前髪HP」 — 바람에도 안 무너짐, 「くしでといて」에서 빗질 반짝 */
   const fringe: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'fringe', color: COL.soft, k: (x, y) => 0.2 + 0.5 * clamp(Math.hypot(x - 640, y - 260) / 700) });
-    corner(c, F, COL.ink, '05 — VERSE 2B', '前髪HP');
     const x = 640;
     const ground = 2250;
     const h = 2150;
@@ -349,13 +345,13 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 지도 — 집 핀에서 점선 길이 박마다 늘어남 */
   const map: SceneFn = (c, f) => {
     paper(c, '#fff0f5');
-    corner(c, F, COL.ink, '05 — VERSE 2B', 'MAP');
     // 블록
     c.fillStyle = COL.white;
     for (let by = 0; by < 5; by++) {
       for (let bx = 0; bx < 8; bx++) {
         c.beginPath();
-        c.roundRect(30 + bx * 160 + (by % 2) * 30, 70 + by * 130, 130, 100, 16);
+        // 블록은 줄을 맞춰 깐다 — 줄마다 비켜 두면 세로 길이 곧지 않아 경로가 블록을 가로질렀다(사용자 지적)
+        c.roundRect(30 + bx * 160, 70 + by * 130, 130, 100, 16);
         c.fill();
       }
     }
@@ -363,15 +359,16 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
     c.beginPath();
     c.ellipse(900, 520, 160, 70, 0.2, 0, TAU);
     c.fill();
+    // 길 가운데(세로 175+160k, 가로 185·315·445)만 따라간다
     const path: [number, number][] = [
-      [180, 450],
-      [340, 450],
-      [340, 320],
-      [560, 320],
-      [560, 190],
-      [820, 190],
-      [820, 320],
-      [1080, 320],
+      [175, 445],
+      [335, 445],
+      [335, 315],
+      [495, 315],
+      [495, 185],
+      [815, 185],
+      [815, 315],
+      [1135, 315],
     ];
     const lens = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
     const total = lens.reduce((a, b) => a + b, 0);
@@ -399,20 +396,20 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
     // 집
     c.fillStyle = COL.ink;
     c.beginPath();
-    c.moveTo(130, 450);
-    c.lineTo(180, 400);
-    c.lineTo(230, 450);
+    c.moveTo(125, 395);
+    c.lineTo(175, 345);
+    c.lineTo(225, 395);
     c.fill();
-    c.fillRect(145, 450, 70, 50);
-    heart(c, 180, 475, 12, COL.pink);
+    c.fillRect(140, 395, 70, 50);
+    heart(c, 175, 420, 12, COL.pink);
     // 도착 핀(하트)
     const pinY = 250 + 8 * Math.sin(f.t * 4);
-    heart(c, 1080, pinY, 40, COL.hot, 0, COL.ink, 5);
+    heart(c, 1135, pinY, 40, COL.hot, 0, COL.ink, 5);
     c.strokeStyle = COL.ink;
     c.lineWidth = 5;
     c.beginPath();
-    c.moveTo(1080, pinY + 40);
-    c.lineTo(1080, 320);
+    c.moveTo(1135, pinY + 40);
+    c.lineTo(1135, 315);
     c.stroke();
     // 작은 아야가 길 끝에서 걸음(가는 방향을 본다)
     const ph = (f.age / (2 * BEAT)) * TAU;
@@ -425,7 +422,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 「軽い女？」 회색 말풍선이 앞을 막음 */
   const karui: SceneFn = (c, f) => {
     paper(c, COL.paper, { key: 'karui', color: COL.grayPale, k: (_x, y) => 0.2 + 0.3 * (y / H) });
-    corner(c, F, COL.ink, '05 — VERSE 2B', '？');
     drawAya(c, K, 640, 700, 560, { ...SASSY, head: 0.1 }, f.t, { groove: 0.5 });
     const text = K.lines()[27]?.ja[0]?.text.trim() ?? '';
     const s = popIn(f.age / 0.22) * (1 + 0.02 * Math.sin(f.t * 10));
@@ -440,7 +436,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 옆모습 발차기 → 말풍선이 화면 밖으로 */
   const kickScene: SceneFn = (c, f) => {
     paper(c, COL.pink, { key: 'kick', color: COL.hot, step: 14, k: (x) => 0.1 + 0.5 * clamp(x / W) });
-    corner(c, F, COL.ink, '05 — VERSE 2B', 'KICK!');
     const kt = f.span.start + 0.22;
     const dt = f.t - kt;
     const wind = clamp(f.age / 0.2);
@@ -485,7 +480,6 @@ export function scenesVerse2B(K: Kit): Record<string, SceneFn> {
   /** 무게 게이지 MAX — 저울 바늘이 빙글빙글 */
   const overweight: SceneFn = (c, f) => {
     paper(c, COL.soft, { key: 'gear', color: COL.white, step: 20, k: () => 0.5 });
-    corner(c, F, COL.ink, '05 — VERSE 2B', 'OVER!!');
     // 체중계 위의 아야(통굽·가방)
     const sx = 400;
     c.fillStyle = COL.white;
