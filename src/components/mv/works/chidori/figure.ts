@@ -203,11 +203,6 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     shape(c, [...L.slice(0, N), tipL, tipL, [lerp(L[N][0], end[0], 0.4), end[1] - 0.02], tipM, tipM, [lerp(R[N][0], end[0], 0.4), end[1] - 0.024], tipR, tipR, ...R.slice(0, N).reverse()]);
     dot(c, tieAt(s), 0.02);
   };
-  /** 짧은 뒷머리 — 뒤통수에서 목덜미까지(트윈테일로 다 묶어 올림) */
-  const backShort = () => {
-    const b = (dx: number, dy: number): Pt => [hx + dx * sideK - face * 0.02, hy + dy];
-    shape(c, [b(-0.088, -0.03), b(-0.094, 0.06), b(-0.06, 0.12), b(0, 0.13), b(0.06, 0.12), b(0.094, 0.06), b(0.088, -0.03), b(0, -0.098)]);
-  };
   const tailLines = () => {
     for (const s of [-1, 1]) {
       for (const k of [-0.5, 0.5]) {
@@ -281,9 +276,9 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
 
   const hairBack = () => {
     if (twin) {
+      // 머리를 다 양갈래로 묶어 뒷머리는 없다(목덜미가 보임)
       tail(-1);
       tail(1);
-      backShort();
       return;
     }
     const { pts, seeds } = hairRest();
@@ -332,10 +327,12 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     for (const s of [-1, 1]) {
       if (face > 0.6 && s < 0) continue; // 옆모습이면 앞쪽(오른쪽) 하나만
       const k = s * sideK;
-      const tip: Pt = [hx + k * 0.086, hy + 0.3];
+      // 양갈래일 때는 턱선까지만(방송 화면) — 가슴까지 내리면 묶지 않은 생머리처럼 보인다
+      const L = twin ? 0.5 : 1;
+      const tip: Pt = [hx + k * 0.086, hy + 0.3 * L];
       const rest: Pt[] = [
-        [hx + k * 0.07, hy - 0.01], [hx + k * 0.104, hy + 0.05], [hx + k * 0.102, hy + 0.19], tip, tip,
-        [hx + k * 0.078, hy + 0.2], [hx + k * 0.07, hy + 0.06],
+        [hx + k * 0.07, hy - 0.01], [hx + k * 0.104, hy + 0.05 * L], [hx + k * 0.102, hy + 0.19 * L], tip, tip,
+        [hx + k * 0.078, hy + 0.2 * L], [hx + k * 0.07, hy + 0.06 * L],
       ];
       shape(c, rest.map((p) => bend(p, 0.6, 20 + s)));
     }
