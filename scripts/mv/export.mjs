@@ -11,7 +11,8 @@
  * 작품의 mute 구간(MvWork.mute — 노래 앞 말소리 등)은 소리를 0으로 만든다.
  * 필요한 것: dev 서버(MvStage의 ?export= 모드), D:\cache\ayauke-mv\work\<곡>\source.wav·source.json(fetch_audio.py 결과).
  * 원본 방송 화면은 처음 한 번 다시보기에서 클립 구간만 30fps JPEG로 받아 둔다(work\<곡>\export\footage30, 약 1.5GB —
- * 다 뽑은 뒤 지워도 된다). 결과: D:\cache\ayauke-mv\export\<shareId>[-구간].mp4 (H.264 + AAC 256k).
+ * 다 뽑은 뒤 지워도 된다). 결과(H.264 + AAC 256k): 곡 전체 1080p60은 최종 폴더 D:\cache\ayauke-mv\final\<곡>\<곡>-<shareId>.mp4,
+ * 구간·작은 판(--from/--to, --width·--fps를 바꾼 검수본)은 작업용 D:\cache\ayauke-mv\export\<shareId>[-구간].mp4.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -92,7 +93,11 @@ async function ensureFootage(dir, src) {
   const to = Math.min(Number(o.to ?? duration), duration);
   const frames = Math.round((to - from) * fps);
   const tag = o.from !== undefined || o.to !== undefined ? `-${from}-${to}` : '';
-  const out = o.out ?? path.join('D:/cache/ayauke-mv/export', `${o.id}${tag}.mp4`);
+  // 곡 전체·업로드 규격(1080p60)이면 최종 폴더 final/<곡>/, 구간·작은 판(검수본 등)은 작업용 export/
+  const isFinal = !tag && Number(o.width) === 1920 && fps === 60;
+  const out =
+    o.out ??
+    (isFinal ? path.join('D:/cache/ayauke-mv/final', o.song, `${o.song}-${o.id}.mp4`) : path.join('D:/cache/ayauke-mv/export', `${o.id}${tag}.mp4`));
   fs.mkdirSync(path.dirname(out), { recursive: true });
   // 잘라 낸 소리의 0초 = 클립 시각 from
   const muteFilter = mute

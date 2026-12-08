@@ -100,7 +100,8 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
   `work/<곡>/source.wav`·`source.json`(1단계 `fetch_audio.py` 결과).
 - 원본 방송 화면: 처음 한 번 다시보기에서 클립 구간을 30fps JPEG로 받아 둔다(`work/<곡>/export/footage30`, 3분 반에 약 1.5GB, 다 뽑은 뒤 지워도 됨).
   렌더러에는 `<video>` 대신 그 순간의 프레임을 넘긴다 — 실시간 재생보다 정확히 맞는다.
-- 속도: 초당 약 19장(1080p60) — 3분 반 곡이 11분 남짓. 결과 `D:/cache/ayauke-mv/export/<shareId>.mp4`.
+- 속도: 초당 약 19장(1080p60) — 3분 반 곡이 11분 남짓. 결과는 **최종 폴더** `D:/cache/ayauke-mv/final/<곡>/<곡>-<shareId>.mp4`(썸네일도 같은 폴더).
+  `export/`는 작업용(구간 시험·검수본) — 다 쓴 뒤 지워도 된다. 내보내는 동안 작품 코드를 고치지 않는다(dev 서버가 다시 읽혀 글꼴 등이 흔들릴 수 있다 — 고쳤으면 처음부터 다시).
 - 소리는 클립 원본 그대로(음량 보정 없음). 유튜브는 −14 LUFS로 맞춰 재생하므로 따로 키우지 않는다.
 
 ### 썸네일 (`thumb.mjs` + `cutout.py`)
@@ -114,7 +115,7 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
    `--grab`의 초는 그 작업 폴더 `source.json` 기준(= 클립 시각)이다 — offset이 있는 클립은 MV 시각과 다르다.
 2. `node scripts/mv/thumb.mjs <shareId> --song <곡> --grab <MV 초>` → 다시보기에서 그 앞뒤 1.2초를 무손실 PNG 12장(`work/<곡>/thumb/grab_XX.png`).
 3. `python scripts/mv/cutout.py <고른 png> D:/cache/ayauke-mv/work/<곡>/thumb/portrait.png` (rembg isnet-anime) → `_prev.jpg`로 가장자리 확인.
-4. `node scripts/mv/thumb.mjs <shareId> --song <곡>` → `export/<shareId>-thumb.jpg`(1280×720, 유튜브용) + `-thumb-1080.png`.
+4. `node scripts/mv/thumb.mjs <shareId> --song <곡>` → `final/<곡>/<곡>-<shareId>-thumb.jpg`(1280×720, 유튜브용) + `-thumb-1080.png`.
 5. 320×180으로 줄여서도 본다 — 제목 글자와 얼굴이 읽혀야 한다. 오른쪽 아래는 영상 길이 표시가 덮으니 글자를 두지 않는다.
 - 라이브2D 원본 프레임은 위가 잘려 있으므로 머리 위쪽 잘린 선이 화면 안에 들어오지 않게 둔다(odo `thumb.ts`의 `dy ≤ 0`).
 - 아바타를 얼굴이 화면을 채울 만큼 확대한 방송은 `cutout.py`가 얼굴과 배경을 못 가른다(片っぽ 8/13). 그때는 배경을 지우지 않고

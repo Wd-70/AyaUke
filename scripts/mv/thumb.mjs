@@ -8,7 +8,7 @@
  *      (MV 기준 초. work/<곡>/thumb/grab_XX.png 12장, 0.1초 간격)
  *   2) 배경 지우기: python scripts/mv/cutout.py <grab png> D:/cache/ayauke-mv/work/<곡>/thumb/portrait.png
  *   3) 그리기: node scripts/mv/thumb.mjs <shareId> --song odo [--portrait 파일] [--base http://localhost:3001]
- * 결과: D:/cache/ayauke-mv/export/<shareId>-thumb.jpg (1280×720, 유튜브 권장·2MB 이하) + -thumb-1080.png(원본 크기)
+ * 결과: D:/cache/ayauke-mv/final/<곡>/<곡>-<shareId>-thumb.jpg (1280×720, 유튜브 권장·2MB 이하) + -thumb-1080.png(원본 크기) — 영상과 같은 최종 폴더
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -79,10 +79,11 @@ async function grab(src, at, dir) {
   await browser.close();
   if (!png) throw new Error('이 작품에는 thumbnail()이 없다');
 
-  const outDir = 'D:/cache/ayauke-mv/export';
+  // 최종 폴더 — 영상(export.mjs)과 같은 곳
+  const outDir = path.join('D:/cache/ayauke-mv/final', o.song);
   fs.mkdirSync(outDir, { recursive: true });
-  const big = path.join(outDir, `${o.id}-thumb-1080.png`);
-  const out = o.out ?? path.join(outDir, `${o.id}-thumb.jpg`);
+  const big = path.join(outDir, `${o.song}-${o.id}-thumb-1080.png`);
+  const out = o.out ?? path.join(outDir, `${o.song}-${o.id}-thumb.jpg`);
   fs.writeFileSync(big, Buffer.from(png.split(',')[1], 'base64'));
   const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', big, '-vf', 'scale=1280:720:flags=lanczos', '-q:v', '2', out], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('ffmpeg 실패');
