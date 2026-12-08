@@ -156,13 +156,14 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   // 묶은 자리(관자놀이 위)에서 바깥으로 한 번 부풀었다가 아래로 늘어지는 굵은 다발. 가운데 선을 따라 폭을 주고, 끝은 두세 갈래로 갈라진다.
   // 바람은 끝으로 갈수록 크게, 흔들림(swing)은 묶은 자리를 축으로 돌린다 — 박마다 통통 튀는 2차 움직임은 부르는 쪽이 swing으로 준다.
   const tailLen = Math.max(0.3, hairLen + 0.02);
-  // 묶은 자리는 머리 위쪽 옆(관자놀이보다 높게) — 얼굴 옆에 붙어 곧게 떨어지면 긴 생머리로 읽힌다(시안 1차)
-  const tieAt = (s: number): Pt => [hx + s * 0.084 * sideK - face * 0.02, hy - 0.07];
+  // 묶은 자리는 머리 옆 이마 높이(방송 화면 기준). 정수리까지 올리면 과해 보이고(시안 2차),
+  // 얼굴 옆에 붙어 곧게 떨어지면 긴 생머리로 읽힌다(시안 1차) — 묶은 자리 바로 아래만 살짝 바깥으로 띄운다
+  const tieAt = (s: number): Pt => [hx + s * 0.09 * sideK - face * 0.02, hy - 0.035];
   const tailMid = (s: number, u: number): Pt => {
     const T = tieAt(s);
     // 묶은 자리에서 위·바깥으로 한 번 솟았다가(고리) 얼굴에서 떨어져 바깥으로 크게 부풀고, 아래에서 살짝 안으로 모인다
-    const out = 0.03 + 0.088 * Math.sin(Math.min(1, u / 0.32) * (Math.PI / 2)) - 0.034 * clamp((u - 0.5) / 0.5);
-    const lift = 0.04 * Math.sin(Math.PI * clamp(u / 0.22));
+    const out = 0.018 + 0.05 * Math.sin(Math.min(1, u / 0.3) * (Math.PI / 2)) - 0.012 * clamp((u - 0.5) / 0.5);
+    const lift = 0.016 * Math.sin(Math.PI * clamp(u / 0.2));
     const curl = 0.02 * u * Math.sin(u * 11 + s * 1.3 + t * 2.1); // 물결 진 굵은 웨이브(끝으로 갈수록 크게)
     const p: Pt = [T[0] + s * (out * sideK + curl) - pose.lean * 0.2 * u, T[1] + u * tailLen - lift];
     const a =
@@ -175,7 +176,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   };
   // 묶은 자리는 잘록하게, 바로 아래에서 통통하게 부풀고 끝으로 가늘어진다(가장자리가 물결져 웨이브가 보이게)
   const tailW = (u: number) =>
-    (u < 0.2 ? lerp(0.014, 0.056, Math.sin((u / 0.2) * (Math.PI / 2))) : u < 0.7 ? lerp(0.056, 0.046, (u - 0.2) / 0.5) : lerp(0.046, 0.01, (u - 0.7) / 0.3)) *
+    (u < 0.18 ? lerp(0.012, 0.038, Math.sin((u / 0.18) * (Math.PI / 2))) : u < 0.7 ? lerp(0.038, 0.034, (u - 0.18) / 0.52) : lerp(0.034, 0.008, (u - 0.7) / 0.3)) *
     (1 + 0.12 * Math.sin(u * 22));
   const tail = (s: number) => {
     const N = 16;
@@ -200,7 +201,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     const tipR: Pt = [lerp(R[N - 1][0], end[0], 0.5) + 0.004, end[1] - 0.01];
     const tipM: Pt = [end[0] + (end[0] - pre[0]) * 0.6, end[1] + 0.02];
     shape(c, [...L.slice(0, N), tipL, tipL, [lerp(L[N][0], end[0], 0.4), end[1] - 0.02], tipM, tipM, [lerp(R[N][0], end[0], 0.4), end[1] - 0.024], tipR, tipR, ...R.slice(0, N).reverse()]);
-    dot(c, tieAt(s), 0.026);
+    dot(c, tieAt(s), 0.02);
   };
   /** 짧은 뒷머리 — 뒤통수에서 목덜미까지(트윈테일로 다 묶어 올림) */
   const backShort = () => {
@@ -228,13 +229,13 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
       const T = tieAt(s);
       // 고리 — 둥근 삼각 두 개(가위처럼 보이지 않게 끈보다 고리를 크게)
       const loop = (dx: number) =>
-        shape(c, [T, [T[0] + dx, T[1] - 0.03], [T[0] + dx * 1.2, T[1] + 0.012], [T[0] + dx * 0.4, T[1] + 0.008]], true);
-      loop(-0.038);
-      loop(0.038);
+        shape(c, [T, [T[0] + dx, T[1] - 0.024], [T[0] + dx * 1.2, T[1] + 0.01], [T[0] + dx * 0.4, T[1] + 0.006]], true);
+      loop(-0.03);
+      loop(0.03);
       const fl2 = 0.004 * Math.sin(t * 4 + s);
-      cap(c, T, [T[0] - 0.012 + wind * 0.02, T[1] + 0.032 + fl2], 0.007, 0.006);
-      cap(c, T, [T[0] + 0.014 + wind * 0.02, T[1] + 0.03 - fl2], 0.007, 0.006);
-      dot(c, T, 0.012);
+      cap(c, T, [T[0] - 0.01 + wind * 0.03, T[1] + 0.05 + fl2], 0.005, 0.004);
+      cap(c, T, [T[0] + 0.012 + wind * 0.03, T[1] + 0.046 - fl2], 0.005, 0.004);
+      dot(c, T, 0.01);
     }
   };
   /** 검은 베레모 — 정수리에 비스듬히(보는 쪽 왼쪽이 내려옴), 꼭지 하나 */
