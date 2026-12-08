@@ -63,47 +63,21 @@ def measure(x: np.ndarray, sr: int, a: int, b: int) -> dict:
     }
 
 
-def level(x: np.ndarray, sr: int, a: int, b: int, amount: float, max_boost: float) -> tuple[np.ndarray, dict]:
-    """조용한 부분만 천천히 끌어올리는 업워드 레벨러 — 큰 후렴은 그대로, 음의 순간 강약(어택)은 건드리지 않는다.
-    3초 창의 단기 라우드니스가 곡의 큰 부분(상위 10%)보다 작은 만큼 amount배를 올린다(최대 max_boost dB, 무음은 올리지 않음).
-    올림 곡선은 1초 앞을 내다봐 큰 소리 직전에 미리 내려오고(최솟값 필터), 0.6초로 부드럽게 이어 '펌핑'이 들리지 않게 한다."""
-    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+def parallel(x: np.ndarray, sr: int, a: int, b: int, mix_db: float, depth_db: float = 14.0, ratio: float = 6.0) -> tuple[np.ndarray, dict]:
+    """병렬 압축 — 원본은 그대로 두고, 강하게 누른 복사본을 원본 밑에 mix_db만큼 섞는다. 곡 전체에 같은 설정.
+    큰 부분에서는 복사본이 원본보다 훨씬 작아 거의 안 바뀌고, 작은 부분에서는 복사본이 상대적으로 커서 작은 소리가 올라온다.
+    빠른 압축(어택 3ms·릴리스 120ms)이라 볼륨이 움직이는 느낌이 아니라 소리가 촘촘해지는 쪽으로 들린다.
+    (3초 단위로 볼륨을 올렸다 내리던 레벨러는 '실시간으로 볼륨을 조정하는 느낌'이라 뺐다 — 2026-12-08 사용자)"""
+    from pedalboard import Compressor
 
     meter = pyln.Meter(sr)
-    hop = sr // 2
-    win = sr * 3
-    centers, st = [], []
-    for s in range(0, len(x) - win, hop):
-        blk = x[s : s + win]
-        v = meter.integrated_loudness(blk) if np.max(np.abs(blk)) > 1e-4 else -120.0
-        centers.append((s + win / 2) / sr)
-        st.append(v if np.isfinite(v) else -120.0)
-    st = np.array(st)
-    centers = np.array(centers)
-    inside = (centers >= a / sr) & (centers <= b / sr) & (st > -45)
-    ref = float(np.percentile(st[inside], 90))
-    boost = np.where(st > -45, np.clip((ref - st) * amount, 0, max_boost), 0.0)
-    # 100Hz 곡선으로: 1초 앞을 내다본 최솟값 → 0.6초 평균
-    t100 = np.arange(0, len(x) / sr, 0.01)
-    g = np.interp(t100, centers, boost)
-    g = minimum_filter1d(g, size=100, origin=-49)
-    g = uniform_filter1d(g, size=60)
-    gain = 10 ** (np.interp(np.arange(len(x)) / sr, t100, g) / 20)
-    y = (x * gain[:, None]).astype(np.float32)
-    # 가장 많이 올린 자리 셋(20초 넘게 떨어진) + 가장 큰 자리 — 비교 듣기 바로가기용
-    order = np.argsort(-boost)
-    quiet = []
-    for i in order:
-        if not inside[i] or boost[i] < 1:
-            continue
-        if all(abs(centers[i] - q) > 20 for q in quiet):
-            quiet.append(float(centers[i]))
-        if len(quiet) == 3:
-            break
-    loud = float(centers[inside][np.argmax(st[inside])])
-    return y, {"amount": amount, "max_boost_db": max_boost, "ref_lufs": round(ref, 1), "max_applied_db": round(float(g.max()), 2),
-               "quiet_spots_src_s": [round(q, 1) for q in sorted(quiet)], "loud_spot_src_s": round(loud, 1)}
-
+    lufs = meter.integrated_loudness(x[a:b])
+    thr = lufs - depth_db
+    c = Pedalboard([Compressor(threshold_db=thr, ratio=ratio, attack_ms=3.0, release_ms=120.0)])(x.T.astype(np.float32), sr).T
+    lc = meter.integrated_loudness(c[a:b])
+    c = c * 10 ** ((lufs - lc) / 20)  # 복사본을 원본과 같은 크기로 맞춘 뒤 mix_db만큼 낮춰 섞는다
+    y = (x + c * 10 ** (mix_db / 20)).astype(np.float32)
+    return y, {"mix_db": mix_db, "threshold_db": round(thr, 1), "ratio": ratio, "attack_ms": 3.0, "release_ms": 120.0}
 
 def master(x: np.ndarray, sr: int, lufs_now: float, target: float, ceiling: float, hpf: float) -> tuple[np.ndarray, dict]:
     chain = Pedalboard([HighpassFilter(cutoff_frequency_hz=hpf), Gain(gain_db=target - lufs_now)])
@@ -147,8 +121,7 @@ def main():
     # 50Hz로 두니 63Hz(반주 킥 몸통)까지 2dB 깎였다 — 35Hz면 그 아래 웅웅거림만 걷힌다
     p.add_argument("--hpf", type=float, default=35.0)
     p.add_argument("--preview", default=None, help="MV 시각 시작,길이 (예: 44,30)")
-    p.add_argument("--level", type=float, default=0.0, help="조용한 부분 끌어올리기 세기 0~1(0 = 안 함). 곡의 표현을 바꾸므로 곡마다 들어 보고 정한다")
-    p.add_argument("--level-max", type=float, default=6.0, help="끌어올리는 최대 dB")
+    p.add_argument("--parallel", type=float, default=None, help="병렬 압축 복사본을 섞는 양(dB, 예: -8 약 · -4 중). 없으면 안 함 — 곡의 표현이 바뀌므로 곡마다 들어 보고 정한다")
     p.add_argument("--out", default=None, help="결과 wav(기본 work/<곡>/mastered.wav)")
     o = p.parse_args()
 
@@ -163,15 +136,15 @@ def main():
 
     before = measure(x, sr, a, b)
     lv = None
-    if o.level > 0:
-        x, lv = level(x, sr, a, b, o.level, o.level_max)
+    if o.parallel is not None:
+        x, lv = parallel(x, sr, a, b, o.parallel)
         x_l = measure(x, sr, a, b)
         before_lufs = x_l["lufs"]
     else:
         before_lufs = before["lufs"]
     y, steps = master(x, sr, before_lufs, o.target, o.ceiling, o.hpf)
     if lv:
-        steps["level"] = lv
+        steps["parallel"] = lv
     after = measure(y, sr, a, b)
     # 리미터가 걸려 크기가 조금 줄었으면 한 번 더 맞춘다(리미터는 다시 걸지 않을 만큼만)
     if abs(after["lufs"] - o.target) > 0.3:
