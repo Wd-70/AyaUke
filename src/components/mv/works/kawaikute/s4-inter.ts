@@ -24,7 +24,7 @@ import {
 } from './kit';
 
 const S = 6; // 도트 한 칸
-const RUN_A = [
+export const RUN_A = [
   '...bbbbbb...',
   '..bbbbbbbb..',
   '..hhhhhhhh..',
@@ -48,7 +48,7 @@ const BUBBLE = ['.gggggggggg.', 'gggggggggggg', 'ggwggwggwggg', 'gggggggggggg', 
 const PHEART = ['.kk.kk.', 'kppkppk', 'kpwpppk', 'kpppppk', '.kpppk.', '..kpk..', '...k...'];
 const COIN = ['.yyy.', 'yyoyy', 'yyoyy', 'yyoyy', '.yyy.'];
 const CLOUD = ['..wwww....', '.wwwwwww..', 'wwwwwwwwww', '.wwwwwwww.'];
-const PAL_AYA = { b: COL.ink, h: '#c4aef4', s: '#ffe7de', w: '#fbfaf6', y: COL.yellow, l: '#9b80d8' };
+export const PAL_AYA = { b: COL.ink, h: '#c4aef4', s: '#ffe7de', w: '#fbfaf6', y: COL.yellow, l: '#9b80d8' };
 const PAL_PINK = { b: COL.hot, h: COL.pink, s: '#ffd0e0', w: COL.soft, y: COL.hot, l: COL.hot };
 const PAL_UI = { g: COL.gray, w: COL.white, k: COL.ink, p: COL.pink, y: COL.yellow, o: '#e0a92a' };
 

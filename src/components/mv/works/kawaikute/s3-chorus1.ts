@@ -322,6 +322,45 @@ export function hexChart(c: Ctx, K: Kit, f: SceneFrame, cx: number, cy: number, 
     c.textAlign = 'left';
   }
 
+  /** 「ごめん」 도장 쾅 — n번째(1~), 앞의 도장은 그대로 남는다 */
+export function stampsScene(c: Ctx, K: Kit, f: SceneFrame, n: number, at: number) {
+  const F = K.fonts;
+    paper(c, COL.pink, { key: `stamps${n}`, color: COL.hot, step: 14, k: (x, y) => 0.1 + 0.35 * (((x + y) / 140) % 2 < 1 ? 1 : 0.3) });
+    corner(c, F, COL.ink, '03 — CHORUS', `ごめん × ${n}`);
+    const spots: [number, number, number, number][] = [
+      [470, 300, -0.12, 120],
+      [820, 400, 0.14, 120],
+      [600, 520, -0.05, 100],
+    ];
+    for (let i = 0; i < n; i++) {
+      const [x, y, r, s] = spots[i];
+      if (i < n - 1) stamp(c, F, x, y, s, r, 'ごめん', COL.ink, COL.pink, i * 11 + 5);
+      else {
+        const dt = f.t - at;
+        c.save();
+        const sh = kick(dt, 0.1) * 8;
+        c.translate(Math.sin(f.t * 80) * sh, 0);
+        stampHit(c, F, dt, x, y, s, r, 'ごめん', COL.ink, COL.pink, i * 11 + 5);
+        c.restore();
+        // 잉크 튐
+        if (dt > 0) {
+          for (let k = 0; k < 7; k++) {
+            const a = hash(k * 7 + n) * TAU;
+            const d = 190 + 60 * hash(k * 3 + n) + 40 * easeOut(dt / 0.3);
+            c.fillStyle = COL.ink;
+            c.globalAlpha = 1 - clamp((dt - 0.4) / 0.6);
+            c.beginPath();
+            c.arc(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d * 0.6, 4 + 6 * hash(k), 0, TAU);
+            c.fill();
+            c.globalAlpha = 1;
+          }
+        }
+      }
+    }
+    heart(c, 1120, 170 + 10 * Math.sin(f.t * 3), 34, COL.white, 0.2, COL.ink, 4);
+    heart(c, 170, 560 + 10 * Math.sin(f.t * 3 + 1), 26, COL.white, -0.2, COL.ink, 4);
+  }
+
 export function scenesChorus1(K: Kit): Record<string, SceneFn> {
   const F = K.fonts;
 
@@ -418,45 +457,8 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     }
   };
 
-  /** 「ごめん」 도장 쾅 — n번째(1~), 앞의 도장은 그대로 남는다 */
-  function stamps(c: Ctx, f: SceneFrame, n: number, at: number) {
-    paper(c, COL.pink, { key: `stamps${n}`, color: COL.hot, step: 14, k: (x, y) => 0.1 + 0.35 * (((x + y) / 140) % 2 < 1 ? 1 : 0.3) });
-    corner(c, F, COL.ink, '03 — CHORUS', `ごめん × ${n}`);
-    const spots: [number, number, number, number][] = [
-      [470, 300, -0.12, 120],
-      [820, 400, 0.14, 120],
-      [600, 520, -0.05, 100],
-    ];
-    for (let i = 0; i < n; i++) {
-      const [x, y, r, s] = spots[i];
-      if (i < n - 1) stamp(c, F, x, y, s, r, 'ごめん', COL.ink, COL.pink, i * 11 + 5);
-      else {
-        const dt = f.t - at;
-        c.save();
-        const sh = kick(dt, 0.1) * 8;
-        c.translate(Math.sin(f.t * 80) * sh, 0);
-        stampHit(c, F, dt, x, y, s, r, 'ごめん', COL.ink, COL.pink, i * 11 + 5);
-        c.restore();
-        // 잉크 튐
-        if (dt > 0) {
-          for (let k = 0; k < 7; k++) {
-            const a = hash(k * 7 + n) * TAU;
-            const d = 190 + 60 * hash(k * 3 + n) + 40 * easeOut(dt / 0.3);
-            c.fillStyle = COL.ink;
-            c.globalAlpha = 1 - clamp((dt - 0.4) / 0.6);
-            c.beginPath();
-            c.arc(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d * 0.6, 4 + 6 * hash(k), 0, TAU);
-            c.fill();
-            c.globalAlpha = 1;
-          }
-        }
-      }
-    }
-    heart(c, 1120, 170 + 10 * Math.sin(f.t * 3), 34, COL.white, 0.2, COL.ink, 4);
-    heart(c, 170, 560 + 10 * Math.sin(f.t * 3 + 1), 26, COL.white, -0.2, COL.ink, 4);
-  }
-  const stamp1: SceneFn = (c, f) => stamps(c, f, 1, K.chunk(12, 1));
-  const stamp2: SceneFn = (c, f) => stamps(c, f, 2, K.chunk(14, 1));
+  const stamp1: SceneFn = (c, f) => stampsScene(c, K, f, 1, K.chunk(12, 1));
+  const stamp2: SceneFn = (c, f) => stampsScene(c, K, f, 2, K.chunk(14, 1));
 
   /** 후렴 춤(비스듬) — 손 키스에서 3D 하트가 날아가고, 「あざとさ」 게이지가 ご・め・ん 한 칸씩 */
   const azatoi: SceneFn = (c, f) => {
