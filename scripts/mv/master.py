@@ -2,11 +2,11 @@
 
 원칙(2026-12-08 사용자와 정함): 아야 님 노래의 색은 그대로 — 원곡에 맞추는 기준곡 마스터링(Matchering)은 쓰지 않는다.
   1) 측정: 통합 라우드니스(BS.1770, pyloudnorm), 트루 피크(4배 오버샘플), 클리핑, 좌우 상관, 대역별 크기, 모노 합침 손실
-  2) 처리(Pedalboard): 저역 웅웅거림 걷기(하이패스) → 목표 크기로 게인 → 트루 피크가 천장을 넘을 때만 4배 오버샘플 리미터
+  2) 처리(Pedalboard): 저역 웅웅거림 걷기(하이패스) → 목표 크기(−13 LUFS)로 게인 → 트루 피크가 천장을 넘을 때만 4배 오버샘플 리미터
   3) 점검: 목표 ±0.5 LU, 트루 피크 ≤ 천장, 클리핑 없음, 모노 합침에서 6dB 넘게 빠지는 대역 없음(mastering-engineer 스킬의 점검 목록에서 가져옴)
   4) 미리 듣기: 같은 구간을 AAC 128k로 — 처리 전 / 처리 전을 유튜브처럼 목표 크기로 맞춘 것 / 처리 후
 
-사용: python scripts/mv/master.py --song kawaikute [--target -14] [--ceiling -1.0] [--hpf 35] [--preview 44,30]
+사용: python scripts/mv/master.py --song kawaikute [--target -13] [--ceiling -1.0] [--hpf 35] [--preview 44,30]
       (--preview는 MV 시각 시작,길이 — 클립 시각 = MV 시각인 기준 클립 기준)
 결과: D:/cache/ayauke-mv/work/<곡>/mastered.wav · master-report.json · master-preview/*.m4a
 """
@@ -86,7 +86,8 @@ def aac(src: Path, out: Path, start: float, dur: float, gain_db: float = 0.0):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--song", required=True)
-    p.add_argument("--target", type=float, default=-14.0)
+    # −13: 유튜브(약 −14 기준)가 늘 1dB쯤 줄여 트는 쪽 — −14로 딱 맞추면 유튜브 측정이 조금 작게 잡을 때 다른 영상보다 작게 들린다
+    p.add_argument("--target", type=float, default=-13.0)
     p.add_argument("--ceiling", type=float, default=-1.0)
     # 50Hz로 두니 63Hz(반주 킥 몸통)까지 2dB 깎였다 — 35Hz면 그 아래 웅웅거림만 걷힌다
     p.add_argument("--hpf", type=float, default=35.0)
