@@ -102,7 +102,13 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
   렌더러에는 `<video>` 대신 그 순간의 프레임을 넘긴다 — 실시간 재생보다 정확히 맞는다.
 - 속도: 초당 약 19장(1080p60) — 3분 반 곡이 11분 남짓. 결과는 **최종 폴더** `D:/cache/ayauke-mv/final/<곡>/<곡>-<shareId>.mp4`(썸네일도 같은 폴더).
   `export/`는 작업용(구간 시험·검수본) — 다 쓴 뒤 지워도 된다. 내보내는 동안 작품 코드를 고치지 않는다(dev 서버가 다시 읽혀 글꼴 등이 흔들릴 수 있다 — 고쳤으면 처음부터 다시).
-- 소리는 클립 원본 그대로(음량 보정 없음). 유튜브는 −14 LUFS로 맞춰 재생하므로 따로 키우지 않는다.
+- **소리 마스터링**(2026-12-08): 내보내기 전에 `D:/cache/ayauke-mv/venv/Scripts/python.exe -I scripts/mv/master.py --song <곡> --preview <MV초>,30`
+  → `work/<곡>/mastered.wav`가 생기면 export.mjs가 그것을 쓴다(`--raw-audio`면 원본). 아야 님 소리의 색은 그대로 두는 아주 가벼운 처리만:
+  35Hz 아래 웅웅거림 걷기 → −14 LUFS로 게인 → 트루 피크가 −1 dBTP를 넘을 때만 4배 오버샘플 리미터. (Pedalboard·pyloudnorm, 작업 venv에 설치)
+  - 왜: 방송 소리는 이미 −10 LUFS로 눌려 있고 트루 피크가 0dB를 넘는다(귀여워서 미안해 +0.99) — AAC로 넣으면 큰 소리에서 찢어질 수 있다. 유튜브는 어차피 −14로 줄여 튼다.
+  - 점검(`master-report.json`, mastering-engineer 스킬의 목록에서 가져옴): 목표 ±0.5 LU, 트루 피크 ≤ −1, 클리핑 0, 모노 합침에서 6dB 넘게 빠지는 대역 없음, 좌우 상관 > 0.
+  - 미리 듣기(`master-preview/`): 처리 전 / 처리 전을 유튜브처럼 −14로 맞춘 것 / 처리 후 — AAC 128k.
+  - 하지 않는 것: 원곡을 기준으로 맞추는 Matchering(아야 님 음색이 원곡 보컬 쪽으로 당겨진다), 강한 EQ·컴프레서. 저역 차단을 50Hz로 두니 반주 킥(63Hz)까지 2dB 깎여 35Hz로 내렸다.
 
 ### 썸네일 (`thumb.mjs` + `cutout.py`)
 

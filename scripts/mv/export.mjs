@@ -70,7 +70,10 @@ async function ensureFootage(dir, src) {
   const width = Number(o.width);
   const work = path.join('D:/cache/ayauke-mv/work', o.song);
   const src = JSON.parse(fs.readFileSync(path.join(work, 'source.json'), 'utf8'));
-  const audio = path.join(work, 'source.wav');
+  // 마스터링한 소리(master.py → mastered.wav)가 있으면 그것을 쓴다 — 같은 시간축. --raw-audio면 원본 그대로
+  const mastered = path.join(work, 'mastered.wav');
+  const audio = !o['raw-audio'] && fs.existsSync(mastered) ? mastered : path.join(work, 'source.wav');
+  console.log(`소리: ${path.basename(audio)}`);
   const footDir = path.join(work, 'export', `footage${FOOTAGE_FPS}`);
   if (!o['no-footage']) await ensureFootage(footDir, src);
 
