@@ -134,7 +134,7 @@ export function drawAya(c: Ctx, K: Kit, x: number, ground: number, h: number, po
 }
 
 /** 그 자세에서 관절의 화면 위치 — drawAya와 같은 그루브 */
-export function jointAt(K: Kit, x: number, ground: number, h: number, pose: Pose, t: number, which: 'lhand' | 'rhand' | 'head' | 'neck' | 'hip', o: AyaDraw = {}): Pt {
+export function jointAt(K: Kit, x: number, ground: number, h: number, pose: Pose, t: number, which: 'lhand' | 'rhand' | 'head' | 'neck' | 'hip' | 'lf' | 'rf' | 'lt' | 'rt', o: AyaDraw = {}): Pt {
   const g = o.groove ?? 1;
   const j = joints(g > 0 ? groove(pose, t, K.phase(), g) : pose, true);
   const p = j[which];
