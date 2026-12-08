@@ -121,7 +121,8 @@ def main():
     # 50Hz로 두니 63Hz(반주 킥 몸통)까지 2dB 깎였다 — 35Hz면 그 아래 웅웅거림만 걷힌다
     p.add_argument("--hpf", type=float, default=35.0)
     p.add_argument("--preview", default=None, help="MV 시각 시작,길이 (예: 44,30)")
-    p.add_argument("--parallel", type=float, default=None, help="병렬 압축 복사본을 섞는 양(dB, 예: -8 약 · -4 중). 없으면 안 함 — 곡의 표현이 바뀌므로 곡마다 들어 보고 정한다")
+    # 기본 B(−12dB) — 2026-12-09 사용자가 비교해 듣고 여섯 곡 모두 B로 정함(C −5는 과한 부분이 있었다). 끄려면 --parallel off
+    p.add_argument("--parallel", default="-12", help="병렬 압축 복사본을 섞는 양(dB). off = 안 함")
     p.add_argument("--out", default=None, help="결과 wav(기본 work/<곡>/mastered.wav)")
     o = p.parse_args()
 
@@ -136,8 +137,8 @@ def main():
 
     before = measure(x, sr, a, b)
     lv = None
-    if o.parallel is not None:
-        x, lv = parallel(x, sr, a, b, o.parallel)
+    if str(o.parallel).lower() != "off":
+        x, lv = parallel(x, sr, a, b, float(o.parallel))
         x_l = measure(x, sr, a, b)
         before_lufs = x_l["lufs"]
     else:
