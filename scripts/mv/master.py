@@ -2,7 +2,7 @@
 
 원칙(2026-12-08 사용자와 정함): 아야 님 노래의 색은 그대로 — 원곡에 맞추는 기준곡 마스터링(Matchering)은 쓰지 않는다.
   1) 측정: 통합 라우드니스(BS.1770, pyloudnorm), 트루 피크(4배 오버샘플), 클리핑, 좌우 상관, 대역별 크기, 모노 합침 손실
-  2) 처리(Pedalboard): 저역 웅웅거림 걷기(하이패스) → 목표 크기(−13 LUFS)로 게인 → 트루 피크가 천장을 넘을 때만 4배 오버샘플 리미터
+  2) 처리(Pedalboard): 저역 웅웅거림 걷기(하이패스) → 목표 크기(−13 LUFS)로 게인 → 트루 피크가 천장을 넘을 때만 4배 오버샘플 리미터(직접 만든 것 — tp_limit)
   3) 점검: 목표 ±0.5 LU, 트루 피크 ≤ 천장, 클리핑 없음, 모노 합침에서 6dB 넘게 빠지는 대역 없음(mastering-engineer 스킬의 점검 목록에서 가져옴)
   4) 미리 듣기: 같은 구간을 AAC 128k로 — 처리 전 / 처리 전을 유튜브처럼 목표 크기로 맞춘 것 / 처리 후
 
@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
-from pedalboard import Gain, HighpassFilter, Limiter, Pedalboard
+from pedalboard import Gain, HighpassFilter, Pedalboard
 from scipy.signal import resample_poly
 
 WORK = Path("D:/cache/ayauke-mv/work")
@@ -63,19 +63,74 @@ def measure(x: np.ndarray, sr: int, a: int, b: int) -> dict:
     }
 
 
+def level(x: np.ndarray, sr: int, a: int, b: int, amount: float, max_boost: float) -> tuple[np.ndarray, dict]:
+    """조용한 부분만 천천히 끌어올리는 업워드 레벨러 — 큰 후렴은 그대로, 음의 순간 강약(어택)은 건드리지 않는다.
+    3초 창의 단기 라우드니스가 곡의 큰 부분(상위 10%)보다 작은 만큼 amount배를 올린다(최대 max_boost dB, 무음은 올리지 않음).
+    올림 곡선은 1초 앞을 내다봐 큰 소리 직전에 미리 내려오고(최솟값 필터), 0.6초로 부드럽게 이어 '펌핑'이 들리지 않게 한다."""
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+
+    meter = pyln.Meter(sr)
+    hop = sr // 2
+    win = sr * 3
+    centers, st = [], []
+    for s in range(0, len(x) - win, hop):
+        blk = x[s : s + win]
+        v = meter.integrated_loudness(blk) if np.max(np.abs(blk)) > 1e-4 else -120.0
+        centers.append((s + win / 2) / sr)
+        st.append(v if np.isfinite(v) else -120.0)
+    st = np.array(st)
+    centers = np.array(centers)
+    inside = (centers >= a / sr) & (centers <= b / sr) & (st > -45)
+    ref = float(np.percentile(st[inside], 90))
+    boost = np.where(st > -45, np.clip((ref - st) * amount, 0, max_boost), 0.0)
+    # 100Hz 곡선으로: 1초 앞을 내다본 최솟값 → 0.6초 평균
+    t100 = np.arange(0, len(x) / sr, 0.01)
+    g = np.interp(t100, centers, boost)
+    g = minimum_filter1d(g, size=100, origin=-49)
+    g = uniform_filter1d(g, size=60)
+    gain = 10 ** (np.interp(np.arange(len(x)) / sr, t100, g) / 20)
+    y = (x * gain[:, None]).astype(np.float32)
+    # 가장 많이 올린 자리 셋(20초 넘게 떨어진) + 가장 큰 자리 — 비교 듣기 바로가기용
+    order = np.argsort(-boost)
+    quiet = []
+    for i in order:
+        if not inside[i] or boost[i] < 1:
+            continue
+        if all(abs(centers[i] - q) > 20 for q in quiet):
+            quiet.append(float(centers[i]))
+        if len(quiet) == 3:
+            break
+    loud = float(centers[inside][np.argmax(st[inside])])
+    return y, {"amount": amount, "max_boost_db": max_boost, "ref_lufs": round(ref, 1), "max_applied_db": round(float(g.max()), 2),
+               "quiet_spots_src_s": [round(q, 1) for q in sorted(quiet)], "loud_spot_src_s": round(loud, 1)}
+
+
 def master(x: np.ndarray, sr: int, lufs_now: float, target: float, ceiling: float, hpf: float) -> tuple[np.ndarray, dict]:
     chain = Pedalboard([HighpassFilter(cutoff_frequency_hz=hpf), Gain(gain_db=target - lufs_now)])
     y = chain(x.T.astype(np.float32), sr).T
     steps = {"hpf_hz": hpf, "gain_db": round(target - lufs_now, 2), "limiter": None}
     tp = true_peak_db(y)
     if tp > ceiling:
-        # 4배 오버샘플에서 리미터 — 샘플 사이 넘침(트루 피크)까지 잡는다. 천장보다 0.3dB 아래로 걸어 여유를 둔다
-        up = resample_poly(y, 4, 1, axis=0).astype(np.float32)
-        lim = Pedalboard([Limiter(threshold_db=ceiling - 0.3, release_ms=120)])
-        up = lim(up.T, sr * 4).T
-        y = resample_poly(up, 1, 4, axis=0).astype(np.float32)
-        steps["limiter"] = {"threshold_db": ceiling - 0.3, "release_ms": 120, "oversample": 4, "tp_before": round(tp, 2)}
+        y = tp_limit(y, sr, ceiling - 0.3)
+        steps["limiter"] = {"threshold_db": ceiling - 0.3, "ramp_ms": 50, "oversample": 4, "tp_before": round(tp, 2), "tp_after": round(true_peak_db(y), 2)}
     return y, steps
+
+
+def tp_limit(y: np.ndarray, sr: int, thr_db: float, ramp_ms: float = 50) -> np.ndarray:
+    """트루 피크 리미터 — 4배 오버샘플로 샘플 사이 봉우리까지 보고, 문턱을 넘는 곳만 앞뒤 ramp_ms에 걸쳐 부드럽게 줄인다.
+    (Pedalboard Limiter는 문턱을 0dB로 끌어올리는 보정과 0dB 클리퍼가 붙어 있어 크기가 바뀌고 잘림이 생겼다 — 2026-12-08)
+    최솟값 필터(반경 R) 뒤 같은 폭 평균이라 어느 점에서도 필요한 만큼보다 덜 줄이지 않는다."""
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+
+    thr = 10 ** (thr_db / 20)
+    up = np.abs(resample_poly(y, 4, 1, axis=0)).max(axis=1)
+    n = len(y)
+    env = up[: n * 4].reshape(n, 4).max(axis=1) if len(up) >= n * 4 else np.pad(up, (0, n * 4 - len(up))).reshape(n, 4).max(axis=1)
+    g = np.minimum(1.0, thr / np.maximum(env, 1e-9))
+    r = max(1, int(sr * ramp_ms / 1000))
+    g = minimum_filter1d(g, size=2 * r + 1)
+    g = uniform_filter1d(g, size=2 * r + 1)
+    return (y * g[:, None]).astype(np.float32)
 
 
 def aac(src: Path, out: Path, start: float, dur: float, gain_db: float = 0.0):
@@ -92,6 +147,9 @@ def main():
     # 50Hz로 두니 63Hz(반주 킥 몸통)까지 2dB 깎였다 — 35Hz면 그 아래 웅웅거림만 걷힌다
     p.add_argument("--hpf", type=float, default=35.0)
     p.add_argument("--preview", default=None, help="MV 시각 시작,길이 (예: 44,30)")
+    p.add_argument("--level", type=float, default=0.0, help="조용한 부분 끌어올리기 세기 0~1(0 = 안 함). 곡의 표현을 바꾸므로 곡마다 들어 보고 정한다")
+    p.add_argument("--level-max", type=float, default=6.0, help="끌어올리는 최대 dB")
+    p.add_argument("--out", default=None, help="결과 wav(기본 work/<곡>/mastered.wav)")
     o = p.parse_args()
 
     work = WORK / o.song
@@ -104,7 +162,16 @@ def main():
     a, b = int(off * sr), min(len(x), int((off + dur) * sr))
 
     before = measure(x, sr, a, b)
-    y, steps = master(x, sr, before["lufs"], o.target, o.ceiling, o.hpf)
+    lv = None
+    if o.level > 0:
+        x, lv = level(x, sr, a, b, o.level, o.level_max)
+        x_l = measure(x, sr, a, b)
+        before_lufs = x_l["lufs"]
+    else:
+        before_lufs = before["lufs"]
+    y, steps = master(x, sr, before_lufs, o.target, o.ceiling, o.hpf)
+    if lv:
+        steps["level"] = lv
     after = measure(y, sr, a, b)
     # 리미터가 걸려 크기가 조금 줄었으면 한 번 더 맞춘다(리미터는 다시 걸지 않을 만큼만)
     if abs(after["lufs"] - o.target) > 0.3:
@@ -115,7 +182,7 @@ def main():
             steps["trim_db"] = round(fix, 2)
             after = measure(y, sr, a, b)
 
-    out = work / "mastered.wav"
+    out = Path(o.out) if o.out else work / "mastered.wav"
     sf.write(out, y, sr, subtype="PCM_24")
 
     checks = {
@@ -126,7 +193,7 @@ def main():
         "phase": "PASS" if after["lr_correlation"] > 0 else "WARN",
     }
     report = {"song": o.song, "target_lufs": o.target, "ceiling_dbtp": o.ceiling, "steps": steps, "before": before, "after": after, "checks": checks}
-    (work / "master-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out.with_suffix(".json") if o.out else work / "master-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
     if o.preview:
         start, length = (float(v) for v in o.preview.split(","))
