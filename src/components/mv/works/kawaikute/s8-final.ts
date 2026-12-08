@@ -45,7 +45,7 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
   // ── 드롭 — 리듬 게임 ──
 
   /** 노트는 「FULL COMBO」 컷 직전 박까지만 — 마지막 노트가 판정선에 닿은 다음 박에 FULL COMBO(사용자 지적 174초: 노트가 남았는데 떴다) */
-  function rhythmGame(c: Ctx, f: SceneFrame, withAya: boolean) {
+  function rhythmGame(c: Ctx, f: SceneFrame, withAya: boolean, hideCombo = false): number {
     const lastT = K.start('fullCombo') + 0.01;
     c.fillStyle = COL.ink;
     c.fillRect(0, 0, W, H);
@@ -102,6 +102,7 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
     }
     const bLast = Math.floor((lastT - K.phase()) / BEAT);
     const combo = Math.max(0, Math.min(bNow, bLast) - b0 + 1);
+    if (hideCombo) return combo;
     const cd = f.t - (K.phase() + bNow * BEAT);
     c.save();
     c.textAlign = 'center';
@@ -109,11 +110,13 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
     setFont(c, 24, F.dot);
     c.fillStyle = COL.gray;
     c.fillText('COMBO', cx, 250);
-    const sz = (withAya ? 120 : 90) * (1 + 0.15 * kick(cd, 0.1));
+    // 마지막 노트 뒤로는 숫자가 박에 튀지 않는다(튀면 계속 세는 것처럼 보임 — 사용자 지적)
+    const sz = (withAya ? 120 : 90) * (1 + (bNow <= bLast ? 0.15 * kick(cd, 0.1) : 0));
     setFont(c, sz, F.pop);
     c.fillStyle = COL.pink;
     c.fillText(String(combo), cx, 250 + sz);
     c.restore();
+    return combo;
   }
 
   const rhythm: SceneFn = (c, f) => rhythmGame(c, f, false);
@@ -130,7 +133,8 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
     c.beginPath();
     c.rect(0, 0, W, H);
     c.clip();
-    rhythmGame(c, f, true);
+    // FULL COMBO가 뜨면 콤보 숫자는 지우고 글자 아래에 최종 콤보로 정리한다
+    const total = rhythmGame(c, f, true, true);
     c.fillStyle = 'rgba(29,26,31,0.55)';
     c.fillRect(0, 0, W, H);
     const word = 'FULL COMBO';
@@ -149,6 +153,16 @@ export function scenesFinal(K: Kit): Record<string, SceneFn> {
         c.restore();
       }
       x += w;
+    }
+    const tail = clamp((f.age - 0.6) / 0.2);
+    if (tail > 0) {
+      c.globalAlpha = tail;
+      setFont(c, 40, F.dot);
+      c.fillStyle = COL.pink;
+      c.textAlign = 'center';
+      c.fillText(`${total} COMBO`, W / 2, 440);
+      c.textAlign = 'left';
+      c.globalAlpha = 1;
     }
     c.restore();
   };

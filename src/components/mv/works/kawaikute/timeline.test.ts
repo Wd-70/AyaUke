@@ -57,12 +57,12 @@ describe('「ご・め・ん」 세 박', () => {
     GOMEN3.forEach((g) => expect(LYRICS[g.line - 1].ja[0].text.startsWith('Chu')).toBe(true));
   });
 
-  it('부른 리듬(ご 반 박 → め 한 박 → ん)대로 이어지고, 그 줄의 「ごめん」 덩어리 안(다음 줄 전)에 떨어진다', () => {
+  it('ご는 ん보다 한 박 반 앞, め는 그 딱 가운데 — 그 줄의 「ごめん」 덩어리 안(다음 줄 전)에 떨어진다', () => {
     // 사용자 탭(2026-12-08) 뒤 — 후렴3(53·55줄)까지 모두 그 줄 안에 떨어진다. 간격은 음높이로 잰 것(gomenBeats 설명)
     GOMEN3.forEach((g) => {
       const [go, me, n] = gomenBeats(g, CUES);
-      expect(me - go).toBeCloseTo(0.1875);
-      expect(n - me).toBeCloseTo(0.375);
+      expect(me - go).toBeCloseTo(0.28125);
+      expect(n - me).toBeCloseTo(0.28125);
       const line = LYRICS[g.line - 1];
       expect(go).toBeGreaterThan(line.ja[line.ja.length - 1].t);
       expect(n).toBeLessThan(LYRICS[g.line].t);

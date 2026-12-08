@@ -241,7 +241,9 @@ export const GOMEN3: { line: number; nBar: number }[] = [
 export const GOMEN_LAG = 0.06;
 export const gomenBeats = (g: { nBar: number }, c: Cues): [number, number, number] => {
   const n = barTime(g.nBar, c) + GOMEN_LAG;
-  return [n - 1.5 * BEAT_PERIOD, n - BEAT_PERIOD, n];
+  const go = n - 1.5 * BEAT_PERIOD;
+  // め는 ご와 ん의 딱 가운데(사용자 2차 검수: 처음·끝은 맞는데 가운데 글자가 어긋난다 — 음높이 시작점보다 귀로 듣는 쪽이 가운데)
+  return [go, (go + n) / 2, n];
 };
 
 export interface SceneSpan extends MvSection {
