@@ -3,6 +3,7 @@
 import { TAU, clamp, hash, lerp, setFont } from '../../engine';
 import { AYA_DAY, type AyaPalette, aya } from '../chidori/figure';
 import { POSE, type Pose } from '../odo/pose';
+import { type HeartDraw, type HeartStyle, drawHeart3d } from './heart3d';
 
 type Ctx = CanvasRenderingContext2D;
 export const W = 1280;
@@ -618,8 +619,113 @@ function mixGrass(s: Scheme) {
   return s.grass === s.ink ? s.main : s.grass;
 }
 
+// ── 3D 하트 시안 — 후렴 「Chu！」에서 손끝에서 튀어나온 하트가 돌고, 긴 음에 부풀었다가 터진다 ──
+export const HEART3D_START = SAMPLES.length * SCHEMES.length * SLOT; // 84초부터
+export const HEART3D_LEN = 8;
+const HEART_STYLES: { style: HeartStyle; name: string }[] = [
+  { style: 'toon', name: '만화풍 명암' },
+  { style: 'gloss', name: '광택(Y2K)' },
+];
+const easeOut = (x: number) => 1 - (1 - x) ** 3;
+const easeOutBack = (x: number) => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
+
+function heart3(c: Ctx, style: HeartStyle, x: number, y: number, size: number, color: string, s: Scheme, o: Partial<HeartDraw> = {}) {
+  const ok = drawHeart3d(c, x, y, size, {
+    style,
+    color,
+    line: s.ink,
+    shadow: style === 'toon' ? { dx: size * 0.04, dy: size * 0.05, color: s.ink, alpha: 0.85 } : { dx: 0, dy: size * 0.09, color: s.ink, alpha: 0.28, blur: size * 0.06 },
+    ...o,
+  });
+  if (!ok) heart(c, x, y, size / 2, color, o.rotZ ?? 0);
+}
+
+function sceneHeart3d(c: Ctx, s: Scheme, f: Fonts, t: number, style: HeartStyle) {
+  c.fillStyle = s.soft;
+  c.fillRect(0, 0, W, H);
+  halftone(c, 0, 0, W, H, 16, s.main, (x, y) => 0.12 + 0.4 * (1 - y / H) * (x / W));
+  grain(c, s.ink, 0.08, 9);
+  // 박마다 살짝 눌렸다 펴지는 젤리 — 박 안 위치 0~1
+  const bp = (((t - 0.48) % 0.375) + 0.375) % 0.375 / 0.375;
+  const squash = Math.exp(-bp * 9) * 0.07;
+
+  // 작은 하트 셋 — 제자리에서 천천히 돈다(검정 에나멜, 흰색, 분홍)
+  const small: [number, number, number, string, number][] = [
+    [170, 170, 120, s.ink, 0],
+    [330, 560, 86, '#ffffff', 2.1],
+    [700, 120, 70, s.main, 4.2],
+  ];
+  for (const [x, y, size, col, ph] of small) {
+    heart3(c, style, x, y + 8 * Math.sin(t * 2 + ph), size, col, s, {
+      rotY: t * 1.4 + ph,
+      rotZ: 0.2 * Math.sin(ph),
+      rotX: 0.15 * Math.sin(t + ph),
+      iridescence: col === s.ink ? 0.2 : 0.6,
+    });
+  }
+
+  drawAya(c, s, 960, 700, 560, KISS, t);
+
+  // 큰 하트 — 0.2초에 손끝(Chu!)에서 튀어나와 왼쪽으로, 4초부터 부풀고 6.2초에 터진 뒤 7.2초에 다시 나온다
+  const hand: [number, number] = [905, 250];
+  const home: [number, number] = [480, 330];
+  const life = t < 7.2 ? t - 0.2 : t - 7.2;
+  const pop = clamp(life / 0.6);
+  if (life >= 0 && !(t >= 6.4 && t < 7.2)) {
+    const k = easeOut(pop);
+    const x = lerp(hand[0], home[0], k);
+    const y = lerp(hand[1], home[1], k) - Math.sin(Math.PI * k) * 90 + 10 * Math.sin(t * 2.2);
+    const inf = t < 7.2 ? clamp((t - 4) / 2.2) : 0;
+    const burst = t < 7.2 ? clamp((t - 6.2) / 0.2) : 0;
+    const size = 320 * easeOutBack(pop) * (1 + 0.45 * inf * inf + 0.25 * burst);
+    const wob = 0.05 * inf * Math.sin(t * 19);
+    // 터질 때는 흐려지지 않고 커지다가 톡 사라진다(흐리게 하면 윤곽선·그림자가 겹쳐 비쳐 탁해짐)
+    c.save();
+    heart3(c, style, x, y, size, style === 'toon' ? '#ff4f93' : '#ff3d8b', s, {
+      rotY: -TAU * (1 - k) + 0.55 * Math.sin(t * 1.7) * (1 - inf * 0.7),
+      rotX: 0.15 * Math.sin(t * 1.3),
+      rotZ: -0.12 + 0.08 * Math.sin(t * 1.1),
+      sx: 1 + squash + wob,
+      sy: 1 - squash - wob,
+      iridescence: 0.55,
+    });
+    c.restore();
+  }
+  // 터질 때 — 작은 평면 하트·반짝이가 사방으로(화면 전체 번쩍임은 아님)
+  if (t >= 6.2 && t < 7.4) {
+    const u = (t - 6.2) / 1.2;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + 0.3;
+      const r = 60 + 300 * easeOut(u) * (0.7 + 0.3 * hash(i * 7 + 1));
+      const px = home[0] + Math.cos(a) * r;
+      const py = home[1] + Math.sin(a) * r * 0.8 + 120 * u * u;
+      c.globalAlpha = 1 - u;
+      if (i % 3 === 0) sparkle(c, px, py, 16, s.ink);
+      else heart(c, px, py, 16 + 8 * hash(i * 3 + 2), i % 2 ? s.main : '#ffffff', a);
+    }
+    c.globalAlpha = 1;
+  }
+  corner(c, f, s.ink, '02 — CHORUS', 'Chu!');
+  subtitle(c, 'Chu！可愛くてごめん', 'Chu! 귀여워서 미안해', f, s.ink, s.soft);
+}
+
 /** 시안 한 장 — t를 SLOT초 칸으로 나눠 (장면, 색 조합)을 고른다 */
 export function drawSample(c: Ctx, t: number, f: Fonts, video: HTMLVideoElement | null) {
+  if (t >= HEART3D_START) {
+    const k = Math.floor((t - HEART3D_START) / HEART3D_LEN) % HEART_STYLES.length;
+    const v = HEART_STYLES[k];
+    c.save();
+    sceneHeart3d(c, SCHEMES[0], f, (t - HEART3D_START) % HEART3D_LEN, v.style);
+    setFont(c, 16, f.ko);
+    const label = `시안 7 · 3D 하트 · ${v.name}`;
+    const w = c.measureText(label).width + 20;
+    c.fillStyle = 'rgba(0,0,0,0.55)';
+    c.fillRect(W - w - 16, H - 36, w, 26);
+    c.fillStyle = '#ffffff';
+    c.fillText(label, W - w - 6, H - 17);
+    c.restore();
+    return;
+  }
   const slot = Math.max(0, Math.floor(t / SLOT));
   const scene = Math.floor(slot / SCHEMES.length) % SAMPLES.length;
   const s = SCHEMES[slot % SCHEMES.length];
