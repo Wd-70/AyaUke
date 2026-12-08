@@ -188,10 +188,10 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
     const mT = f.span.start + 1.0;
     const m = easeOut((f.t - mT) / 0.3);
     corner(c, F, COL.ink, '06 — CHORUS 2', m > 0.5 ? '2026' : '2005');
-    const cx = 640;
+    const cx = 640 + 10 * Math.sin(f.t * 2.2);
     const w = lerp(220, 300, m);
     const h = lerp(560, 560, m);
-    const y = 70;
+    const y = 70 + 8 * Math.sin(f.t * 3.1);
     if (m < 1) {
       // 폴더폰 — 위 화면 + 경첩 + 아래 자판
       c.save();

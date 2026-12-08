@@ -64,6 +64,8 @@ type Beat = ReturnType<typeof beatGrid>;
 
 export interface Kit {
   fonts: Fonts;
+  /** 부른 날짜(엔딩 제목) */
+  dateLabel: string | null;
   lines(): MvLyricLine[];
   cues(): Cues;
   beat(): Beat;

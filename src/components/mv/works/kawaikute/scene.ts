@@ -56,6 +56,7 @@ export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRe
 
   const K: Kit = {
     fonts,
+    dateLabel: clip.sungDateLabel,
     lines: () => lines,
     cues: () => C,
     beat: () => beat,
