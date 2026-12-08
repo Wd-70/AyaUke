@@ -1,4 +1,5 @@
-import { DotGothic16, Gowun_Dodum, Mochiy_Pop_One, Yusei_Magic } from 'next/font/google';
+import { Dela_Gothic_One, DotGothic16, Gowun_Dodum, Mochiy_Pop_One, Yusei_Magic } from 'next/font/google';
+import { CHANNEL_TAG } from '../../thumb-portrait';
 import type { MvWork } from '../../types';
 import { createKawaikuteRenderer } from './scene';
 import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline';
@@ -8,6 +9,8 @@ const pop = Mochiy_Pop_One({ weight: '400', subsets: ['latin'], preload: false }
 const dot = DotGothic16({ weight: '400', subsets: ['latin'], preload: false });
 const hand = Yusei_Magic({ weight: '400', subsets: ['latin'], preload: false });
 const ko = Gowun_Dodum({ weight: '400', subsets: ['latin'], preload: false });
+// 썸네일 채널 꼬리표 전용(MV 화면엔 안 쓴다) — 다른 작품 썸네일과 같은 글꼴
+const display = Dela_Gothic_One({ weight: '400', subsets: ['latin'], preload: false });
 
 const lyricText = LYRICS.flatMap((l) => l.ja.map((c) => c.text)).join('');
 const koText = LYRICS.map((l) => l.ko ?? '').join('');
@@ -28,6 +31,7 @@ const work: MvWork = {
     { family: dot.style.fontFamily, text: `${lyricText}${extraJa}${latin}` },
     { family: hand.style.fontFamily, text: `${lyricText}${extraJa}` },
     { family: ko.style.fontFamily, text: `${koText}${extraKo}${latin}` },
+    { family: display.style.fontFamily, text: CHANNEL_TAG },
   ],
   // 노래 앞 스트리머 말소리(0~1.55) — 반주는 1.90(첫 마디 첫 박)에 들어온다
   mute: [[0, 1.85]],
@@ -37,6 +41,7 @@ const work: MvWork = {
       dot: dot.style.fontFamily,
       hand: hand.style.fontFamily,
       ko: ko.style.fontFamily,
+      display: display.style.fontFamily,
     }),
 };
 

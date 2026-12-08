@@ -6,6 +6,7 @@ import { TAU, beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../
 import { HEART_UP, drawAya } from './aya';
 import { COL, type Ctx, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, W, cropRect, heart, heart3, paper, sparkle } from './kit';
 import { scenesIntro } from './s1-intro';
+import { drawThumb } from './thumb';
 import { scenesVerse1B } from './s2-verse1b';
 import { scenesChorus1 } from './s3-chorus1';
 import { scenesInter } from './s4-inter';
@@ -261,6 +262,14 @@ export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRe
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, portrait) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, { ...fonts, display: fonts.display ?? fonts.pop }, portrait);
+    },
     render(main, frame) {
       const s = main.canvas.width / W;
       const reset = (c: Ctx) => {

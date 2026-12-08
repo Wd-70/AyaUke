@@ -20,6 +20,8 @@ export interface Fonts {
   hand: string;
   /** 한국어 — Gowun Dodum */
   ko: string;
+  /** 썸네일 채널 꼬리표 — Dela Gothic One(MV 화면엔 안 쓴다) */
+  display?: string;
 }
 
 /** A안 핑크·블랙 */
