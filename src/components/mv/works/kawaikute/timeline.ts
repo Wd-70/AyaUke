@@ -22,10 +22,10 @@ export const CUES: Cues = cuesDoc;
 export const CUE_LABELS: Record<keyof Cues, string> = {
   beatOffset: '박 보정 — 장면 전환·박 연출 전체 (+ 늦게 / − 일찍)',
   stop1: '전주 반주 멈춤 — 회색 알림 하나 (컷 6)',
-  stop2: '후렴1 끝 반주 멈춤 — 「ざまあｗ」 정지 (컷 37)',
-  stop3: '후렴2 끝 반주 멈춤 — 풀이 반까지 (컷 74)',
-  stop4: '아웃트로 반주 멈춤 (컷 103)',
-  hit: '아웃트로 마지막 한 방 — 마지막 포즈 (컷 104)',
+  stop2: '후렴1 끝 반주 멈춤 — 「ざまあｗ」 정지 (컷 35)',
+  stop3: '후렴2 끝 반주 멈춤 — 풀이 반까지 (컷 68)',
+  stop4: '아웃트로 반주 멈춤 (컷 96)',
+  hit: '아웃트로 마지막 한 방 — 마지막 포즈 (컷 97)',
   outro: '페이드 아웃',
 };
 
@@ -103,7 +103,7 @@ export interface SceneDef {
 export const SCENES: SceneDef[] = [
   // 전주 — 로딩·꾸미기
   { id: 'loading', at: 'start', what: '흰 종이에 도트 글자 「NOW LOADING… かわいさ」 막대가 찬다', tech: ['리소', '게임UI'], tone: 'paper' },
-  { id: 'heartPop', at: 1.5, what: '막대 100% → 만화풍 3D 하트가 튀어나와 한 바퀴', tech: ['3D하트'], tone: 'soft', preview: 'heart' },
+  { id: 'heartPop', at: 1, what: '반주 첫 박(말소리 구간은 음소거) — 막대 100% → 만화풍 3D 하트가 튀어나와 한 바퀴', tech: ['3D하트'], tone: 'soft', preview: 'heart' },
   { id: 'itemPanels', at: 3, what: '2×2 칸에 베레모·리본·통굽·양산이 박마다 하나씩', tech: ['만화칸'], tone: 'paper' },
   { id: 'dressUp', at: 4, what: '빈 실루엣 아야에게 아이템이 박마다 날아와 붙음(베레모→리본→핀→머리 색)', tech: ['인물', '스티커'], tone: 'soft', preview: 'figure' },
   { id: 'introDance', at: 5, what: '완성된 아야가 비스듬히 그루브, 분홍 망점', also: '9.48 춤추는 아야 위로 제목 「可愛くてごめん」이 박마다 한 글자씩 + 「아야 AyaUke cover」', tech: ['춤', '큰글자'], tone: 'soft', preview: 'dance' },
@@ -116,10 +116,8 @@ export const SCENES: SceneDef[] = [
   { id: 'bounce2', at: [3, 1], what: '「変わってる」도 반대 방향에서 튕김, 아야는 손 키스', tech: ['리플라이', '인물'], tone: 'soft' },
   { id: 'sendFail', at: [4, 0], what: '리플라이 「送信できませんでした ⚠」', tech: ['SNS', '리플라이'], tone: 'paper', preview: 'reply' },
   { id: 'mute', at: [4, 1], what: '「ミュート」 토글이 ON으로 미끄러짐 → 말풍선이 점으로 줄어듦', tech: ['SNS', '전환'], tone: 'paper' },
-  { id: 'closet', at: 16.5, what: '옷장 문이 열림(가로 밀기 전환)', tech: ['전환'], tone: 'soft' },
-  { id: 'hangers', at: 17, what: '옷장 안 옷걸이가 박마다 미끄러짐', tech: ['게임UI'], tone: 'soft' },
   // 1절 B — 옷 입히기 게임 → 여백 → 사진 부스
-  { id: 'dressGame', at: [5, 0], what: '옷 입히기 게임 — 옷 넘기기, 세일러 원피스 ✓', tech: ['게임UI', '인물'], tone: 'soft' },
+  { id: 'dressGame', at: [5, 0], what: '옷장 문이 열리며(가로 밀기) 옷 입히기 게임 — 옷걸이가 박마다 넘어가고 세일러 원피스 ✓', tech: ['게임UI', '인물', '전환'], tone: 'soft' },
   { id: 'makeup', at: [6, 0], what: '화장 팔레트 — 색칸을 박마다 톡, 아야 볼에 분홍 볼터치', tech: ['게임UI'], tone: 'soft' },
   { id: 'hairTie', at: [7, 0], what: '머리 확대(3/4) — 리본이 「キュッ」 묶이고 트윈테일이 튀어나옴', tech: ['인물'], tone: 'paper', preview: 'figure' },
   { id: 'curl', at: [7, 2], what: '트윈테일 끝이 돌돌 말리는 손그림 화살표', tech: ['손그림', '인물'], tone: 'paper' },
@@ -153,11 +151,9 @@ export const SCENES: SceneDef[] = [
   { id: 'dnd', at: [21, 0], what: '「방해 금지」 켜짐 → 알림을 박마다 하나씩 밀어서 지움', tech: ['SNS'], tone: 'paper' },
   { id: 'flock', at: [22, 0], what: '회색 말풍선들이 새 떼처럼 무리 지어 날아감', also: '무리가 지나가는 동안 아야는 딴청 — 분홍 음료, 무리를 등짐(3/4)', tech: ['리플라이', '인물'], tone: 'soft' },
   { id: 'headphones', at: [23, 0], what: '아야가 분홍 헤드폰을 씀', tech: ['인물'], tone: 'soft' },
-  { id: 'whisper', at: [23, 1], what: '속닥이는 말풍선이 음표로 바뀌어 흘러감', tech: ['리플라이'], tone: 'paper' },
-  { id: 'duotone', at: 62.5, what: '원본 화면을 분홍·검정 망점 인쇄로', tech: ['원본', '리소'], tone: 'hot' },
-  { id: 'equipOpen', at: 63.5, what: '「EQUIP」 창이 열림(장비 예고)', tech: ['게임UI', '전환'], tone: 'black' },
+  { id: 'whisper', at: [23, 1], what: '속닥이는 말풍선이 음표로 바뀌어, 분홍·검정 망점으로 인쇄한 원본 화면 위로 흘러감', tech: ['리플라이', '원본', '리소'], tone: 'hot' },
   // 2절 B — 장비·무게·외출
-  { id: 'boots', at: [24, 0], what: '장비 창 — 통굽 장착, 박마다 쿵쿵 화면 흔들림', tech: ['게임UI'], tone: 'soft', preview: 'gear' },
+  { id: 'boots', at: [24, 0], what: '「EQUIP」 창이 열리며 통굽 장착, 박마다 쿵쿵 화면 흔들림', tech: ['게임UI'], tone: 'soft', preview: 'gear' },
   { id: 'backpack', at: [25, 0], what: '가방 장착, 가방 칸에 소지품이 박마다 들어감', tech: ['게임UI'], tone: 'soft' },
   { id: 'fringe', at: [26, 0], what: '앞머리 확대 + 「앞머리 HP」 막대', also: '빗질 — 반짝이가 앞머리를 쓸고 지나감', tech: ['게임UI', '인물'], tone: 'paper' },
   { id: 'map', at: [27, 0], what: '지도 — 집 핀에서 점선 길이 박마다 늘어남', tech: ['게임UI'], tone: 'paper' },
@@ -169,17 +165,15 @@ export const SCENES: SceneDef[] = [
   { id: 'dialogs', at: [30, 0], what: '파스텔 바탕화면에 「かわいくてごめん」 대화상자가 박마다 겹겹이', tech: ['바탕화면'], tone: 'soft' },
   { id: 'videoWindow', at: [30, 1], what: '창 하나는 원본 아야(영상 창), 이어서 「ご」「め」「ん」 창 셋이 계단처럼', tech: ['바탕화면', '원본'], tone: 'soft' },
   { id: 'crt', at: [31, 0], what: '브라운관 TV 속 아야(주사선)', tech: ['시대'], tone: 'black' },
-  { id: 'flipPhone', at: [31, 1], what: '폴더폰 화면(도트 아야)', tech: ['시대', '도트게임'], tone: 'paper' },
-  { id: 'smartphone', at: 78.65, what: '스마트폰 — 「ごめん」 도장', tech: ['시대', '도장'], tone: 'hot' },
+  { id: 'flipPhone', at: [31, 1], what: '폴더폰 화면(도트 아야)', also: '「ごめん」에서 폴더폰이 펼쳐지듯 스마트폰으로 — 「ごめん」 도장', tech: ['시대', '도트게임', '도장'], tone: 'paper' },
   { id: 'standOut', at: [32, 0], what: '회색 말풍선 수십 개 사이 분홍 아야 하나 — 「ご・め・ん」 분홍 말풍선이 위로 차례로 켜짐', tech: ['리플라이', '인물'], tone: 'paper' },
   { id: 'turnHeads', at: [33, 0], what: '말풍선들이 아야 쪽으로 고개를 돌림(꼬리 방향)', tech: ['리플라이'], tone: 'paper' },
   { id: 'stamp3', at: [33, 1], what: '도장', tech: ['도장'], tone: 'hot' },
   { id: 'magazine', at: [34, 0], what: '잡지 표지 — 원본 아야 두 색 인쇄 + 표제가 「ご・め・ん」 한 자씩 꽂힘', tech: ['잡지', '원본', '리소'], tone: 'hot' },
   { id: 'shine', at: [35, 0], what: '반짝 쓸기가 화면을 닦고 지나감', tech: ['전환'], tone: 'soft' },
   { id: 'mirrorTease', at: 85.35, what: '거울 앞 아야(아직 그림만)', tech: ['인물'], tone: 'paper' },
-  { id: 'plates', at: 86.35, what: '분홍·검정 판 바꿈, 하트 셋이 박마다', tech: ['리소', '3D하트'], tone: 'hot' },
-  { id: 'clones', at: [36, 0], what: '분신 아야 셋(정면·비스듬·옆)이 같은 춤, 「ご・め・ん」을 하나씩 외침', tech: ['춤'], tone: 'soft', preview: 'dance' },
-  { id: 'cloneKiss', at: 88.35, what: '셋이 동시에 손 키스 → 3D 하트 셋', tech: ['춤', '3D하트'], tone: 'soft', preview: 'heart' },
+  { id: 'clones', at: [36, 0], what: '분신 아야 셋(정면·비스듬·옆)이 같은 춤, 「ご・め・ん」을 하나씩 외침 — 뒤에서 하트 셋이 박마다', tech: ['춤', '3D하트'], tone: 'soft', preview: 'dance' },
+  { id: 'cloneKiss', at: 87.5, what: '셋이 동시에 손 키스 → 3D 하트 셋', tech: ['춤', '3D하트'], tone: 'soft', preview: 'heart' },
   { id: 'captive', at: [37, 0], what: '회색 말풍선이 하트에 닿는 대로 분홍으로 바뀜', also: '분홍이 된 말풍선들 위에 「ごめん」 도장', tech: ['리플라이', '도장'], tone: 'paper' },
   { id: 'zamaa2', at: [38, 0], what: '분홍이 된 말풍선들 사이로 「ざまあｗ」', tech: ['큰글자', '풀'], tone: 'hot' },
   { id: 'stop3', at: 'stop3', what: '정지 — 풀이 화면 반까지 자람', tech: ['정지', '풀'], tone: 'black', preview: 'grass' },
@@ -195,8 +189,7 @@ export const SCENES: SceneDef[] = [
   { id: 'ally', at: [45, 0], what: '그린 아야 둘이 손을 잡음(연필 선)', tech: ['손그림', '인물'], tone: 'note' },
   { id: 'firstPink', at: [46, 0], what: '두 손에 든 하트 하나만 분홍(색이 처음 돌아옴)', tech: ['손그림', '3D하트'], tone: 'note' },
   { id: 'tape', at: [47, 0], what: '공책을 묶은 테이프가 박마다 하나씩 뜯김', tech: ['손그림'], tone: 'note' },
-  { id: 'tear', at: 106.67, what: '(에너지 최고) 공책 장이 찢어지며', tech: ['손그림', '전환'], tone: 'note' },
-  { id: 'mirror', at: [48, 0], what: '「“それが私”」 거울 — 그린 아야가 보면 거울 속은 원본 아야, 분홍·검정이 돌아옴', tech: ['원본', '인물'], tone: 'note', preview: 'mirror' },
+  { id: 'mirror', at: [48, 0], what: '(에너지 최고) 공책 장이 찢어지며 「“それが私”」 거울 — 그린 아야가 보면 거울 속은 원본 아야, 분홍·검정이 돌아옴', tech: ['원본', '인물'], tone: 'note', preview: 'mirror' },
   // 드롭 — 리듬 게임
   { id: 'rhythm', at: 111, what: '리듬 게임 화면 — 하트 노트가 박마다 판정선으로, 「PERFECT」', tech: ['리듬게임'], tone: 'black' },
   { id: 'combo', at: 113, what: '콤보 숫자가 커지고, 뒤에서 아야가 춤(3/4)', tech: ['리듬게임', '춤'], tone: 'black' },
@@ -225,7 +218,7 @@ export const SCENES: SceneDef[] = [
 /**
  * 음이 올라가는 「ご・め・ん」(Chu! 줄 끝) — 「ん」이 떨어지는 마디 위치. ご·め는 그 한 박·두 박 앞.
  * voice.py 음높이(D4 → F#4 → B4~C#5)로 찾음. 목소리만 남는 후렴3 앞(49·51줄)은 넣지 않는다(사용자 2026-12-08).
- * 후렴3(53·55줄)은 앞 후렴보다 두 박 늦게 잡혔다 — 탭 뒤 다시 확인.
+ * 사용자 탭(2026-12-08) 뒤 확인: 열 곳 모두 그 줄 「Chu!」 약 2초(1.9~2.3) 뒤에 「ん」, 다음 줄 전 — 후렴3은 마디 안 위치만 두 박 다르다(Chu!가 다른 박에서 들어옴).
  */
 export const GOMEN3: { line: number; nBar: number }[] = [
   { line: 11, nBar: 30.25 },

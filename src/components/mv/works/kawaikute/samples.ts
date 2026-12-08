@@ -398,7 +398,7 @@ export function sheetFigure(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.restore();
   c.fillStyle = s.ink;
   setFont(c, 18, f.ko);
-  c.fillText('그린 아야 시안 — 베레모 · 검은 리본 트윈테일(허벅지께) · 하트·별 핀 · 노란 바보털 · 기준 그림 원피스', 40, 700);
+  c.fillText('그린 아야 시안 — 베레모 · 검은 리본 트윈테일(허벅지께) · 하트·별 핀(바보털은 모자에 가려짐) · 기준 그림 원피스', 40, 700);
 }
 
 /** 1. 「届きませんね。そのリプライ」 — 회색 리플라이가 하트 방패에 튕겨 나간다 */
@@ -601,12 +601,14 @@ export function sceneGear(c: Ctx, s: Scheme, f: Fonts, t: number) {
   c.fillStyle = s.main === '#ffd45c' ? s.alt : s.main;
   c.fillRect(px + 92, gy + 2, 416 * over, 26);
   misText(c, 'MAX!!', px + 400, gy - 12, 46, f.pop, s.ink, s.main === '#ffd45c' ? s.alt : s.main, 4);
-  // 기울어진 큰 글자
+  // 기울어진 큰 글자 — 가사 그 자체라 시안에서만(콘티·정식 장면에서는 진짜 가사 자막과 겹친다 — 사용자 지적 97초)
+  if (subtitlesOn) {
   c.save();
   c.translate(820, 650);
   c.rotate(-0.06);
   misText(c, '重すぎるっつーの！', -170, 0, 64, f.pop, s.ink, s.main === '#ffd45c' ? s.alt : s.main, 5);
   c.restore();
+  }
   corner(c, f, s.ink, '04 — VERSE B2', 'LV.MAX');
 }
 
@@ -658,7 +660,8 @@ export function sceneMirror(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLV
   heart(c, mx + 150, my - 230, 34, s.alt === '#ffffff' ? s.soft : s.alt, 0.3);
   // 거울을 보는 그린 아야(옆모습)
   drawAya(c, s, 470, 690, 520, P({ face: 1, head: -0.08, la: [0.25, 0.5], ra: [0.6, 1.9] }), t);
-  // 손글씨 큰 글자
+  // 손글씨 큰 글자 — 가사 그 자체라 시안에서만(콘티에서는 진짜 가사 자막이 있다)
+  if (subtitlesOn) {
   c.save();
   c.translate(150, 560);
   c.rotate(-0.04);
@@ -666,6 +669,7 @@ export function sceneMirror(c: Ctx, s: Scheme, f: Fonts, t: number, video: HTMLV
   c.fillStyle = s.ink;
   c.fillText('“それが私”', 0, 0);
   c.restore();
+  }
   heart(c, 520, 470, 16 + 4 * Math.sin(t * 4), s.main);
   corner(c, f, '#6b6a72', '05 — BRIDGE', 'BAR 109');
   subtitle(c, '', '"그것이 나야"', f, s.ink, '#f1efea', H - 40);
@@ -678,17 +682,23 @@ export function sceneGrass(c: Ctx, s: Scheme, f: Fonts, t: number) {
   halftone(c, 0, 0, W, H, 16, s.main, (_x, y) => 0.06 + 0.25 * (1 - y / H));
   // 큰 글자
   misText(c, 'ざまあ', 120, 300, 230, f.pop, s.main === '#ffd45c' ? s.main : s.paper, s.main === '#ffd45c' ? s.alt : s.main, 9);
-  // 풀 — 「ｗ」가 줄지어 자람
+  // 풀 — 「ｗ」가 줄지어 자람. 104개가 저마다 다른 크기로 커져서 글자로 그리면 매 프레임 크기마다 새로 래스터화한다
+  // (실재생 150ms/프레임 — 사용자 "렉") → 한 번 그려 둔 「ｗ」 그림을 늘려 찍는다
   const grow = clamp(t / 2.4);
   for (let row = 0; row < 4; row++) {
+    const sprite = glyphSprite('ｗ', f.pop, row % 2 ? s.grass : mixGrass(s));
     for (let i = 0; i < 26; i++) {
       const x = i * 52 + (row % 2) * 26 - 10 + hash(i + row * 31) * 14;
       const k = clamp(grow * 1.6 - hash(i * 3 + row) * 0.6);
       if (k <= 0) continue;
       const size = (52 + row * 16) * k;
-      setFont(c, size, f.pop);
-      c.fillStyle = row % 2 ? s.grass : mixGrass(s);
-      c.fillText('ｗ', x, H - 10 - row * 34 + (1 - k) * 30);
+      const y = H - 10 - row * 34 + (1 - k) * 30;
+      if (sprite) drawGlyph(c, sprite, x, y, size);
+      else {
+        setFont(c, size, f.pop);
+        c.fillStyle = row % 2 ? s.grass : mixGrass(s);
+        c.fillText('ｗ', x, y);
+      }
     }
   }
   drawAya(c, s, 980, 560, 360, KISS, t);
@@ -698,6 +708,42 @@ export function sceneGrass(c: Ctx, s: Scheme, f: Fonts, t: number) {
 
 function mixGrass(s: Scheme) {
   return s.grass === s.ink ? s.main : s.grass;
+}
+
+// ── 글자 그림(스프라이트) — 같은 글자를 여러 크기로 많이 찍을 때 ──
+const GLYPH_PX = 160;
+const GLYPH_PAD = 24;
+interface Glyph {
+  canvas: HTMLCanvasElement;
+  /** 그림 안 글자 기준선 */
+  base: number;
+}
+const glyphs = new Map<string, Glyph>();
+/** 글자 하나를 GLYPH_PX 크기로 한 번만 그려 둔다. 폰트가 아직 없으면 null(대신 글자로 그림 — 대체 글꼴이 굳지 않게) */
+function glyphSprite(ch: string, font: string, color: string): Glyph | null {
+  const key = `${ch}|${font}|${color}`;
+  const hit = glyphs.get(key);
+  if (hit) return hit;
+  if (typeof document === 'undefined' || !document.fonts.check(`${GLYPH_PX}px ${font}`, ch)) return null;
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  setFont(g, GLYPH_PX, font);
+  const w = Math.ceil(g.measureText(ch).width) + GLYPH_PAD * 2;
+  canvas.width = w;
+  canvas.height = Math.ceil(GLYPH_PX * 1.4) + GLYPH_PAD;
+  const base = GLYPH_PX * 1.05 + GLYPH_PAD;
+  setFont(g, GLYPH_PX, font);
+  g.fillStyle = color;
+  g.fillText(ch, GLYPH_PAD, base);
+  const out = { canvas, base };
+  glyphs.set(key, out);
+  return out;
+}
+/** fillText(ch, x, y)와 같은 자리(기준선 y)에 size 크기로 */
+function drawGlyph(c: Ctx, g: Glyph, x: number, y: number, size: number) {
+  const k = size / GLYPH_PX;
+  c.drawImage(g.canvas, x - GLYPH_PAD * k, y - g.base * k, g.canvas.width * k, g.canvas.height * k);
 }
 
 // ── 3D 하트 시안 — 후렴 「Chu！」에서 손끝에서 튀어나온 하트가 돌고, 긴 음에 부풀었다가 터진다 ──

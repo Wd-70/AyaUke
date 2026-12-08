@@ -165,6 +165,11 @@ export interface ClipPlayerHandle {
   getCurrentTime?: () => number;
   getDuration?: () => number;
   seekTo?: (seconds: number) => void;
+  /**
+   * 잠깐 소리 끄기(MV가 노래 앞 말소리 같은 구간을 끌 때) — 사용자가 고른 음소거·음량 설정은 건드리지 않고 저장하지도 않는다.
+   * 끈 동안 사용자가 음소거를 풀어도 소리는 계속 꺼져 있다가, 덕을 풀면 사용자 설정으로 돌아간다.
+   */
+  setDucked?: (ducked: boolean) => void;
 }
 
 /** 내부 플레이어 추상화: 두 플랫폼을 같은 인터페이스로 다룬다 */
@@ -332,6 +337,8 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   // 플레이어 초기화 시 저장된 음량을 적용하기 위한 최신 값 참조
   const volumeRef = useRef({ volume, muted });
   volumeRef.current = { volume, muted };
+  /** 바깥(MV)이 잠깐 끈 상태 — 실제 음소거 = 사용자 음소거 || 덕 */
+  const duckRef = useRef(false);
 
   const setPlaybackActive = useCallback((active: boolean) => {
     playingRef.current = active;
@@ -559,7 +566,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
               }
               // 저장된 음량 설정 적용 (영상 전환 시에도 유지)
               adapterRef.current.setVolume(volumeRef.current.volume);
-              adapterRef.current.setMuted(volumeRef.current.muted);
+              adapterRef.current.setMuted(volumeRef.current.muted || duckRef.current);
               // Iframe start accepts whole seconds; seek explicitly for 0.1s edits.
               adapterRef.current.seekTo(initialPosition);
               if (!shouldPlay) { adapterRef.current.pause(); setStarted(true); }
@@ -638,7 +645,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
       }
       // 저장된 음량 설정 적용 (영상 전환 시에도 유지)
       video.volume = volumeRef.current.volume;
-      video.muted = volumeRef.current.muted;
+      video.muted = volumeRef.current.muted || duckRef.current;
       setReady(true);
       if (playIntentRef.current) void video.play();
       else { video.pause(); setStarted(true); }
@@ -943,6 +950,11 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
     getCurrentTime: () => adapterRef.current?.getCurrentTime() ?? startTime,
     getDuration: () => adapterRef.current?.getDuration() ?? 0,
     seekTo: (seconds) => seekToClipPosition(seconds - startTime),
+    setDucked: (ducked) => {
+      if (duckRef.current === ducked) return;
+      duckRef.current = ducked;
+      adapterRef.current?.setMuted(volumeRef.current.muted || ducked);
+    },
   }));
 
   // 재생상태 변화 통지
@@ -1102,7 +1114,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
-    adapterRef.current?.setMuted(next);
+    adapterRef.current?.setMuted(next || duckRef.current);
     saveStoredVolume({ volume, muted: next });
   };
 
@@ -1114,7 +1126,7 @@ const ClipPlayer = forwardRef<ClipPlayerHandle, ClipPlayerProps>(function ClipPl
     if (v > 0 && muted) {
       nextMuted = false;
       setMuted(false);
-      adapterRef.current?.setMuted(false);
+      adapterRef.current?.setMuted(duckRef.current);
     }
     saveStoredVolume({ volume: v, muted: nextMuted });
   };

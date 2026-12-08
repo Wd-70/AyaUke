@@ -153,6 +153,8 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
         duration: number;
         render: (t: number, footage: HTMLVideoElement | null) => void;
         thumbnail: ((portrait: CanvasImageSource | null) => void) | null;
+        /** 소리를 끌 구간(클립 시각) — export.mjs가 오디오에 적용 */
+        mute: [number, number][];
       };
     };
     const r = rendererRef.current;
@@ -162,6 +164,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
       // offset이 음수면(클립이 MV 0초보다 앞에서 시작) 그 앞 구간도 음수 시각으로 그린다 — 작품이 전주를 채운다
       render: (t, footage) => rendererRef.current?.render(ctx, { t: Math.max(Math.min(0, offset), t + offset), footage }),
       thumbnail: r?.thumbnail ? (portrait) => r.thumbnail?.(ctx, portrait) : null,
+      mute: (work.mute ?? []).map(([a, b]) => [a - offset, b - offset] as [number, number]),
     };
     return () => {
       delete hook.__mvExport;
@@ -178,6 +181,13 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     const previewFrom = previewT !== null ? Number(previewT) : null;
     const perf0 = performance.now();
     let raf = 0;
+    // 작품이 지정한 구간(노래 앞 말소리 등)에서는 원본 소리를 잠깐 끈다 — 실제 재생 중일 때만
+    let ducked = false;
+    const duck = (on: boolean) => {
+      if (on === ducked) return;
+      ducked = on;
+      playerRef.current?.setDucked?.(on);
+    };
     // 정지 화면 모드에서는 검수 도구(scripts/mv/sheet.mjs)가 새로고침 없이 시각을 바꿀 수 있다
     const hook = window as unknown as {
       __mvSeek?: (t: number) => void;
@@ -200,6 +210,8 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
         const abs = playerRef.current?.getCurrentTime?.();
         if (typeof abs === 'number' && Number.isFinite(abs)) t = Math.max(Math.min(0, offset), abs - clip.startTime + offset);
       }
+      const live = fixed === null && previewFrom === null;
+      duck(live && t !== null && !!work.mute?.some(([a, b]) => t >= a && t < b));
       const footage = playerBoxRef.current?.querySelector('video') ?? null;
       rendererRef.current?.render(ctx, { t, footage });
       if (debugRef.current) {
@@ -212,6 +224,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      duck(false);
       delete hook.__mvSeek;
       delete hook.__mvDuration;
       delete hook.__mvScenes;

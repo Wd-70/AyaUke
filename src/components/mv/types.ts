@@ -107,5 +107,10 @@ export interface MvWork {
   fonts: { family: string; text: string }[];
   /** 렌더 전에 받아 둘 것(그림 재료 등) — 끝나야 첫 프레임을 그린다(영상 내보내기 첫 프레임부터 같은 그림이 나오게) */
   preload?(): Promise<unknown>;
+  /**
+   * 원본 소리를 끌 구간 [시작, 끝](MV 시각, 초) — 노래 앞 말소리 등. 사이트에서는 그동안 플레이어를 잠깐 음소거하고
+   * (사용자 음소거 설정은 그대로), 영상 내보내기(export.mjs)는 그 구간 소리를 0으로 만든다.
+   */
+  mute?: [number, number][];
   createRenderer(clip: MvClipContext): MvRenderer;
 }

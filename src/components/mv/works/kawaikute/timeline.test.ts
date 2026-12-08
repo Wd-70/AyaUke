@@ -14,10 +14,10 @@ describe('cues', () => {
 });
 
 describe('scenesOf', () => {
-  it('스토리보드 106컷(같은 화면 줄은 앞 컷에 합침), id가 겹치지 않고 빈틈없이 이어진다', () => {
+  it('스토리보드 99컷(같은 화면 줄은 앞 컷에 합침, 탭 뒤 간주 두 곳이 사라져 7컷을 앞뒤 컷에 합침), id가 겹치지 않고 빈틈없이 이어진다', () => {
     const s = scenesOf(LYRICS, CUES);
-    expect(s).toHaveLength(106);
-    expect(new Set(SCENES.map((d) => d.id)).size).toBe(106);
+    expect(s).toHaveLength(99);
+    expect(new Set(SCENES.map((d) => d.id)).size).toBe(99);
     s.slice(1).forEach((x, i) => {
       expect(x.start).toBe(s[i].end);
       expect(x.start).toBeGreaterThan(s[i].start);
@@ -37,9 +37,9 @@ describe('scenesOf', () => {
     });
   });
 
-  it('원본 화면은 여섯 곳(사진 부스·셀카·잡지 표지·거울·후렴3 앞 + 바탕화면 창·두 색 인쇄)', () => {
+  it('원본 화면 자리(사진 부스·셀카·두 색 인쇄·바탕화면 창·잡지 표지·거울·후렴3 앞·후렴3 몰아 보기)', () => {
     const footage = SCENES.filter((d) => d.tech.includes('원본')).map((d) => d.id);
-    expect(footage).toEqual(['booth', 'selfie', 'duotone', 'videoWindow', 'magazine', 'mirror', 'voiceOnly', 'voiceHeart', 'recap']);
+    expect(footage).toEqual(['booth', 'selfie', 'whisper', 'videoWindow', 'magazine', 'mirror', 'voiceOnly', 'voiceHeart', 'recap']);
   });
 
   it('가사 타이밍을 고치면 그 줄에 붙은 컷이 따라 움직이고, 박 보정은 마디에 붙은 컷만 민다', () => {
@@ -58,8 +58,8 @@ describe('「ご・め・ん」 세 박', () => {
   });
 
   it('세 박이 한 박씩 이어지고, 그 줄의 「ごめん」 덩어리 안(다음 줄 전)에 떨어진다', () => {
-    // 후렴3(53·55줄)은 자동 정렬이 무너져 있어(55·56줄 시작이 0.6초 차) 탭 뒤에 확인한다
-    GOMEN3.filter((g) => g.line < 50).forEach((g) => {
+    // 사용자 탭(2026-12-08) 뒤 — 후렴3(53·55줄)까지 모두 그 줄 안에 떨어진다
+    GOMEN3.forEach((g) => {
       const [go, me, n] = gomenBeats(g, CUES);
       expect(me - go).toBeCloseTo(0.375);
       expect(n - me).toBeCloseTo(0.375);

@@ -572,7 +572,7 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     headNeck();
     sideLocks();
     fringe();
-    ahoge();
+    if (!twin || twin.noBeret) ahoge();
     if (twin) {
       ribbons();
       if (!twin.noBeret) beret();
@@ -735,7 +735,8 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
   if (twin) {
     fillPart(twin.ribbon, ribbons);
     if (!twin.noBeret) fillPart(twin.beret, beret);
-    fillPart(pal.accent, ahoge);
+    // 베레모를 쓰면 바보털은 모자에 눌려 가려진다(사용자 지적) — 모자를 벗은 때만
+    else fillPart(pal.accent, ahoge);
     c.restore();
     return;
   }

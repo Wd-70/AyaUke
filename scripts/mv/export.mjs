@@ -8,6 +8,7 @@
  *        [--from 0 --to 30] [--crf 16] [--base http://localhost:3001] [--out 파일.mp4]
  *   예: node scripts/mv/export.mjs maEp3Cz1puEI --song odo --base http://localhost:3001
  *
+ * 작품의 mute 구간(MvWork.mute — 노래 앞 말소리 등)은 소리를 0으로 만든다.
  * 필요한 것: dev 서버(MvStage의 ?export= 모드), D:\cache\ayauke-mv\work\<곡>\source.wav·source.json(fetch_audio.py 결과).
  * 원본 방송 화면은 처음 한 번 다시보기에서 클립 구간만 30fps JPEG로 받아 둔다(work\<곡>\export\footage30, 약 1.5GB —
  * 다 뽑은 뒤 지워도 된다). 결과: D:\cache\ayauke-mv\export\<shareId>[-구간].mp4 (H.264 + AAC 256k).
@@ -84,6 +85,8 @@ async function ensureFootage(dir, src) {
   await page.goto(`${o.base}/mv/${o.id}?export=${width}`, { waitUntil: 'networkidle', timeout: 180000 });
   await page.waitForFunction(() => typeof window.__mvExport?.render === 'function', null, { timeout: 180000 });
   const duration = await page.evaluate(() => window.__mvExport.duration);
+  // 작품이 끈 구간(노래 앞 말소리 등, 클립 시각) — 사이트에서 플레이어를 잠깐 음소거하는 것과 같은 구간을 0으로
+  const mute = await page.evaluate(() => window.__mvExport.mute ?? []);
 
   const from = Number(o.from ?? 0);
   const to = Math.min(Number(o.to ?? duration), duration);
@@ -91,12 +94,19 @@ async function ensureFootage(dir, src) {
   const tag = o.from !== undefined || o.to !== undefined ? `-${from}-${to}` : '';
   const out = o.out ?? path.join('D:/cache/ayauke-mv/export', `${o.id}${tag}.mp4`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
+  // 잘라 낸 소리의 0초 = 클립 시각 from
+  const muteFilter = mute
+    .map(([a, b]) => [a - from, b - from])
+    .filter(([, b]) => b > 0)
+    .map(([a, b]) => `volume=enable='between(t,${Math.max(0, a).toFixed(3)},${b.toFixed(3)})':volume=0`)
+    .join(',');
 
   const ff = spawn('ffmpeg', [
     '-y', '-v', 'error',
     '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
     '-ss', String(src.offset + from), '-t', String(to - from), '-i', audio,
     '-map', '0:v', '-map', '1:a',
+    ...(muteFilter ? ['-af', muteFilter] : []),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', String(o.crf), '-pix_fmt', 'yuv420p', '-r', String(fps),
     '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', out,
   ], { stdio: ['pipe', 'inherit', 'inherit'] });
