@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withApi, ok } from '@/shared/api/handler';
+import { cdnCache } from '@/shared/api/envelope';
 import { listAllClipSummaries } from '@/domains/archive/clip.service';
 import { listLikedClipIds } from '@/domains/engagement/clip-like.service';
 
@@ -19,5 +20,6 @@ export const GET = withApi({ schema: Query }, async ({ input, session }) => {
     ids = channelId ? await listLikedClipIds(channelId) : [];
   }
   const clips = await listAllClipSummaries({ ...input, ids });
-  return ok({ clips, total: clips.length });
+  // 클립 전체 요약은 1.4MB(압축 약 90KB) — 좋아요 목록이 아니면 CDN에 1분 캐시
+  return ok({ clips, total: clips.length }, input.liked ? undefined : cdnCache(60));
 });

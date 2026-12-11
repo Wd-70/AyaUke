@@ -8,7 +8,8 @@ import SongCard from '@/components/SongCard';
 import Footer from '@/components/Footer';
 import SongbookHeader from '@/components/SongbookHeader';
 import { MusicalNoteIcon, Squares2X2Icon, ListBulletIcon } from '@heroicons/react/24/outline';
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { fetchLyricsIndex } from '@/domains/catalog/lyrics.client';
 import { useBulkLikes } from '@/hooks/useLikes';
 import { useSongFilters, type SongFilterSnapshot } from '@/hooks/useSongFilters';
 import { useHistoryRestore } from '@/shared/motion/historyRestore';
@@ -114,7 +115,22 @@ export default function SongbookClient({ songs: initialSongs, error: serverError
   // 뒤로가기로 돌아오면 검색어·필터·불러온 곡 수·스크롤을 되살린다(탭·링크로 새로 열면 처음부터)
   const leaving = useRef<SongbookRestore | null>(null);
   const restored = useHistoryRestore<SongbookRestore>('songbook', () => leaving.current!);
-  const filters = useSongFilters(initialSongs || [], restored?.filters);
+  // 목록에는 가사가 빠져 있다(page.tsx) — "가사도 검색"을 켜면 그때 전체 가사를 받아 검색에만 붙인다.
+  // (편집은 이 가사를 쓰지 않고 그 곡의 저장된 가사를 새로 받는다 — SongDetailModal)
+  const [lyricsIndex, setLyricsIndex] = useState<Record<string, string> | null>(null);
+  const songs = useMemo(
+    () => (lyricsIndex
+      ? (initialSongs || []).map((s) => (s.lyrics === undefined && lyricsIndex[s.id] ? { ...s, lyrics: lyricsIndex[s.id] } : s))
+      : initialSongs || []),
+    [initialSongs, lyricsIndex],
+  );
+  const filters = useSongFilters(songs, restored?.filters);
+  useEffect(() => {
+    if (!filters.includeLyrics || lyricsIndex) return;
+    let alive = true;
+    fetchLyricsIndex().then((index) => { if (alive) setLyricsIndex(index); }).catch(() => { /* 가사 없이 제목·가수로만 검색 */ });
+    return () => { alive = false; };
+  }, [filters.includeLyrics, lyricsIndex]);
   const filteredSongs = filters.filteredSongs;
   // 스크롤 연동 네비/스티키 바 (songbook 한정). CSS 변수(--nav-shift/--nav-height)를
   // 갱신하면 네비·검색바가 이를 CSS로 읽어 함께 움직인다(props 불필요).

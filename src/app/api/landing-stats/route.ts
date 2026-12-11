@@ -40,7 +40,7 @@ async function countReplays(): Promise<number> {
 }
 
 /** 노래책 곡 수 · 라이브 클립 수 · 다시보기 수 · 누적 방송시간 (공개). 실패해도 0으로 폴백. */
-export const GET = withApi({}, async () => {
+export const GET = withApi({ session: false }, async () => {
   await connectDB();
   const [sheetSongs, clipCount, vodCount, history, info] = await Promise.all([
     fetchRawSongsFromSheet().catch(() => [] as unknown[]),

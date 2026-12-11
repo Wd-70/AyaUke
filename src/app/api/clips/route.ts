@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withApi, ok } from '@/shared/api/handler';
+import { cdnCache } from '@/shared/api/envelope';
 import { listPublicClips } from '@/domains/archive/clip.service';
 import { listLikedClipIds } from '@/domains/engagement/clip-like.service';
 
@@ -23,5 +24,6 @@ export const GET = withApi({ schema: Query }, async ({ input, session }) => {
     // 비로그인 → 빈 집합(결과 없음). 로그인 → 좋아요한 클립 id 집합으로 제한.
     ids = channelId ? await listLikedClipIds(channelId) : [];
   }
-  return ok(await listPublicClips({ ...input, ids }));
+  // 좋아요 목록이 아니면 누구에게나 같으니 CDN에 1분 캐시
+  return ok(await listPublicClips({ ...input, ids }), input.liked ? undefined : cdnCache(60));
 });

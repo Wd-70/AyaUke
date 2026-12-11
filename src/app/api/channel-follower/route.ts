@@ -8,7 +8,7 @@ const AYAUKE_CHANNEL_ID = config.chzzkChannelId;
 export const revalidate = 30;
 
 /** 치지직 팔로워 수 (가벼운 단건 조회). 실패해도 0으로 폴백. */
-export const GET = withApi({}, async () => {
+export const GET = withApi({ session: false }, async () => {
   const info = await fetchChzzkChannelInfo(AYAUKE_CHANNEL_ID);
   return ok({ followerCount: info.followerCount ?? 0 });
 });

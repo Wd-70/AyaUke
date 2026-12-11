@@ -7,7 +7,7 @@ import { mergeSongsData } from '@/domains/catalog/merge';
 export const revalidate = 300;
 
 /** 많이 부른 순으로 추천 곡 일부만 가볍게 내려준다(랜딩 미리보기 카드용). */
-export const GET = withApi({}, async () => {
+export const GET = withApi({ session: false }, async () => {
   try {
     const [sheetSongs, mongo] = await Promise.all([
       fetchRawSongsFromSheet(),
