@@ -9,6 +9,7 @@ import User from '@/models/User'
 import UserActivity from '@/models/UserActivity'
 import ChzzkProvider from '@/lib/chzzkOAuthProvider'
 import { getSelectedTitleInfo } from '@/lib/titleSystem'
+import { avatarUrl } from '@/domains/identity/avatar'
 
 // Authorization must be refreshed from DB on every session evaluation; never use stale grants.
 async function getCurrentUser(channelId: string) {
@@ -189,8 +190,10 @@ export const authOptions = {
             // DB에서 가져온 정보로 업데이트 (기존 정보 덮어씀)
             session.user.channelName = user.channelName
             session.user.name = user.displayName || user.channelName
-            session.user.image = user.profileImageUrl || session.user.channelImageUrl
-            session.user.channelImageUrl = user.profileImageUrl || session.user.channelImageUrl
+            // 사진이 이미지 데이터면 짧은 주소로(세션 응답에 사진을 싣지 않는다 — avatar.ts)
+            const image = avatarUrl(user, session.user.channelImageUrl)
+            session.user.image = image
+            session.user.channelImageUrl = image
             session.user.adminScopes = user.adminScopes
             session.user.role = user.role // DB에서 가져온 최신 권한 사용
             session.user.isAdmin = roleToIsAdmin(user)

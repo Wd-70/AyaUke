@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB as connectToDatabase } from '@/shared/db/mongodb';
 import User from '@/models/User';
+import { avatarUrl } from '@/domains/identity/avatar';
 
 /**
  * GET: 특정 User ObjectId로 사용자 정보 조회 (닉네임 확인용)
@@ -55,7 +56,8 @@ export async function GET(
         channelId: user.channelId,
         channelName: user.channelName,
         displayName: user.displayName,
-        profileImageUrl: user.profileImageUrl
+        // 이미지 데이터로 저장된 사진은 짧은 주소로(응답에 사진을 싣지 않는다)
+        profileImageUrl: avatarUrl(user)
       }
     });
 

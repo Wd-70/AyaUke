@@ -27,7 +27,7 @@ export default function ProfileEditor({ isOpen, onClose, onSuccess, initialUserD
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [userProfile, setUserProfile] = useState(null)
+  const [userProfile, setUserProfile] = useState<{ profileImageUrl?: string | null } | null>(null)
   
   const [formData, setFormData] = useState({
     displayName: initialUserData?.displayName || '',
@@ -67,7 +67,8 @@ export default function ProfileEditor({ isOpen, onClose, onSuccess, initialUserD
       // 폴백: 세션 정보 사용
       setFormData({
         displayName: session?.user?.channelName || session?.user?.name || '',
-        profileImageUrl: session?.user?.image || ''
+        // 세션 사진이 짧은 주소면 저장 값으로 쓰지 않는다(그대로 저장하면 사진이 사라진다)
+        profileImageUrl: session?.user?.image?.startsWith('/api/') ? '' : session?.user?.image || ''
       })
     }
   }
@@ -81,11 +82,28 @@ export default function ProfileEditor({ isOpen, onClose, onSuccess, initialUserD
         return
       }
 
+      // 사진은 256px 정사각(가운데)으로 줄여 저장한다 — 원본을 그대로 넣으면 100KB가 넘어 매번 오가는 데이터가 커진다
       const reader = new FileReader()
       reader.onload = (event) => {
-        const result = event.target?.result as string
-        setPreviewImage(result)
-        setFormData(prev => ({ ...prev, profileImageUrl: result }))
+        const src = event.target?.result as string
+        const img = new Image()
+        img.onload = () => {
+          const S = 256
+          const side = Math.min(img.naturalWidth, img.naturalHeight)
+          const canvas = document.createElement('canvas')
+          canvas.width = S
+          canvas.height = S
+          const g = canvas.getContext('2d')
+          if (!g) return
+          g.imageSmoothingQuality = 'high'
+          g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S)
+          const webp = canvas.toDataURL('image/webp', 0.85)
+          const result = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85)
+          setPreviewImage(result)
+          setFormData(prev => ({ ...prev, profileImageUrl: result }))
+        }
+        img.onerror = () => setError('이미지를 읽지 못했어요. 다른 파일로 시도해 주세요.')
+        img.src = src
       }
       reader.readAsDataURL(file)
     }
@@ -141,8 +159,10 @@ export default function ProfileEditor({ isOpen, onClose, onSuccess, initialUserD
   }
 
   const resetImage = () => {
-    setPreviewImage(session?.user?.image || '')
-    setFormData(prev => ({ ...prev, profileImageUrl: session?.user?.image || '' }))
+    // 세션의 사진은 짧은 주소(/api/user/…/avatar)일 수 있으니, 되돌릴 땐 DB에 저장된 원래 값을 쓴다
+    const original = userProfile?.profileImageUrl ?? (session?.user?.image?.startsWith('/api/') ? '' : session?.user?.image || '')
+    setPreviewImage(original || session?.user?.image || '')
+    setFormData(prev => ({ ...prev, profileImageUrl: original || '' }))
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
