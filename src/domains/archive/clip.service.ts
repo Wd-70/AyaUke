@@ -152,25 +152,13 @@ const PUBLIC_SORTS: Record<NonNullable<PublicClipsQuery['sort']>, Record<string,
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * 공개 클립 전체 요약 — 검색 모드용. 클라이언트가 isTextMatch(초성·한영·띄어쓰기 무시)로
- * 즉시 필터링한다(노래책 검색과 동일 UX). 검색은 q를 받지 않고 플랫폼/검증만 적용.
+ * 공개 클립 전체 요약 — 검색 색인용(clip-index.snapshot.ts). _id 순으로 고정해 지문이 순서 때문에 바뀌지 않게.
+ * 정렬·플랫폼·검증 필터는 브라우저가 이 색인 하나로 한다(clip-index.query.ts).
  */
-export async function listAllClipSummaries({
-  sort = 'popular',
-  platform = 'all',
-  verified = false,
-  ids,
-}: Omit<PublicClipsQuery, 'q' | 'page' | 'limit'>): Promise<PublicClipSummary[]> {
-  if (ids && ids.length === 0) return [];
-  const match: Record<string, unknown> = { sourceUnavailable: { $ne: true } };
-  if (platform === 'chzzk') match.platform = 'chzzk';
-  if (platform === 'youtube') match.platform = { $in: ['youtube', null] };
-  if (verified) match.isVerified = true;
-  if (ids) match._id = { $in: ids };
-
-  const clips = await SongVideo.find(match)
-    .sort(PUBLIC_SORTS[sort])
-    .limit(6000) // 안전 상한
+export async function listClipIndexSummaries(): Promise<PublicClipSummary[]> {
+  const clips = await SongVideo.find({ sourceUnavailable: { $ne: true } })
+    .sort({ _id: 1 })
+    .limit(20000) // 안전 상한
     .select(SUMMARY_FIELDS)
     .lean<Record<string, unknown>[]>();
 

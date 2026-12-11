@@ -53,6 +53,7 @@ interface UseClipLikeReturn {
 /** 개별 클립 좋아요 상태 + 카운트. initialCount는 클립 데이터의 likeCount. */
 export function useClipLike(clipId: string, initialCount = 0): UseClipLikeReturn {
   const { channelId, likesMap, merge } = useClipLikesCache();
+  const queryClient = useQueryClient();
   const liked = likesMap[clipId] ?? false;
   const [count, setCount] = useState(initialCount);
 
@@ -75,6 +76,8 @@ export function useClipLike(clipId: string, initialCount = 0): UseClipLikeReturn
     },
     onSuccess: (serverCount) => {
       if (typeof serverCount === 'number') setCount(serverCount);
+      // 클립 검색의 "좋아요한 클립" 필터(useAllClips)가 바로 반영되게
+      void queryClient.invalidateQueries({ queryKey: ['likedClipIds'] });
     },
     onError: (_err, _vars, ctx) => {
       if (ctx) {

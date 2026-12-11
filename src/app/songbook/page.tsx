@@ -21,7 +21,8 @@ export default async function SongbookPage() {
     const list = songbookList(merged);
     return (
       <SongbookClient
-        firstSongs={list.songs.slice(0, SONGBOOK_FIRST)}
+        /* 첫 곡들은 좋아요 수까지 실어 바로 그린다(목록 지문에서는 빠져 있다) */
+        firstSongs={list.songs.slice(0, SONGBOOK_FIRST).map((s, i) => ({ ...s, likeCount: merged[i].likeCount }))}
         total={list.songs.length}
         listVersion={list.version}
         lyricsVersion={songbookLyrics(merged).version}
