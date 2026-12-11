@@ -9,7 +9,7 @@ import Footer from '@/components/Footer';
 import SongbookHeader from '@/components/SongbookHeader';
 import { MusicalNoteIcon, Squares2X2Icon, ListBulletIcon } from '@heroicons/react/24/outline';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { fetchLyricsIndex } from '@/domains/catalog/lyrics.client';
+import { useSongbookList, useSongbookLyrics } from '@/domains/catalog/songbook.store';
 import { useBulkLikes } from '@/hooks/useLikes';
 import { useSongFilters, type SongFilterSnapshot } from '@/hooks/useSongFilters';
 import { useHistoryRestore } from '@/shared/motion/historyRestore';
@@ -59,14 +59,22 @@ function useChunkedRender(items: Song[], chunkSize: number = 20, initialCount?: 
 }
 
 interface SongbookClientProps {
-  songs: Song[];
+  /** HTML에 실린 첫 화면 곡(검색 노출·첫 그림용) */
+  firstSongs: Song[];
+  /** 전체 곡 수 */
+  total: number;
+  /** 노래책 목록·가사 지문 — 브라우저 저장본과 같으면 다시 받지 않는다(songbook.store.ts) */
+  listVersion: string;
+  lyricsVersion: string;
   error?: string | null;
 }
 
-export default function SongbookClient({ songs: initialSongs, error: serverError }: SongbookClientProps) {
+export default function SongbookClient({ firstSongs, total, listVersion, lyricsVersion, error: serverError }: SongbookClientProps) {
   // songbook 페이지 활동 추적
   useActivity()
-  
+  // 전체 목록: 첫 곡들로 그린 뒤 저장본(지문이 같으면 그대로)이나 서버에서 받은 것으로 바꾼다
+  const { songs: initialSongs } = useSongbookList(firstSongs, listVersion);
+
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showNumbers, setShowNumbers] = useState(false); // 번호 표시 상태
   // 보기 모드: grid(카드) | list(compact). 사용자가 고른 값만 브라우저에 저장.
@@ -115,22 +123,18 @@ export default function SongbookClient({ songs: initialSongs, error: serverError
   // 뒤로가기로 돌아오면 검색어·필터·불러온 곡 수·스크롤을 되살린다(탭·링크로 새로 열면 처음부터)
   const leaving = useRef<SongbookRestore | null>(null);
   const restored = useHistoryRestore<SongbookRestore>('songbook', () => leaving.current!);
-  // 목록에는 가사가 빠져 있다(page.tsx) — "가사도 검색"을 켜면 그때 전체 가사를 받아 검색에만 붙인다.
+  // 목록에는 가사가 빠져 있다 — "가사도 검색"을 한 번 켜면 그때 가사(저장본 또는 서버)를 받아 검색에만 붙인다.
   // (편집은 이 가사를 쓰지 않고 그 곡의 저장된 가사를 새로 받는다 — SongDetailModal)
-  const [lyricsIndex, setLyricsIndex] = useState<Record<string, string> | null>(null);
+  const [wantLyrics, setWantLyrics] = useState(restored?.filters.includeLyrics ?? false);
+  const lyricsIndex = useSongbookLyrics(wantLyrics, lyricsVersion);
   const songs = useMemo(
     () => (lyricsIndex
-      ? (initialSongs || []).map((s) => (s.lyrics === undefined && lyricsIndex[s.id] ? { ...s, lyrics: lyricsIndex[s.id] } : s))
-      : initialSongs || []),
+      ? initialSongs.map((s) => (s.lyrics === undefined && lyricsIndex[s.id] ? { ...s, lyrics: lyricsIndex[s.id] } : s))
+      : initialSongs),
     [initialSongs, lyricsIndex],
   );
   const filters = useSongFilters(songs, restored?.filters);
-  useEffect(() => {
-    if (!filters.includeLyrics || lyricsIndex) return;
-    let alive = true;
-    fetchLyricsIndex().then((index) => { if (alive) setLyricsIndex(index); }).catch(() => { /* 가사 없이 제목·가수로만 검색 */ });
-    return () => { alive = false; };
-  }, [filters.includeLyrics, lyricsIndex]);
+  useEffect(() => { if (filters.includeLyrics) setWantLyrics(true); }, [filters.includeLyrics]);
   const filteredSongs = filters.filteredSongs;
   // 스크롤 연동 네비/스티키 바 (songbook 한정). CSS 변수(--nav-shift/--nav-height)를
   // 갱신하면 네비·검색바가 이를 CSS로 읽어 함께 움직인다(props 불필요).
@@ -243,7 +247,7 @@ export default function SongbookClient({ songs: initialSongs, error: serverError
 
       <main className="relative z-10 pt-20 sm:pt-24 pb-8 sm:pb-12 px-3 sm:px-4 lg:px-6 xl:px-8 max-w-[1400px] mx-auto">
         <SongbookHeader 
-          totalSongs={initialSongs?.length || 0}
+          totalSongs={Math.max(total, initialSongs.length)}
           filteredSongs={filteredSongs.length || 0}
           isLoading={isLoading}
         />
