@@ -4,8 +4,8 @@ import { fetchChzzkChannelInfo } from '@/domains/archive/chzzk.client';
 
 const AYAUKE_CHANNEL_ID = config.chzzkChannelId;
 
-// 팔로워 수만 가볍게 — 거의 실시간으로 보여주기 위해 짧은 캐시 (공개).
-export const revalidate = 30;
+// 팔로워 수만 가볍게 — 1분 캐시(공개). 랜딩도 1분마다 다시 묻는다(useFollowerCount).
+export const revalidate = 60;
 
 /** 치지직 팔로워 수 (가벼운 단건 조회). 실패해도 0으로 폴백. */
 export const GET = withApi({ session: false }, async () => {

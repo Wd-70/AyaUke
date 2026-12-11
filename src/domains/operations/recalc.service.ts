@@ -2,6 +2,7 @@ import Like from '@/domains/engagement/like.schema';
 import SongDetail from '@/domains/catalog/song.schema';
 import SongVideo from '@/domains/archive/schemas/song-video.schema';
 import { toKstDateString } from '@/shared/utils/stream-date';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 
 /**
  * 비정규화 카운트 재계산 잡.
@@ -94,6 +95,9 @@ export async function recalculateSongStats(songId?: string): Promise<RecalcResul
       errorCount++;
     }
   }
+
+  // 부른 횟수·최근 부른 날은 노래책 목록 지문에 들어간다
+  if (processedCount > 0) revalidateSongbook();
 
   return {
     processedCount,

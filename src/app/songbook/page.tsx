@@ -33,5 +33,6 @@ export default async function SongbookPage() {
   }
 }
 
-// 5분 캐시(CDN에서 나감). 곡을 저장하면 revalidateSongbook()이 바로 다시 만든다.
-export const revalidate = 300;
+// 1시간 캐시(CDN에서 나감). 곡 저장·클립 통계 갱신은 revalidateSongbook()이 바로 다시 만들고,
+// 이 시간은 구글 시트를 직접 고친 것이 늦게 반영되는 최대치다.
+export const revalidate = 3600;

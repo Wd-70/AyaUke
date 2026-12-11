@@ -44,7 +44,7 @@ export function usePublicClips(filters: ClipsFilters) {
     queryFn: ({ pageParam }) => fetchClips(filters, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.pagination.hasMore ? last.pagination.page + 1 : undefined),
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60 * 1000, // 서버도 5분 캐시(/api/clips)
   });
 
   // 페이지 경계의 동률/데이터 변동으로 중복이 섞여도 키 충돌이 없도록 id 기준 중복 제거

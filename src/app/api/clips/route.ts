@@ -24,6 +24,6 @@ export const GET = withApi({ schema: Query }, async ({ input, session }) => {
     // 비로그인 → 빈 집합(결과 없음). 로그인 → 좋아요한 클립 id 집합으로 제한.
     ids = channelId ? await listLikedClipIds(channelId) : [];
   }
-  // 좋아요 목록이 아니면 누구에게나 같으니 CDN에 1분 캐시
-  return ok(await listPublicClips({ ...input, ids }), input.liked ? undefined : cdnCache(60));
+  // 좋아요 목록이 아니면 누구에게나 같으니 CDN에 5분 캐시(인기·재생순 목록을 다시 만드는 횟수를 줄인다)
+  return ok(await listPublicClips({ ...input, ids }), input.liked ? undefined : cdnCache(300));
 });
