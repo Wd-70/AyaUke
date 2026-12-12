@@ -34,7 +34,7 @@ README를 처음부터 읽고 시작한다(특히 '검수 목록', '기획 원�
 - 뼈대·코드(`timeline.ts`, 장면 파일, `index.ts`, registry) 작성
 - `approved-clips.json` 수정 — 고른 클립은 PLAN.md에 적기만
 - **운영 DB에 쓰기** — 읽기는 된다(`npm run db:inspect`, `scripts/db/client.mjs`). 공식 가사가 DB와 다르면 PLAN.md에 '고칠 곳'으로 적고 고치지 않는다
-- push, 유튜브, 사이트 배포
+- push, 사이트 배포, '아야 뮤비' 유튜브 채널에 올리기·바꾸기 (유튜브에서 원곡·공식 MV를 보거나 yt-dlp로 받는 것은 된다)
 
 ## 2. 이번 대상
 
