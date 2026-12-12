@@ -18,13 +18,15 @@ function whisper(f: Shot) {
   const dy = 14 * Math.sin(3 * t);
   const first = t < at(41, 2);
   const age = t - at(41, first ? 1 : 2);
+  const p = step(139.7, 140.3, t);
+  const join: [number, number] = [lerp(x, 636, p), lerp(y + 57, 464, p)];
   const wire: Thread = {
-    a: [x, y + 67], b: [1301, 408 + dy], sag: 1 + 24 * Math.sin(age * 1.5),
+    a: join, b: [1301, 408 + dy], sag: 1 + 24 * Math.sin(age * 1.5),
     amp: 37 * step(0, 0.14, age) * voice, cycles: 6,
     phase: age * 3.6, wave: age * 0.77, ink: first ? cream : mint, width: 2 + voice * 5,
   };
   thread(c, wire);
-  thread(c, { a: [-20, 344], b: [x, y + 48], sag: 28, width: 2.6 + 3 * voice, ink: peach });
+  thread(c, { a: [-20, 344], b: join, sag: 28, width: 2.6 + 3 * voice, ink: peach });
   for (let i = 0; i < 3; i++) {
     const p = clamp(age * 0.83 - i * 0.07);
     const q = onThread(wire, p);
@@ -35,18 +37,9 @@ function whisper(f: Shot) {
   dust(c, t * 0.31, '#ffe9d398', 14);
   if (t >= 134.2 && t < 139.9) {
     const w = 274 + 45 * growth;
-    c.save();
-    c.beginPath();
-    c.rect(x - 223, y - 302 * (1 - out), 446, 604 * (1 - out));
-    c.clip();
-    portrait(f, 2, x, y, w, 397 + growth * 48, 0.055 * Math.sin(t * 1.5) - 0.055);
-    c.restore();
+    portrait(f, 2, x, y, w, 397 + growth * 48, 0.055 * Math.sin(t * 1.5) - 0.055, out);
   }
-  const p = step(139.7, 140.3, t);
-  if (p > 0) {
-    const xx = lerp(x + 48, 636, p), yy = lerp(y + 53, 464, p);
-    knot(c, xx, yy, p * 2, -0.28 + p, peach);
-  }
+  if (p > 0) knot(c, ...join, p * 2, -0.28 + p, peach);
   if (n === 48 && t < at(41, 1)) {
     words(f, 882, 306, 115, 320, { ...darkType, face: 'book', to: 1 });
   } else {

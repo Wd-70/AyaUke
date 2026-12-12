@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
 import { lerp } from '../../engine';
-import { girl, listen, open, palm } from './aya';
+import { forearm, girl, listen, open } from './aya';
 import { audience, dancer, unison } from './dance';
 import {
-  bell, cream, dusk, fade, gold, grad, heart, lilac, mint, oval, peach, pink,
+  bell, cream, dusk, fade, gold, heart, mint, oval, peach, pink,
   place, plum, poly, sparkle, step, white, type C, type Shot, type XY,
 } from './kit';
 import { darkType, lettering, words } from './lettering';
@@ -104,10 +104,17 @@ function arrival(f: Shot) {
 
 function realSeat(f: Shot) {
   const { c, t, n, at } = f;
+  const show = step(157.86, 158.15, t);
+  const close = step(163.74, 164.1, t);
+  const retreat = step(163.56, 164.1, t);
+  if (retreat > 0) {
+    fromAbove(f, 0);
+    c.save();
+    oval(c, 640, 358, (1 - retreat) * 798, (1 - retreat) * 780);
+    c.clip();
+  }
   theatre(f, t * 0.23, 0.53);
-  const show = step(157.88, 158.21, t);
-  const close = step(163.76, 164.12, t);
-  const y = 366 - 6 * Math.sin((t - 158.3) * 2) * (1 - step(160, 161.05, t));
+  const y = 344 - 6 * Math.sin((t - 158.3) * 2) * (1 - step(160, 161.05, t));
   const dancers: XY[] = [[126, 514], [296, 384], [986, 390], [1154, 528], [124, 222]];
   for (const [i, [x, sy]] of dancers.entries()) {
     fade(c, n === 58 ? 0.44 : 0.9);
@@ -122,7 +129,7 @@ function realSeat(f: Shot) {
     const taut = step(-0.04, 0.14, a);
     for (const side of [-1, 1]) {
       const wire: Thread = {
-        a: [640 + side * 144, 480 - i * 104], b: [640 + side * 663, 638 - i * 213],
+        a: [640 + side * 144 * step(158.1, 158.27, t), 480 - i * 104], b: [640 + side * 663, 638 - i * 213],
         sag: (1 - taut) * 48 + 3 * Math.cos(t * 4 + i),
         width: 4 + 4 * bell(a - 0.11), ink: taut ? [gold, mint, pink][i] : '#ffcdc281',
         amp: 41 * bell(a - 0.15, 0.22), wave: a * 2.6, phase: t * 5,
@@ -134,14 +141,16 @@ function realSeat(f: Shot) {
       }
     }
   }
+  // 창 바깥부터 무대가 돌아온다. 표정은 끝까지 같은 크기로, 현재 방송 프레임 한 장만 남긴다.
+  if (retreat > 0) {
+    c.restore();
+    fade(c, 1 - step(0.31, 0.65, retreat));
+    oval(c, 640, 358, (1 - retreat) * 798, (1 - retreat) * 780, undefined, peach, 4);
+    c.restore();
+  }
   const large = step(158.1, 159.42, t);
   if (t >= 158.1 && t < 164.1) {
-    c.save();
-    c.beginPath();
-    c.rect(396, 364 - 336 * (1 - close), 488, 672 * (1 - close));
-    c.clip();
-    portrait(f, 3, 640, y, 338 + 46 * large, 486 + 44 * large);
-    c.restore();
+    portrait(f, 3, 640, y, 338 + 46 * large, 486 + 44 * large, 0, close);
   } else if (t < 158.1) {
     girl(f, 640, 572, 346, listen, { front: 'right' });
   }
@@ -152,7 +161,7 @@ function realSeat(f: Shot) {
       ...darkType, active: white, edge: dusk, from: right ? 1 : 0, to: right ? 2 : 1, angle: right ? 0.08 : -0.08,
     });
   } else if (n === 59) {
-    words(f, 640, 660, 46, 760, { ...darkType, edge: dusk });
+    words(f, 193, 209, 47, 330, { ...darkType, edge: dusk, to: 1, angle: -0.09 });
   } else {
     for (let i = 0; i < 3; i++) {
       const age = t - at(49, i);
@@ -168,15 +177,20 @@ function realSeat(f: Shot) {
 }
 const gumColor = '#ffaabe';
 
-function high(f: Shot) {
-  const { c, t, at, u, beat } = f;
+function fromAbove(f: Shot, u: number) {
+  const { c, beat } = f;
   theatre(f, 0.16 - u * 0.24, 0.88);
   const p = step(0.02, 0.38, u);
-  const cam = lens(6.68 - p * 0.68, 14 + p * 2, 1.15, -0.08 + 0.08 * p);
+  const cam = lens(6.68 - p * 0.68, 15.3 + p * 0.7, 1.15, -0.1 + 0.08 * p + 0.04 * u);
   perform(f, orbit(cam), d => {
     const delay = d.id * 0.19 * (1 - step(0, 0.69, u));
     dancer(c, d.x, d.y, d.scale * 2.56, beat - delay);
   }, 1, step(0.07, 0.53, u));
+}
+
+function high(f: Shot) {
+  const { c, t, at } = f;
+  fromAbove(f, (t - 164.1) / Math.max(0.18, at(51) - 164.1));
   words(f, 640, 365, 45, 362, { rows: [1, 1], ...darkType, active: white, edge: plum });
   if (t > at(50, 1)) {
     const k = step(at(50, 1), at(51), t);
@@ -209,16 +223,14 @@ function finish(f: Shot) {
     const x = 723 + (t - 168.7) * 70;
     const a = step(169.34, 170.2, t);
     thread(c, { a: [x, y], b: [1330, y - 171], sag: 85 + 104 * a, width: 12, ink: gold });
-    place(c, x - 84, y + 11, -1.83 - 0.3 * a, 3.9, 3.9);
-    poly(c, [[-24, -340], [24, -340], [14, 10], [-14, 10]], grad(c, -24, 0, 24, 0, lilac, white), plum, 1.4);
-    palm(c, '#ffe0cc', plum, 1.8, 1);
-    poly(c, [[-29, -183], [29, -183], [42, -8], [-42, -8]], white, plum, 2);
-    poly(c, [[-42, -20], [42, -20], [42, -9], [-42, -9]], gold);
+    const turn = -1.83 - 0.3 * a;
+    place(c, x + 3.9 * 262 * Math.sin(turn), y - 3.9 * 262 * Math.cos(turn), turn, 3.9);
+    forearm(c, 241, undefined, 1);
     c.restore();
     knot(c, x, y, 1.05, -0.5 + a, pink);
     c.restore();
   }
-  words(f, 640, 117, 74, 970, { ...darkType, edge: dusk });
+  words(f, 640, 86, 72, 970, { ...darkType, edge: dusk });
 }
 
 export function finale(f: Shot) {

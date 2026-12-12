@@ -53,6 +53,7 @@ export function prepareDance() {
 }
 
 let shared: C | undefined;
+let between: C | undefined;
 export function unison(b: number, kind: 'land' | 'heart' | 'finish') {
   const c = shared ??= surface(480, 646);
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
@@ -94,12 +95,20 @@ export function dancer(c: C, x: number, y: number, h: number, b: number, same?: 
   if (same) draw(same);
   else {
     const a = frame - i;
-    draw(sprite(i));
-    if (a > 0.001) {
-      c.save();
-      c.globalAlpha *= a;
-      draw(sprite((i + 1) % frames));
-      c.restore();
+    if (a < 0.001) draw(sprite(i));
+    else {
+      // 이전 자세가 새 자세의 투명한 부분에 남지 않도록 알파까지 두 프레임의 가중합을 낸다.
+      const s = sprite(i);
+      const g = between ??= surface(s.width, s.height);
+      g.save();
+      g.clearRect(0, 0, s.width, s.height);
+      g.globalAlpha = 1 - a;
+      g.drawImage(s, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = a;
+      g.drawImage(sprite((i + 1) % frames), 0, 0);
+      g.restore();
+      draw(g.canvas);
     }
   }
 }
@@ -125,7 +134,7 @@ export function audience(c: C, t: number, beat: number, cover: number) {
     c.lineTo(15, 20);
     c.lineTo(29, 210);
     c.closePath();
-    paint(c, ink, '#ae6798', 2);
+    paint(c, ink, '#ae6798', 2 * (1 - step(0.2, 0.72, cover)));
     if (i % 3 === 0 && clamp(1 - cover * 4)) oval(c, 0, 26, 18, 3, cream);
     c.restore();
   }

@@ -1,7 +1,7 @@
 import { clamp, lerp, TAU } from '../../engine';
 import { cropRect } from '../kawaikute/kit';
 import {
-  bell, cream, fade, gold, grad, mint, oval, paint, peach, pink, place, plum, poly,
+  bell, cream, fade, gold, grad, heart, mint, oval, paint, peach, pink, place, plum, poly,
   sparkle, step, white, type C, type Shot,
 } from './kit';
 import { words } from './lettering';
@@ -19,12 +19,19 @@ function border(c: C, w: number, h: number, taper: number) {
 }
 
 /** 원본은 항상 지금 시각 한 장. 바깥쪽은 종이 테에 가려져 원본 직사각형의 모서리가 드러나지 않는다. */
-export function portrait(f: Shot, id: 1 | 2 | 3 | 4, x: number, y: number, w: number, h: number, a = 0) {
+export function portrait(f: Shot, id: 1 | 2 | 3 | 4, x: number, y: number, w: number, h: number, a = 0, close = 0) {
   const { c, t, region, video } = f;
   const taper = id === 4 ? 0.98 : 0.91;
   const col = [pink, peach, mint, '#ba4565'][id - 1];
   const tw = id === 1 ? 3 * bell(t - 77.03) : id === 4 ? 1.6 * bell(t - 185.24) : 0;
   place(c, x, y, a, 1);
+  const rx = (w * 0.69 + 18) * (1 - close), ry = (h * 0.7 + 27) * (1 - close);
+  const focus = -0.085 * h * step(0.03, 0.43, close);
+  if (close > 0) {
+    c.save();
+    oval(c, 0, focus, rx, ry);
+    c.clip();
+  }
   place(c, 6, 14, 0, 1);
   border(c, w + 44, h + 44, taper);
   paint(c, id === 4 ? '#af5c5659' : '#190e2599', plum, 3);
@@ -58,6 +65,22 @@ export function portrait(f: Shot, id: 1 | 2 | 3 | 4, x: number, y: number, w: nu
   // 테의 빛은 컵 솔기에서만 반짝인다.
   const r = id === 4 ? 12 : 16 + 4 * Math.cos(t * 3);
   sparkle(c, 0.44 * w + 7, -0.43 * h, r, white, 0.24);
+  if (close > 0) {
+    c.restore();
+    // 닫히는 마지막 네 프레임은 눈 한쪽만 남기지 않고 작은 하트로 봉한다.
+    const seal = step(0.48, 0.72, close);
+    if (seal > 0) {
+      fade(c, seal);
+      oval(c, 0, focus, rx, ry, col);
+      heart(c, 0, focus, rx * 0.63, cream);
+      c.restore();
+    }
+    fade(c, step(0.25, 0.39, close));
+    oval(c, 0, focus, rx, ry, undefined, plum, 15);
+    oval(c, 0, focus, rx, ry, undefined, grad(c, -rx, -ry, rx, ry, col, cream, gold, col), 10);
+    sparkle(c, 0.71 * rx, focus - 0.705 * ry, 12 + 16 * close, white, 0.28);
+    c.restore();
+  }
   c.restore();
 }
 
