@@ -110,6 +110,17 @@ export function girl(f: Pick<Shot, 'c' | 't' | 'phase' | 'beat'>, x: number, gro
   c.bezierCurveTo(18, 25, 2, 37, -17, -9);
   c.quadraticCurveTo(-60, 56, -83, -34);
   paint(c, grad(c, 0, -78, 0, 25, '#9473cb', colors.hair, '#d7bffc'));
+  // 옆을 볼 때 먼 쪽 리본의 끈이 앞머리 안에서 눈처럼 한 획만 드러나지 않게 덮는다.
+  if (j.face > 0.26) {
+    c.beginPath();
+    c.moveTo(4, -32);
+    c.bezierCurveTo(35, -67, 88, -52, 85, 20);
+    c.quadraticCurveTo(66, 15, 58, 24);
+    c.quadraticCurveTo(45, 22, 33, 16);
+    c.quadraticCurveTo(14, 27, 5, 22);
+    c.closePath();
+    paint(c, grad(c, 0, -47, 0, 24, '#b59bea', colors.hair, '#d7bffc'));
+  }
   for (let i = -2; i <= 2; i++) {
     const sx = i * 29;
     c.beginPath();
@@ -134,7 +145,7 @@ export function girl(f: Pick<Shot, 'c' | 't' | 'phase' | 'beat'>, x: number, gro
   for (const [which, elbow, wrist, sign] of [['left', j.le, j.lh, -1], ['right', j.re, j.rh, 1]] as const) {
     const dx = wrist[0] - elbow[0], dy = wrist[1] - elbow[1];
     const front = o.front === 'both' || o.front === which;
-    if (!front && h < 220) continue;
+    if (!front && (h < 220 || (j.face > 0.8 && which === 'right'))) continue;
     place(c, elbow[0] * 1000, elbow[1] * 1000, -Math.atan2(dx, dy), sign, 1);
     const len = 1000 * Math.hypot(dx, dy);
     if (front) forearm(c, len, colors, o.grip);
