@@ -1,6 +1,6 @@
 import { clamp, hash, lerp, TAU } from '../../engine';
 import {
-  arc, bell, berry, cream, fade, foldHeart, gold, grad, heart, mint, oval, paint, peach,
+  arc, bell, berry, cream, fade, foldHeart, gold, grad, heart, heartPath, mint, oval, paint, peach,
   pink, place, plum, poly, sparkle, white, type C, type Ink, type XY,
 } from './kit';
 
@@ -165,6 +165,39 @@ export function cup(c: C, x: number, y: number, r: number, angle: number, col: s
   paint(c, undefined, white, 4.4);
   const q = 2.0 + Math.sin(t * 2) * 0.5;
   sparkle(c, Math.cos(q) * 98, Math.sin(q) * 98 * v, 4, white, 0.1);
+  c.restore();
+}
+
+/** 한 번 뚫은 종이를 두 번 본다. 스프링에 달린 원본과 둘째 후렴 전경이 같은 칼선이다. */
+export function slip(c: C, x: number, y: number, radius: number, angle: number) {
+  place(c, x, y, angle, radius);
+  for (const shadow of [true, false]) {
+    c.save();
+    if (shadow) c.translate(-0.085, 0.16);
+    c.beginPath();
+    c.moveTo(-1.54, -1.51);
+    c.lineTo(0.98, -1.51);
+    c.lineTo(1.54, -0.95);
+    c.lineTo(1.54, 1.51);
+    c.lineTo(-1.54, 1.51);
+    c.closePath();
+    heartPath(c, 0, 0, 1);
+    c.fillStyle = shadow ? '#40112c55' : grad(c, -1.42, -1, 1.5, 1.53, cream, white, '#ffc7a0');
+    c.fill('evenodd');
+    if (!shadow) paint(c, undefined, plum, 0.025);
+    c.restore();
+  }
+  c.save();
+  c.setLineDash([0.045, 0.069]);
+  poly(c, [[1.42, -0.85], [1.42, 1.39], [-1.42, 1.39], [-1.42, -1.39], [0.86, -1.39]], undefined, berry, 0.023);
+  c.restore();
+  heart(c, 0, 0, 1.1, undefined, berry, 0.022);
+  poly(c, [[0.96, -1.5], [0.82, -0.74], [1.52, -0.94]], '#48263f46');
+  poly(c, [[0.98, -1.51], [0.97, -0.95], [1.54, -0.95]], grad(c, 1.12, -1.3, 1, -0.94, mint, '#c6fff0'), plum, 0.017);
+  for (let i = -1; i <= 1; i++) {
+    const sign = i === 0 ? -1 : 1;
+    sparkle(c, i * 1.21, 1.18 * sign, 0.13, i === 0 ? berry : gold, i * 0.27);
+  }
   c.restore();
 }
 

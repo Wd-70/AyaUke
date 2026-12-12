@@ -5,7 +5,7 @@ import { ENVELOPE } from './envelope';
 import { paper, type Fonts, type Shot } from './kit';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, LYRICS, scenesOf } from './timeline';
 import { VOICE } from './voice';
-import { cheekDance, girl } from './aya';
+import { foil } from './foil';
 import { panels } from './panels';
 import { hook } from './hook';
 import { sunset } from './sunset';
@@ -14,31 +14,22 @@ import { finale } from './finale';
 import { bridge } from './bridge';
 import { answer, call } from './call';
 import { intro, title } from './intro';
-import { words } from './lettering';
-import { cream, field, peach, pink } from './kit';
-import { cup, thread } from './paper';
 
 const volume = decodeEnvelope(ENVELOPE);
 const voice = decodeVoice(VOICE);
 
 function draw(f: Shot) {
-  const { c, n, t } = f;
+  const { n } = f;
   if (n <= 6) intro(f);
   else if (n <= 14) morning(f);
   else if (n <= 18) panels(f);
   else if (n <= 26) hook(f);
-  else if (n >= 27 && n <= 31) call(f);
-  else if (n >= 32 && n <= 39) sunset(f);
-  else if (n >= 48 && n <= 52) bridge(f);
-  else if (n >= 61) answer(f);
-  else if (n >= 53) finale(f);
-  else {
-    field(c, cream, peach);
-    thread(c, { a: [0, 400], b: [520, 520], amp: 15, phase: t });
-    cup(c, 530, 312, 126, 0.1, pink, t);
-    girl(f, 875, 610, 505, cheekDance(f.beat - 140), { front: 'both' });
-    words(f, 640, 658, 53, 1110);
-  }
+  else if (n <= 31) call(f);
+  else if (n <= 39) sunset(f);
+  else if (n <= 47) foil(f);
+  else if (n <= 52) bridge(f);
+  else if (n <= 60) finale(f);
+  else answer(f);
 }
 
 export function createHoneyHeart(clip: MvClipContext, fonts: Fonts): MvRenderer {

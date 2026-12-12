@@ -8,7 +8,7 @@ import {
   type C, type Shot, type XY,
 } from './kit';
 import { book, words } from './lettering';
-import { confetti, cup, knot, onThread, ring, spring, thread, type Thread } from './paper';
+import { confetti, cup, knot, onThread, ring, slip, spring, thread, type Thread } from './paper';
 
 function sky(f: Shot, drift: number) {
   const { c, t } = f;
@@ -153,12 +153,15 @@ function unfold(f: Shot) {
   const h = 63 + 210 * step(at(6), at(7) + 0.14, t) + 143 * jump + 19 * voice;
   const top = spring(c, x, base, h, t, 177 + jump * 17);
   cup(c, x + 7, base - 25, 157, -0.05, pink, t, 0.14);
-  if (jump < 1) foldHeart(c, top[0], top[1] - 27, 52, 0.08 * Math.sin(t * 6), 0.13);
-  if (n === 13) {
+  const tab = step(at(6) + 0.26, at(7) - 0.15, t);
+  const a0 = 0.08 * Math.sin(t * 6);
+  if (tab > 0) slip(c, top[0], top[1] - 27, 53 * tab, a0);
+  if (t < peak) foldHeart(c, top[0], top[1] - 27, 52, a0, 0.13);
+  if (n === 13 && t >= peak) {
     confetti(c, t - peak + 0.03, x, 276, 32, 0.91, -24);
     const a = clamp((t - peak) / 1.5);
-    const r = 43 + a ** 2 * 169;
-    foldHeart(c, top[0] - a * 171, 200 + 368 * a * a - 120 * Math.sin(a * 4), r, 0.31 - a, a * 3.5);
+    const r = 52 + a ** 2 * 169;
+    foldHeart(c, top[0] - a * 171, top[1] - 27 + 437 * a * a - 96 * Math.sin(a * 4), r, a0 - a, 0.13 + a * 3.5);
   }
   words(f, 365, 323 + 12 * Math.sin(t * 3), n === 12 ? 77 : 68, 547, { ...book, rows: [1, 1], angle: -0.09 });
   dust(c, t, white, 17);
