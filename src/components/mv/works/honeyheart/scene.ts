@@ -6,6 +6,8 @@ import { paper, type Fonts, type Shot } from './kit';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, LYRICS, scenesOf } from './timeline';
 import { VOICE } from './voice';
 import { cheekDance, girl } from './aya';
+import { panels } from './panels';
+import { hook } from './hook';
 import { sunset } from './sunset';
 import { morning } from './morning';
 import { finale } from './finale';
@@ -23,6 +25,8 @@ function draw(f: Shot) {
   const { c, n, t } = f;
   if (n <= 6) intro(f);
   else if (n <= 14) morning(f);
+  else if (n <= 18) panels(f);
+  else if (n <= 26) hook(f);
   else if (n >= 27 && n <= 31) call(f);
   else if (n >= 32 && n <= 39) sunset(f);
   else if (n >= 48 && n <= 52) bridge(f);

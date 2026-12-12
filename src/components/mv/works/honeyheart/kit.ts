@@ -169,7 +169,8 @@ export function print(c: C, ink: string, size: number, angle = -0.22, drift = 0)
     tile = g.canvas;
     screens.set(ink, tile);
   }
-  place(c, 640 + drift % (size * 2), 360, angle, size / 32);
+  place(c, 640, 360, angle, size / 32);
+  c.translate((drift / size % 1) * 32, 0);
   const span = 880 * 32 / size;
   c.fillStyle = c.createPattern(tile, 'repeat')!;
   c.fillRect(-span, -span, span * 2, span * 2);
