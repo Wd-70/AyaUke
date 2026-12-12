@@ -5,6 +5,11 @@ import { ENVELOPE } from './envelope';
 import work from './index';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, DURATION, LYRICS, SCENES, scenesOf } from './timeline';
 
+vi.mock('next/font/google', () => {
+  const font = () => ({ style: { fontFamily: 'sans-serif' } });
+  return { Gowun_Batang: font, Jua: font, Shrikhand: font };
+});
+
 const clip = { songId: '686f6ce9f4cd24e5e3c69f34', shareId: '8fWqXzQdGjOs', startTime: 12672, endTime: 12858 };
 
 describe('HoneyHeart♡ 편집용 콘티', () => {
@@ -38,7 +43,7 @@ describe('HoneyHeart♡ 편집용 콘티', () => {
     expect(ENVELOPE.low.length).toBe(DURATION * ENVELOPE.fps);
   });
 
-  it('박 보정이 즉시 반영되며 처음과 끝은 고정된다', () => {
+  it('가사·마디·방송 시각은 서로 독립적으로 움직인다', () => {
     expect(BEAT_PHASE + 4 * BEAT_PERIOD * 49).toBeCloseTo(74.355);
     expect(work.beat).toEqual({ phase: 0.855, period: 0.375 });
     expect(work.cues).toContainEqual(expect.objectContaining({ id: 'beatOffset', offset: true, t: CUES.beatOffset }));
@@ -46,8 +51,20 @@ describe('HoneyHeart♡ 편집용 콘티', () => {
     renderer.setCues!({ beatOffset: 0.08 });
     const spans = renderer.scenes!();
     expect(spans[0].start).toBe(0);
-    expect(spans[54].start).toBeCloseTo(152.43);
-    expect(spans[63].end).toBe(186);
+    expect(spans[4].start).toBeCloseTo(8.435);
+    expect(spans[5].start).toBe(9.6);
+    expect(spans[54].start).toBe(LYRICS[45].t);
+    expect(spans[63]).toMatchObject({ start: 182.35, end: 186 });
+    const lines = structuredClone(LYRICS);
+    lines[40].ja[2].t += 0.12;
+    renderer.setLyrics!(lines);
+    const moved = renderer.scenes!();
+    expect(moved[48].start).toBeCloseTo(lines[40].ja[2].t);
+    expect(moved[47].end).toBe(moved[48].start);
+    expect(moved[49]).toEqual(spans[49]);
+    expect(moved[4]).toEqual(spans[4]);
+    expect(moved[62].start).toBe(lines[53].t);
+    expect(moved[62].end).toBe(182.35);
   });
 
   it('공식 가사 55줄을 보존하며 각 줄은 편집기 저장 조건을 만족한다', () => {
