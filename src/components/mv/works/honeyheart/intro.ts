@@ -74,9 +74,11 @@ export function title(f: Shot) {
   light(c, 184 + age * 800, 486, 0.48, '#ffffef');
   for (let i = 0; i < 16; i++) {
     const x = hash(i + 15) * 1280, y = 680 - (t * 75 + 701 * hash(i + 42)) % 820;
-    if (y > 43 && y < 431 && x > 70 && x < 1210) continue;
+    const outside = x < 70 || x > 1210;
+    fade(c, outside ? 1 : 1 - step(6, 71, y) + step(408, 471, y));
     if (i % 3) foldHeart(c, x, y, 14 + 32 * hash(46 + i), Math.sin(t + i), t * 2 + i, i % 2 ? pink : mint, cream);
     else sparkle(c, x, y, 18 + pulse * 15, white);
+    c.restore();
   }
   for (let side = -1; side <= 1; side += 2) {
     place(c, side === -1 ? 70 : 1210, side === -1 ? 627 : 587, -0.15 + swing * 0.09, side, 1);
@@ -86,14 +88,21 @@ export function title(f: Shot) {
   }
   wordmark(f, swing);
   const x = 703 + 22 * swing;
-  const y = 417 + Math.sin(age * 6.8) * 17;
+  const y = 422 + Math.sin(age * 6.8) * 14 + 12 * Math.sin(age * 5) ** 2;
   const hang = P({ la: [-2.99, -3], ra: [2.99, 3], ll: [-0.26, -0.53 + swing * 0.31], rl: [0.26, 0.37 + swing * 0.28] });
-  place(c, x, y, 0.24 * swing, 1);
-  girl(f, 0, 178, 166, hang, { groove: 0, wind: -0.25 * swing, front: 'both' });
+  const a = 0.24 * swing;
+  place(c, x, y, a, 1);
+  const at = girl(f, 0, 178, 166, hang, { groove: 0, wind: -0.25 * swing, front: 'both' });
   c.restore();
-  thread(c, { a: [-24, 406], b: [x, y], sag: 20, amp: 6, phase: t, width: 6, ink: berry });
-  thread(c, { a: [x, y], b: [1310, 308], sag: 18, amp: 8, phase: t, width: 6, ink: berry });
-  knot(c, x, y, 0.34, 0.08, berry);
+  const grip = ([px, py]: XY): XY => [
+    x + Math.cos(a) * px - Math.sin(a) * py,
+    y + Math.sin(a) * px + Math.cos(a) * py,
+  ];
+  const l = grip(at('lhand')), r = grip(at('rhand'));
+  thread(c, { a: [-24, 406], b: l, sag: 11, amp: 4, phase: t, width: 5, ink: berry });
+  thread(c, { a: l, b: r, sag: 3, width: 4.5, ink: berry });
+  thread(c, { a: r, b: [1310, 308], sag: 9, amp: 5, phase: t, width: 5, ink: berry });
+  knot(c, (l[0] + r[0]) / 2, (l[1] + r[1]) / 2 + 3, 0.29, a, berry);
 }
 
 export function intro(f: Shot) {

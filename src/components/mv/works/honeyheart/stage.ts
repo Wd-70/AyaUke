@@ -61,7 +61,7 @@ export function ranks(camera: PerspectiveCamera, lift: number, fold = 0) {
   const places = [[173, 559], [351, 427], [719, 427], [1087, 427], [903, 559], [540, 559]];
   return places.map(([x, y], i) => {
     const rear = i >= 1 && i <= 3;
-    const dy = 468 * (1 - step(rear ? 0 : 0.37, rear ? 0.57 : 0.95, lift + 0.05 * Math.sin(i)));
+    const dy = 588 * (1 - step(rear ? 0 : 0.37, rear ? 0.57 : 0.95, lift + 0.05 * Math.sin(i)));
     const nx = lerp(x, 490 + i * 9, fold);
     const ny = y + dy + fold * (rear ? 90 : -26);
     const ray = new Vector3(nx / 640 - 1, 1 - ny / 360, 0.4).unproject(camera).sub(camera.position);

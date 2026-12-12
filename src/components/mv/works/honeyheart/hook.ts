@@ -1,7 +1,8 @@
 import { clamp, hash, lerp, TAU } from '../../engine';
 import { drawHeart3d } from '../kawaikute/heart3d';
 import { P } from '../kawaikute/aya';
-import { blend, cheekDance, cheeks, forearm, girl, give, handCenter, listen, overhead } from './aya';
+import { joints } from '../odo/pose';
+import { action, blend, cheekDance, cheeks, forearm, girl, give, handCenter, listen, overhead } from './aya';
 import {
   arc, bell, berry, clip, cream, dust, fade, field, foldHeart, gold, grad, gum, heart,
   mint, oval, peach, pink, place, plum, poly, pop, print, ribbon, sparkle, step, white, type Shot, type XY,
@@ -191,20 +192,63 @@ function solo(f: Shot) {
   callAndReply(f, high ? 19 : 17, high ? 904 : 356, 323, 508);
 }
 
+function landing(i: number, f: Shot) {
+  const age = f.t - f.at(18, i);
+  const hit = bell(age - 0.11, 0.086);
+  const spring = i === 2 ? bell(f.t - f.at(18, 3) - 0.13, 0.16) : 0;
+  return { x: 250 + i * 390, y: 470 + 29 * hit - 83 * spring, hit, age };
+}
+
+/** 옆모습으로 세 번 디딘다. 접점이 내려가는 만큼 신발도 내리고 지지발을 바꾼다. */
+function stepAndJump(f: Shot) {
+  const { c, t, at } = f;
+  const i = t < at(18, 1) ? 0 : 1;
+  const a = landing(i, f), b = landing(i + 1, f);
+  const s = step(at(18, i) + 0.115, at(18, i + 1) - 0.008, t);
+  const travel = Math.sin(Math.PI * s);
+  const x = lerp(a.x, b.x, s);
+  const from = at(18, 3);
+  const p = clamp((t - from + 0.08) / Math.max(0.21, at(19) - from + 0.08));
+  const turn = step(0, 0.45, p);
+  const air = Math.sin(p * Math.PI);
+  const y = lerp(a.y - 72 + 8 * a.hit, b.y - 72 + 8 * b.hit, s);
+  const h = 764;
+  const down = P({ face: 1, ll: [0.16, -0.16], rl: [-0.12, -0.86], la: [-0.5, 0.1], ra: [0.62, 0.88], lean: 0.11 });
+  const next = P({ ...down, ll: down.rl, rl: down.ll, la: down.ra, ra: down.la });
+  const stride = P({ face: 1, ll: [-0.24, -0.61], rl: [0.67, -0.05], lean: 0.11 });
+  const lift = P({ ...overhead, ll: [-0.33, -0.5], rl: [0.24, 0.37], heel: [0.64, 0], bend: [0.22, 0.1] });
+  const skipping = action(s, [[0, i ? next : down], [0.51, i ? { ...stride, ll: stride.rl, rl: stride.ll } : stride], [1, i ? down : next]]);
+  const pose = blend(skipping, blend(lift, cheeks, step(0.58, 1, p)), turn);
+  const j = joints(pose, true);
+  const toeY = Math.max(j.lf[1] + 0.026, j.rf[1] + 0.026, j.lt[1] + 0.023, j.rt[1] + 0.023);
+  const liftY = travel * 78 + air * 126;
+  contact(c, x, y + 6, h * 0.106, 20, 0.41 - 0.24 * Math.max(air, travel));
+  girl(f, x, y - h * toeY - liftY, h, pose, { groove: 0, front: turn > 0.4 ? 'both' : 'left', wind: -0.19 * travel + air * 0.1 });
+  if (turn > 0) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.26 + p * 1.2;
+      const r = (394 + 136 * p) * turn;
+      sparkle(c, x + r * Math.cos(a), -99 + r * 0.78 * Math.sin(a), 51 * air, i % 2 ? pink : white, a);
+    }
+  }
+}
+
 function clicks(f: Shot) {
   const { c, t, at, pulse } = f;
   field(c, cream, '#ffda99');
   print(c, '#ee81543c', 11, -0.31, t * 64);
-  const hop = step(at(18, 3) - 0.09, at(18, 3) + 0.15, t) * (1 - step(at(18, 3) + 0.48, at(19) + 0.08, t));
-  const feet = 397 - hop * 109;
-  contact(c, 640, 414, 181 - 87 * hop, 27, 0.34 - 0.19 * hop);
-  girl(f, 640, feet, 802, P({}), { groove: 0.89 });
-  const points: XY[] = [[-20, 479], [1300, 479]];
+  // 도약에 맞춰 접점·신발·그림자 전체에서 빠진다. 인물 자체의 크기는 일정하다.
+  const pull = step(at(18, 3) - 0.06, at(18, 3) + 0.401, t);
+  const tail = step(at(18, 3) + 0.412, at(19) + 0.2, t);
+  place(c, 1030 - 209 * pull - 39 * tail, 470 + 77 * pull - 9 * tail, 0, 1 - 0.524 * pull + 0.018 * tail);
+  c.translate(-1030, -470);
+  const points: XY[] = [[-1100, 479], [2220, 479]];
   ribbon(c, points, 38, berry, cream);
   for (let i = 0; i < 3; i++) {
-    const age = t - at(18, i);
-    const x = 250 + i * 390, hit = bell(age - 0.11, 0.09);
-    const y = 470 + 29 * hit - (i === 2 ? 102 * hop : 0);
+    const { age, x, y, hit } = landing(i, f);
+    if (i === 2 && y < 440) {
+      thread(c, { a: [x - 58, 470], b: [x + 64, 470], sag: y - 454, width: 17, ink: gold, edge: plum });
+    }
     const on = age >= 0;
     if (on) {
       fade(c, 1 - step(0.13, 0.55, age));
@@ -217,7 +261,22 @@ function clicks(f: Shot) {
     if (on) lettering(f, f.lines[17].ja[i].text.trim(), x, y, 50 + 14 * hit, 247, { ink: plum, face: 'display', angle: -0.11 });
     else heart(c, x, y, 17 + pulse * 6, gum);
   }
-  if (hop) words(f, 646, 626, 63, 555, { from: 3, angle: -0.051, edge: white, shadow: gum });
+  stepAndJump(f);
+  c.restore();
+  if (t >= at(18, 3)) {
+    const age = t - at(18, 3);
+    const y = 356 - 99 * pop(age, 0.46) + 35 * tail;
+    const x = 381 - 56 * tail;
+    const size = 58 + 29 * pop(age, 0.39) - 7 * tail;
+    const ink = grad(c, x - 260, y, x + 230, y, '#ffabc1', '#fe806f');
+    place(c, x, y, -0.13, 0.72 + 0.28 * pop(age, 0.35));
+    oval(c, -5, 11, 313, 104, plum);
+    oval(c, 0, 0, 313, 104, ink, plum, 5);
+    oval(c, 0, 0, 299, 89, undefined, cream, 2);
+    words(f, 0, 0, size, 512, { from: 3, active: plum, edge: white, shadow: berry });
+    sparkle(c, 266, -58, 16 + 21 * f.pulse, white, 0.14);
+    c.restore();
+  }
 }
 
 export function hook(f: Shot) {

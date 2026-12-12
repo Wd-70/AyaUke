@@ -98,12 +98,13 @@ export function well(c: C, x: number, y: number, r: number, flat: number, t: num
   place(c, x, y, 0, r / 100, r * flat / 100);
   oval(c, 0, 0, 100, 100, grad(c, -70, -80, 100, 80, white, cream, peach, white), plum, 1.4);
   oval(c, 0, 0, 95, 95, grad(c, -50, -84, 74, 80, inside ? '#703550' : '#f8ae87', col, cream), '#a44a59', 1);
-  for (let i = 0; i < 44; i++) {
-    const a = i * TAU / 44;
-    const k = inside ? 44 : 84;
-    poly(c, [[k * Math.cos(a), k * Math.sin(a)], [95 * Math.cos(a), 95 * Math.sin(a)]], undefined, i % 2 ? '#fff7d934' : '#71234115', 0.65);
+  // 둥근 바닥과 평행한 압착선. 이음매만 남기고 밝은 줄을 방사형으로 두지 않는다.
+  const rings = inside ? [48, 53, 74, 90] : [88, 91];
+  for (const k of rings) {
+    arc(c, 0, 0, k, -2.4, 0.85, '#ffecc84d', 0.71);
+    arc(c, 0, 0, k - 0.62, 0.93, 3.72, '#67234022', 0.65);
   }
-  oval(c, 0, 0, inside ? 44 : 85, inside ? 44 : 85, grad(c, -30, -72, 30, 78, inside ? plum : '#ffe6c5', inside ? berry : white), '#67223959', 1.4);
+  oval(c, 0, 0, inside ? 44 : 85, inside ? 44 : 85, grad(c, -30, -72, 30, 78, inside ? plum : '#ffe6c5', inside ? '#552543' : white), '#67223959', 1.4);
   arc(c, 0, 0, 97.5, -2.96 + Math.sin(t) * 0.3, -1, white, 2.6);
   arc(c, 0, 0, 91, 0.22, 1.65, '#fff6cfb0', 1.4);
   poly(c, [[39, -20], [84, -45], [78, -52]], inside ? '#ffd2a245' : '#ecac8344');

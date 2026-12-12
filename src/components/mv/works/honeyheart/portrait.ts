@@ -96,10 +96,10 @@ export function breath(f: Shot) {
   c.restore();
   if (f.line) {
     // 마지막 줄 끝은 탭 값(184.57). 벨 이후에는 왼쪽 여백에 접어 둔다.
-    fade(c, 0.62);
-    words(f, 187, 400, 48, 215, { from: 2, face: 'book', active: plum });
+    const x = 187, y = 400 + 1.24 * drop;
+    fade(c, 0.62 * (1 - step(f.line.end - 0.16, f.line.end, t)));
+    words(f, x, y, 48, 215, { from: 2, face: 'book', active: plum });
+    poly(c, [[x - 66, y + 46], [x + 66, y + 46]], undefined, '#a7435e7a', 1.7);
     c.restore();
-    const x = 187;
-    poly(c, [[x - 66, 453], [x + 66, 453]], undefined, '#a7435e49', 1.7);
   }
 }

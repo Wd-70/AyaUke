@@ -2,7 +2,7 @@ import { clamp, lerp, smooth, TAU } from '../../engine';
 import { AYA_DAY, aya, type AyaPalette } from '../chidori/figure';
 import { groove, P, walk } from '../kawaikute/aya';
 import { joints, mixPose, type Pose } from '../odo/pose';
-import { cream, grad, paint, place, poly, sparkle, white, type C, type Shot, type XY } from './kit';
+import { grad, oval, paint, place, poly, white, type C, type Shot, type XY } from './kit';
 
 const colors: AyaPalette = {
   ...AYA_DAY, line: '#39243f', hair: '#c6aafa', hairTip: '#8f81de',
@@ -60,15 +60,124 @@ export function forearm(c: C, len: number, pal = colors, grip = 0) {
   palm(c, pal.skin, pal.line, 4, grip);
   c.restore();
   c.beginPath();
-  c.moveTo(-29, -2);
-  c.bezierCurveTo(-30, -26, 30, -26, 29, -2);
-  c.lineTo(43, len - 16);
-  c.lineTo(-43, len - 16);
-  c.closePath();
+  c.moveTo(30.5, -1);
+  c.lineTo(44, len - 16);
+  c.lineTo(-44, len - 16);
+  c.lineTo(-30.5, -1);
   paint(c, grad(c, -40, 0, 40, 0, '#efd4e0', pal.dress, '#fff7eb'), pal.line, 3.5);
+  c.beginPath();
+  c.moveTo(15, 2);
+  c.quadraticCurveTo(25, 5, 27, len - 39);
+  paint(c, undefined, '#ffffffbd', 4.4);
   poly(c, [[-26, 8], [-28, len - 28], [-12, len - 26]], '#bd81a132');
   poly(c, [[-43, len - 30], [43, len - 30], [44, len - 16], [-44, len - 16]], pal.accent, pal.line, 2.5);
   poly(c, [[-37, len - 25], [36, len - 25]], undefined, white, 2.2);
+}
+
+/** 모자·리본은 바탕 그림과 같은 머리 중심에 놓고 가르마의 반사광만 기울인다. */
+function hair(c: C, face: number, wind: number, swing: number) {
+  const side = 1 - 0.55 * face;
+  const dx = face * 12;
+  // 턱에 걸친 먼 쪽 옆머리와 리본을 가린다. 고개를 돌리면 아래턱만 코 쪽으로 이동한다.
+  const jaw = face * 24;
+  c.beginPath();
+  c.moveTo(-60, -27);
+  c.bezierCurveTo(-71, 23, -43 + face * 10, 75, jaw, 77.5);
+  c.bezierCurveTo(53 + face * 17, 78, 69 + face * 8, 12, 61 + face * 6, -27);
+  paint(c, grad(c, 0, -3, 0, 55, '#ecb4ad', '#ffdbcb', colors.skin), '#b3646b8c', 1.8);
+  place(c, dx, 0, 0, 1);
+  const wig = wind * 12 + swing * 5;
+  c.beginPath();
+  c.moveTo(-83, -33);
+  c.bezierCurveTo(-75, -102, 64, -104, 84, -31);
+  c.quadraticCurveTo(88, 6, 75 + wig, 15);
+  c.quadraticCurveTo(61 + wig, 24, 53, 4);
+  c.bezierCurveTo(53, 27, 31 + wig, 26, 25, -9);
+  c.bezierCurveTo(24, 23, -9 + wig, 41, -21, -6);
+  c.bezierCurveTo(-38 + wig, 33, -74 + wig, 20, -83, -33);
+  paint(c, grad(c, 12, -77, 2, 23, '#8061b2', '#b296ed', '#d8bffd'));
+  c.save();
+  c.clip();
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 27 + wig;
+    c.beginPath();
+    c.moveTo(x * 0.36 + 9, -78);
+    c.quadraticCurveTo(x * 1.24 - 2, -43, x, 28);
+    c.quadraticCurveTo(x * 1.16 + 3, -32, x * 0.36 + 9, -78);
+    paint(c, i % 2 ? '#fce3fc42' : '#58388a2b');
+    const r = -28 + i * i * 2 + Math.sin(1 + i) * 2;
+    c.beginPath();
+    c.moveTo(x - 10, r);
+    c.quadraticCurveTo(x, r - 4, x + 10, r - 1);
+    c.quadraticCurveTo(x + 2, r + (i % 2 ? 5 : 10), x - 10, r);
+    paint(c, '#fff4f785');
+  }
+  c.restore();
+
+  for (const s of [-1, 1]) {
+    // 가까운 쪽은 귀 앞을 타고, 뒤쪽은 뺨 너머로 짧아진다.
+    const bow = wind * 9 + swing * 6;
+    const k = s === -1 ? 1 : 1 - smooth(clamp((face - 0.28) / 0.42));
+    const len = 33 + 112 * k;
+    const x = (s < 0 ? 67 - face * 20 : 65 - face * 3) * s - dx;
+    place(c, x, -9, 0, s, 1);
+    c.beginPath();
+    c.moveTo(1, 0);
+    c.bezierCurveTo(11, 15, 26 + bow, len * 0.54, 18 + bow, len);
+    c.bezierCurveTo(11, len * 0.8, 6 + bow, len * 0.43, 1, 0);
+    paint(c, grad(c, 3, 0, 10, len, '#cdaffa', '#b396e9'));
+    c.restore();
+  }
+
+  // 3/4 이상에서는 뒤쪽 매듭이 앞쪽으로 넘어오지 않는다.
+  for (const s of [-1, 1]) {
+    const visibility = s < 0 ? 1 : 1 - smooth(clamp((face - 0.17) / 0.27));
+    if (!visibility) continue;
+    const x = s * 90 * side - face * 20 - dx;
+    place(c, x, -35, s * 0.12 + swing * 0.4, visibility);
+    for (const wing of [-1, 1]) {
+      place(c, 0, 0, 0, wing, 1);
+      c.beginPath();
+      c.moveTo(1, 0);
+      c.bezierCurveTo(35, -34, 50, -8, 30, 5);
+      c.quadraticCurveTo(23, 10, 1, 0);
+      paint(c, grad(c, 0, 0, 36, -10, '#281e32', '#584566', '#1b1825'), '#211931', 2.4);
+      c.beginPath();
+      c.moveTo(9, -1);
+      c.quadraticCurveTo(36, -14, 31, -4);
+      c.quadraticCurveTo(24, 4, 9, -1);
+      paint(c, '#251938');
+      poly(c, [[4, 1], [9 + wind * 22 * wing, 35], [13 + wind * 21 * wing, 45], [14 + wind * 16 * wing, 31], [8, 3]], '#453354');
+      c.restore();
+    }
+    oval(c, 0, 0, 8, 8.5, '#33233f', '#16131f', 2.3);
+    oval(c, -2.5, -3, 3.3, 1.8, '#967fb0');
+    c.restore();
+  }
+  c.restore();
+
+  const w = 112 * side + 10;
+  place(c, -12 * side + face * 10, -78, -0.2, w / 120, 1);
+  c.beginPath();
+  c.moveTo(-118, -1);
+  c.bezierCurveTo(-113, -77, 113, -82, 118, -2);
+  c.bezierCurveTo(114, 24, -102, 35, -118, -1);
+  paint(c, grad(c, -22, -59, 9, 18, '#574566', '#2b203c', '#20192c'), '#281b31', 2.1);
+  c.beginPath();
+  c.moveTo(-106, -6);
+  c.bezierCurveTo(-87, -51, -20, -64, 45, -50);
+  c.quadraticCurveTo(-62, -44, -106, -6);
+  paint(c, '#89769a95');
+  c.beginPath();
+  c.moveTo(-92, 8);
+  c.quadraticCurveTo(16, 25, 98, 3);
+  paint(c, undefined, '#685073', 2.6);
+  place(c, 59, -13, 0.37, 1);
+  poly(c, [[-12, -15], [13, -13], [14, 14], [-12, 15]], '#ce3552', '#ffac8d', 2.2);
+  poly(c, [[-6, 8], [0, -9], [7, 8]], undefined, '#ffe5b4', 2.8);
+  poly(c, [[-4, 3], [5, 3]], undefined, '#ffe5b4', 2.2);
+  c.restore();
+  c.restore();
 }
 
 export interface Look {
@@ -98,48 +207,25 @@ export function girl(f: Pick<Shot, 'c' | 't' | 'phase' | 'beat'>, x: number, gro
     [x + (o.flip ? -1 : 1) * h * j[key][0], ground + h * j[key][1]];
   if (o.ink) return at;
   place(c, x, ground, 0, (o.flip ? -1 : 1) * h / 1000, h / 1000);
+  // 동작에 따라 기우는 타이 매듭과 금색 깃 안쪽의 얇은 음영.
+  const [nx, ny] = j.neck;
+  place(c, nx * 1000, ny * 1000, pose.lean, 1 - 0.6 * j.face, 1);
+  for (const side of [-1, 1]) {
+    poly(c, [[side * 30, 37], [side * 15, 74], [side * 8, 68]], '#d16d5466');
+    poly(c, [[side * 64, 43], [side * 18, 77]], undefined, '#c96b418c', 2);
+  }
+  c.beginPath();
+  c.moveTo(-19, 54);
+  c.bezierCurveTo(-8, 48, 13, 50, 20, 55);
+  c.quadraticCurveTo(16, 66, 10, 74);
+  c.lineTo(-9, 74);
+  c.closePath();
+  paint(c, grad(c, -16, 55, 18, 63, '#805798', '#c3a2f7', '#915fc8'), '#915db9', 1.7);
+  poly(c, [[-9, 75], [10, 75]], undefined, '#773b8e', 2.4);
+  c.restore();
   const [hx, hy] = j.head;
-  const side = 1 - 0.55 * j.face;
-  place(c, hx * 1000 + j.face * 12, hy * 1000, 0, 1);
-  // 둥글게 모이는 앞머리와 빛이 닿는 옆 가닥.
-  c.beginPath();
-  c.moveTo(-83, -34);
-  c.bezierCurveTo(-72, -97, 47, -101, 80, -36);
-  c.quadraticCurveTo(76, 12, 59, 15);
-  c.quadraticCurveTo(41, 18, 30, -17);
-  c.bezierCurveTo(18, 25, 2, 37, -17, -9);
-  c.quadraticCurveTo(-60, 56, -83, -34);
-  paint(c, grad(c, 0, -78, 0, 25, '#9473cb', colors.hair, '#d7bffc'));
-  // 옆을 볼 때 먼 쪽 리본의 끈이 앞머리 안에서 눈처럼 한 획만 드러나지 않게 덮는다.
-  if (j.face > 0.26) {
-    c.beginPath();
-    c.moveTo(4, -32);
-    c.bezierCurveTo(35, -67, 88, -52, 85, 20);
-    c.quadraticCurveTo(66, 15, 58, 24);
-    c.quadraticCurveTo(45, 22, 33, 16);
-    c.quadraticCurveTo(14, 27, 5, 22);
-    c.closePath();
-    paint(c, grad(c, 0, -47, 0, 24, '#b59bea', colors.hair, '#d7bffc'));
-  }
-  for (let i = -2; i <= 2; i++) {
-    const sx = i * 29;
-    c.beginPath();
-    c.moveTo(sx - 8, -27 + i * i * 3);
-    c.quadraticCurveTo(sx, -32 + i * i * 3, sx + 7, -32 + i * i * 3);
-    paint(c, undefined, '#fff6f69e', i === 0 ? 7 : 4.5);
-  }
-  place(c, -12 * side - 2 * j.face, -78, -0.2, side, 1);
-  c.beginPath();
-  c.moveTo(-107, -6);
-  c.bezierCurveTo(-95, -52, -19, -68, 46, -49);
-  c.quadraticCurveTo(-70, -49, -107, -6);
-  paint(c, '#685077');
-  poly(c, [[-85, 6], [-10, 12], [74, 7]], undefined, '#604859', 3);
-  place(c, 60, -10, 0.46, 1);
-  poly(c, [[-10, -15], [13, -13], [14, 14], [-10, 15]], '#dc3555', '#ffa991', 2);
-  sparkle(c, 1, 0, 9, cream);
-  c.restore();
-  c.restore();
+  place(c, hx * 1000, hy * 1000, 0, 1);
+  hair(c, j.face, (o.flip ? -1 : 1) * (o.wind ?? 0), swing);
   c.restore();
   // 머리 앞에 놓이는 두 손과 소매. 손목 위치는 춤의 관절 투영과 공유한다.
   for (const [which, elbow, wrist, sign] of [['left', j.le, j.lh, -1], ['right', j.re, j.rh, 1]] as const) {
@@ -148,8 +234,11 @@ export function girl(f: Pick<Shot, 'c' | 't' | 'phase' | 'beat'>, x: number, gro
     if (!front && (h < 220 || (j.face > 0.8 && which === 'right'))) continue;
     place(c, elbow[0] * 1000, elbow[1] * 1000, -Math.atan2(dx, dy), sign, 1);
     const len = 1000 * Math.hypot(dx, dy);
-    if (front) forearm(c, len, colors, o.grip);
-    else {
+    if (front) {
+      // 앞소매 안쪽이 머리 위를 지날 때도 팔꿈치 아래의 옷이 끊기지 않는다.
+      oval(c, 0, 0, 30.1, 30, '#fff1ea');
+      forearm(c, len, colors, o.grip);
+    } else {
       c.translate(0, len);
       palm(c, colors.skin, colors.line, 2.3, 0.7);
     }

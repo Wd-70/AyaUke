@@ -26,9 +26,11 @@ function shadows(f: Shot) {
     return;
   }
   const ledge = n === 34;
-  const x = ledge ? 1084 - 368 * u : 1060 - 759 * u;
-  const y = ledge ? 433 : 503;
-  const h = ledge ? 344 : 395;
+  // 같은 길 위에서 두 줄을 지나간다. 문장이 바뀌어도 인물·지평선·그림자가 처음으로 돌아가지 않는다.
+  const travel = (t - f.at(26)) / Math.max(0.1, f.at(28) - f.at(26));
+  const x = 1092 - 763 * travel;
+  const y = 513 - 78 * travel;
+  const h = 405 - 59 * travel;
   const pose = walking(f.beat * 0.74);
   const drop = step(93.32, 93.94, t);
   field(c, '#b25677', '#ff9875', '#ffdd99', '#ffe7c1');
@@ -36,16 +38,16 @@ function shadows(f: Shot) {
   oval(c, sunX, 320, 418, 417, glow(c, sunX, 320, 412, '#fffce5', '#fff1b999', '#ffcd8200'));
   oval(c, sunX, 320, 147, 147, '#fff7cfe6');
   for (let i = 0; i < 7; i++) {
-    wash(c, 'hh-sky' + (i % 3), { color: '#fff0d6', aspect: 4, size: 96 }, hash(i + 12) * 1580 - 128 * u, 256 * hash(i + 634) + 36, 81, 1, 0.41);
+    wash(c, 'hh-sky' + (i % 3), { color: '#fff0d6', aspect: 4, size: 96 }, hash(i + 12) * 1580 - 212 * travel, 256 * hash(i + 634) + 36, 81, 1, 0.41);
   }
   // 꼬리를 왼쪽으로 길게 드리운 수평면, 턱 아래는 수직으로 접힌다.
-  const edge = y + (ledge ? 66 + 112 * (1 - drop) : 237);
+  const edge = y + 244 - 98 * travel - 84 * drop;
   c.fillStyle = grad(c, 0, y - 87, 0, edge, '#ffdf95', '#ee8371', '#c86c75');
   c.fillRect(0, y - 87, 1280, edge - y + 90);
   c.fillStyle = grad(c, 0, edge, 0, 720, '#aa4f6e', '#602f59');
   c.fillRect(0, edge, 1280, 735);
   poly(c, [[0, edge], [1280, edge]], undefined, '#ffc799', 6);
-  const stretch = ledge ? 1.43 + 0.49 * drop : 0.92;
+  const stretch = 0.89 + 0.6 * travel + 0.28 * drop;
   const shade = (vertical: boolean) => {
     const sy = 0.58;
     // 바닥 위 그림자의 진행 방향을 모서리에서 보존한 채, 아랫면으로 이어 그린다.
@@ -66,9 +68,16 @@ function shadows(f: Shot) {
   girl(f, x, y - 0.024 * h, h, pose, { groove: 0, flip: true, edge: '#8b405a', wind: 0.19, front: 'left', outline: 0.005 });
   dust(c, t * -0.82, '#fff7d2eb', 39);
   if (ledge) {
-    words(f, 372 - 41 * drop, 219, 63, 536, { rows: [1, 1], ...book, active: plum });
-    sparkle(c, x - 225, edge, 13 + 17 * voice, white, 0.32);
-  } else words(f, 650 + 334 * (u - 0.5), 69, 62, 816, { ...book, ink: cream, active: white, pending: cream, shadow: '#882449' });
+    words(f, 1056 - 192 * u, 198 + 42 * u, 65, 378 + u * 158, {
+      rows: [1, 1], ...book, active: plum, angle: -0.059, shadow: '#ffefdba3',
+    });
+    sparkle(c, x - stretch * (edge - y) / 0.58, edge, (13 + 17 * voice) * step(0, 0.37, u), white, 0.32);
+  } else {
+    const second = step(f.at(26, 1) - 0.18, f.at(26, 1) + 0.36, t);
+    words(f, 393 - 66 * u, 202 + 74 * second, 78, 492, {
+      ...book, rows: [1, 1], angle: -0.09, active: plum, shadow: '#ffe8c8c7',
+    });
+  }
 }
 
 /** 굽은 투명 띠를 그대로 클리핑 경로로 써서 거기 닿은 실만 굴절시킨다. */

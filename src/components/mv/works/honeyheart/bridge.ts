@@ -69,6 +69,8 @@ export function bridge(f: Shot) {
   const cam = lens(r, h, 0.43 + 0.18 * (1 - rise) - 1.86 * drop, yaw, 47 - 5 * rise + 6 * drop);
   theatre(f, yaw, 0.29 + q * 0.38);
   const decks = orbit(cam);
+  // 뒤쪽 베레모와 영문을 떼어 놓는다. 인물뿐 아니라 무대의 실과 테까지 한 번에 움직인다.
+  place(c, 0, 66 * step(0.22, 0.51, p) * (1 - step(0.71, 0.98, p)), 0, 1);
   for (const d of decks) {
     if (d.id === 5) continue;
     const y = d.y - 1.23 * d.scale, r = 2.35 * d.scale;
@@ -88,6 +90,7 @@ export function bridge(f: Shot) {
       c.restore();
     }
   });
+  c.restore();
   // 하강하며 뒷줄을 그늘에 묻어 앞의 빈자리에 초점을 넘긴다.
   if (drop > 0) {
     const veil = c.createLinearGradient(0, 0, 0, 529);
@@ -108,7 +111,7 @@ export function bridge(f: Shot) {
   if (p < 0.22) {
     for (const sign of [-1, 1]) {
       const k = step(-0.12, 0.23, p);
-      const x = 640 + sign * (391 + 696 * k);
+      const x = 640 + sign * (391 + 839 * k);
       oval(c, x, 440, 515, 718, '#422945', peach, 10);
       oval(c, x, 440, 482, 690, undefined, '#ffb58080', 3);
     }
