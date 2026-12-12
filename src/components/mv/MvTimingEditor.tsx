@@ -43,19 +43,33 @@ function step(lines: MvLyricLine[], s: Sel, dir: 1 | -1): Sel {
   return s.i > 0 ? { i: s.i - 1, j: lines[s.i - 1].ja.length } : s;
 }
 
-/** 지금 재생 시각에 화면에 나와 있는 덩어리(가장 최근에 등장한 것) */
-function chunkAt(lines: MvLyricLine[], now: number): Sel | null {
-  let best: Sel | null = null;
-  let bestT = -Infinity;
-  lines.forEach((l, i) =>
-    l.ja.forEach((c, j) => {
-      if (c.t <= now && c.t >= bestT) {
-        best = { i, j };
-        bestT = c.t;
-      }
-    }),
-  );
+/** 가사 항목(덩어리 + 줄 끝)을 순서대로 펼친 목록 */
+function lyricItems(lines: MvLyricLine[]) {
+  return lines.flatMap((l, i) => [...l.ja.map((c, j) => ({ i, j, t: c.t })), { i, j: l.ja.length, t: l.end }]);
+}
+
+const selKey = (s: Sel) => `${s.i}:${s.j}`;
+
+/** 시각 now의 항목 — now 이하에서 가장 늦게 시작한 것(같으면 목록에서 뒤의 것). 없으면 -1 */
+function itemAt(list: { t: number }[], now: number) {
+  let best = -1;
+  list.forEach((x, k) => {
+    if (x.t <= now && (best < 0 || x.t >= list[best].t)) best = k;
+  });
   return best;
+}
+
+/**
+ * 탭이 찍힐 항목: 지금 항목과 다음 항목 중 시작이 탭 시각에 더 가까운 쪽.
+ * 지금 항목을 방금 탭으로 찍었다면 다음 항목(연달아 두드리면 차례로 찍힌다). 없으면 -1
+ */
+function tapTarget(list: { t: number }[], at: number, last: number) {
+  const c = itemAt(list, at);
+  const n = c + 1 < list.length ? c + 1 : -1;
+  if (c < 0) return n;
+  if (c === last) return n;
+  if (n < 0) return c;
+  return at - list[c].t <= list[n].t - at ? c : n;
 }
 
 /** 지금 재생 시각 직전에 지나간 효과 */
@@ -123,6 +137,12 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
   const [sel, setSel] = useState<Sel>({ i: 0, j: 0 });
   const [cueSel, setCueSel] = useState(0);
   const [now, setNow] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [lastTap, setLastTap] = useState<string | null>(null);
+  /** 항목으로 옮겨 간 직후엔 그 항목을 붙잡아 둔다(정지 중이면 그 시각에 머무는 동안 계속) */
+  const pin = useRef<{ t: number; until: number } | null>(null);
+  /** 옮겨 가려는 시각(플레이어가 실제로 그 시각에 닿으면 지운다) */
+  const want = useRef<number | null>(null);
   const [tapLag, setTapLag] = useState(0.05);
   const [following, setFollowing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -143,13 +163,85 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
 
   // 재생 위치 표시(초당 20회)
   useEffect(() => {
-    const id = setInterval(() => setNow(stage.current?.getTime() ?? null), 50);
+    const id = setInterval(() => {
+      const t = stage.current?.getTime() ?? null;
+      const on = stage.current?.isPlaying() ?? false;
+      const w = want.current;
+      if (w != null && t != null && Math.abs(t - w) < 0.3) want.current = null;
+      else if (w != null && on) {
+        // 첫 재생 전엔 원본 플레이어가 아직 없어 이동이 먹지 않는다 — 재생이 시작되면 그 시각으로
+        stage.current?.seek(w);
+        pin.current = { t: w, until: performance.now() + 500 };
+        want.current = null;
+      }
+      setNow(want.current ?? t);
+      setPlaying(on);
+    }, 50);
     return () => clearInterval(id);
   }, []);
 
   const dirty = lines !== null && snapshot(lines, cues) !== saved;
   const cueProblems = useMemo(() => badCues(cues), [cues]);
   const liveCues = useMemo(() => cueValues(cues), [cues]);
+  const items = useMemo(() => (lines ? lyricItems(lines) : []), [lines]);
+  /** 시각이 있는 효과(박 보정 제외)를 시각 순으로 */
+  const cueOrder = useMemo(
+    () => cues.map((c, k) => ({ k, t: c.t, offset: c.offset })).filter((c) => !c.offset).sort((a, b) => a.t - b.t || a.k - b.k),
+    [cues],
+  );
+
+  // 선택 항목 = 지금 시점의 항목. 재생·원본 영상 조작으로 시각이 바뀌면 따라간다
+  useEffect(() => {
+    if (now == null || !lines) return;
+    const p = pin.current;
+    if (p && (performance.now() < p.until || Math.abs(now - p.t) < 0.15)) return;
+    pin.current = null;
+    if (mode === 'lyrics') {
+      const k = itemAt(items, now);
+      const s = k >= 0 ? items[k] : { i: 0, j: 0 };
+      if (s.i !== sel.i || s.j !== sel.j) setSel({ i: s.i, j: s.j });
+    } else if (!cues[cueSel]?.offset) {
+      // 박 보정 항목은 시각이 없어서, 고른 동안엔 그대로 둔다
+      const k = cueAt(cues, now);
+      if (k >= 0 && k !== cueSel) setCueSel(k);
+    }
+  }, [now, lines, items, mode, sel, cues, cueSel]);
+
+  /** 그 시각으로 옮긴다 — 재생 중이면 계속 재생, 정지 중이면 정지 그대로 */
+  const seekTo = useCallback((t: number) => {
+    stage.current?.seek(t);
+    pin.current = { t, until: performance.now() + 500 };
+    want.current = t;
+    setNow(t);
+  }, []);
+
+  const goLyric = useCallback((s: Sel) => {
+    if (!lines) return;
+    setSel(s);
+    setLastTap(null);
+    seekTo(timeAt(lines, s));
+  }, [lines, seekTo]);
+
+  const goCue = useCallback((k: number) => {
+    const c = cues[k];
+    if (!c) return;
+    setCueSel(k);
+    setLastTap(null);
+    if (!c.offset) seekTo(c.t);
+  }, [cues, seekTo]);
+
+  /** 재생 중이면 탭이 찍힐 항목(미리 보기) */
+  const tapKey = useMemo(() => {
+    if (!playing || now == null) return null;
+    const at = now - tapLag;
+    if (mode === 'lyrics') {
+      const k = tapTarget(items, at, items.findIndex((x) => selKey(x) === lastTap));
+      return k >= 0 ? selKey(items[k]) : null;
+    }
+    if (cues[cueSel]?.offset) return null;
+    const k = tapTarget(cueOrder, at, cueOrder.findIndex((x) => cues[x.k].id === lastTap));
+    return k >= 0 ? cues[cueOrder[k].k].id : null;
+  }, [playing, now, tapLag, mode, items, cueOrder, cues, cueSel, lastTap]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -212,9 +304,9 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
   }, [lines, cues, liveCues, cueProblems, clip.songId, showSuccess, showError]);
 
   const listen = useCallback((t: number) => {
-    stage.current?.seek(Math.max(0, t - 1.5));
+    seekTo(Math.max(0, t - 1.5));
     stage.current?.play();
-  }, []);
+  }, [seekTo]);
 
   /** 선택한 효과의 시각을 바꾼다 — "이후 전체"면 그 시각 이후의 효과도 함께 */
   const shiftCues = useCallback((next: (t: number) => number, all: boolean) => {
@@ -228,24 +320,28 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
 
   /**
    * 키보드 단축키와 터치 버튼이 같이 쓰는 동작. 처리했으면 true.
-   * k: ' '(재생/정지) · 't'(탭) · 'ArrowLeft'/'ArrowRight'(미세조정) · 'ArrowUp'/'ArrowDown'(이전/다음) · 'f' · 'r'
+   * k: ' '(재생/정지) · 't'(탭) · 'ArrowLeft'/'ArrowRight'(미세조정) · 'ArrowUp'/'ArrowDown'(이전/다음) · 'r'(듣기)
+   * 선택 항목은 늘 지금 시점의 항목이다. 이전/다음은 그 항목의 시작으로 시점을 옮긴다.
    */
   const act = useCallback((k: string, fine = false) => {
     if (!lines) return false;
     const lyricsMode = mode === 'lyrics';
+    const isPlaying = stage.current?.isPlaying() ?? false;
     const nudge = k === 'ArrowLeft' || k === 'a' ? -1 : k === 'ArrowRight' || k === 'd' ? 1 : 0;
     const move = k === 'ArrowUp' || k === 'w' ? -1 : k === 'ArrowDown' || k === 's' ? 1 : 0;
     if (k === ' ') {
-      if (stage.current?.isPlaying()) stage.current.pause();
+      if (isPlaying) stage.current?.pause();
       else stage.current?.play();
     } else if (k === 'Enter' || k === 't') {
-      // 탭: 지금 시각(반응 지연 보정)을 선택 항목에 찍고 다음으로
+      // 탭: 지금 시각(재생 중이면 반응 지연 보정)을 지금·다음 항목 중 가까운 쪽에 찍는다
       const t = stage.current?.getTime();
       if (t == null) return true;
-      const at = round(Math.max(0, t - tapLag));
+      const at = round(Math.max(0, t - (isPlaying ? tapLag : 0)));
       if (lyricsMode) {
-        commit(applyTime(lines, sel, () => at, false));
-        setSel(step(lines, sel, 1));
+        const target = items[tapTarget(items, at, items.findIndex((x) => selKey(x) === lastTap))];
+        if (!target) return true;
+        commit(applyTime(lines, target, () => at, false));
+        setLastTap(selKey(target));
       } else if (cues[cueSel]?.offset) {
         // 박자에 맞춰 여러 번 두드리면 평균으로 보정(2초 넘게 쉬면 새로 잰다, 최근 16번까지)
         if (!beat) return true;
@@ -255,28 +351,27 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
           const off = measureBeatOffset(taps, beat);
           if (off !== cues[cueSel].t) commitCues(shiftCues(() => off, false));
         }
-      } else if (cues.length) {
-        commitCues(shiftCues(() => at, false));
-        setCueSel(Math.min(cueSel + 1, cues.length - 1));
+      } else {
+        const target = cueOrder[tapTarget(cueOrder, at, cueOrder.findIndex((x) => cues[x.k].id === lastTap))];
+        if (!target) return true;
+        commitCues(cues.map((c, j) => (j === target.k ? { ...c, t: at } : c)));
+        setLastTap(cues[target.k].id);
       }
     } else if (nudge) {
+      // 정지 중이면 시점도 바뀐 시작으로 따라간다(선택이 다른 항목으로 넘어가지 않게)
       const d = nudge * (fine ? 0.01 : 0.05);
-      if (lyricsMode) commit(applyTime(lines, sel, (t) => Math.max(0, t + d), following));
-      else if (cues.length) commitCues(shiftCues((t) => t + d, following));
-    } else if (move) {
-      if (lyricsMode) setSel(step(lines, sel, move === 1 ? 1 : -1));
-      else setCueSel(Math.max(0, Math.min(cues.length - 1, cueSel + move)));
-    } else if (k === 'f') {
-      // 지금 재생 중인 위치의 항목 선택
-      const t = stage.current?.getTime();
-      if (t == null) return true;
       if (lyricsMode) {
-        const hit = chunkAt(lines, t);
-        if (hit) setSel(hit);
-      } else {
-        const hit = cueAt(cues, t);
-        if (hit >= 0) setCueSel(hit);
+        const next = applyTime(lines, sel, (t) => Math.max(0, t + d), following);
+        commit(next);
+        if (!isPlaying) seekTo(timeAt(next, sel));
+      } else if (cues[cueSel]) {
+        const next = shiftCues((t) => t + d, following);
+        commitCues(next);
+        if (!isPlaying && !next[cueSel].offset) seekTo(next[cueSel].t);
       }
+    } else if (move) {
+      if (lyricsMode) goLyric(step(lines, sel, move === 1 ? 1 : -1));
+      else goCue(Math.max(0, Math.min(cues.length - 1, cueSel + move)));
     } else if (k === 'r') {
       const c = cues[cueSel];
       if (lyricsMode) listen(timeAt(lines, sel));
@@ -285,7 +380,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
       return false;
     }
     return true;
-  }, [mode, lines, sel, cues, cueSel, tapLag, following, beat, beatTaps, commit, commitCues, shiftCues, listen]);
+  }, [mode, lines, items, sel, cues, cueOrder, cueSel, tapLag, following, beat, beatTaps, lastTap, commit, commitCues, shiftCues, listen, seekTo, goLyric, goCue]);
 
   // 단축키 — 방향키와 WASD는 같은 동작
   useEffect(() => {
@@ -347,13 +442,10 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
                 key={m}
                 type="button"
                 onClick={(e) => {
+                  // 탭을 바꾸면 그 탭에서 지금 시점의 항목이 선택된다
                   setMode(m);
-                  // 효과 탭은 지금 재생 위치의 효과부터
-                  const t = stage.current?.getTime();
-                  if (m === 'cues' && t != null) {
-                    const hit = cueAt(cues, t);
-                    if (hit >= 0) setCueSel(hit);
-                  }
+                  pin.current = null;
+                  setLastTap(null);
                   // 포커스가 남으면 Space가 버튼을 눌러 버린다
                   e.currentTarget.blur();
                 }}
@@ -391,8 +483,9 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
           </button>
         </div>
         <p className="mb-3 text-xs leading-relaxed text-white/60">
-          <b>Space</b> 재생/정지 · <b>Enter</b>/<b>T</b> 지금 시각을 선택 항목에 찍고 다음으로 · <b>←/→</b>·<b>A/D</b> ±0.05초
-          (<b>Shift</b> ±0.01초) · <b>↑/↓</b>·<b>W/S</b> 이전/다음 항목 · <b>F</b> 지금 재생 위치의 항목 선택 ·{' '}
+          선택(초록 테두리)은 늘 지금 시점의 항목입니다 · <b>Space</b> 재생/정지 · <b>↑/↓</b>·<b>W/S</b> 이전/다음 항목 시작으로 이동
+          (재생·정지 상태 유지, 항목 클릭도 같음) · <b>←/→</b>·<b>A/D</b> 선택 항목 ±0.05초 (<b>Shift</b> ±0.01초) ·{' '}
+          <b>Enter</b>/<b>T</b> 탭 — 지금 시각을 점선 항목(지금·다음 중 가까운 쪽, 연달아 치면 차례로)에 찍기 ·{' '}
           <b>R</b> 선택 항목 1.5초 전부터 듣기 · 항목 더블클릭도 듣기 · <b>Ctrl+Z</b> 되돌리기
           {mode === 'cues' && (
             <>
@@ -413,13 +506,13 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
                 }}
                 type="button"
                 onClick={(e) => {
-                  setCueSel(k);
+                  goCue(k);
                   e.currentTarget.blur();
                 }}
                 onDoubleClick={() => !c.offset && listen(c.t)}
                 className={`flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left ${k === passedCue ? 'bg-white/10' : ''} ${
                   cueSel === k ? 'ring-2 ring-lime-300' : cueProblems.has(k) ? 'ring-1 ring-red-500' : ''
-                }`}
+                } ${tapKey === c.id ? 'outline-dashed outline-1 outline-offset-1 outline-lime-300/70' : ''}`}
               >
                 <span className="w-16 shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-right font-mono text-xs text-lime-200/80">
                   {fmtCue(c)}
@@ -460,13 +553,15 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
                         key={j}
                         type="button"
                         onClick={(e) => {
-                          setSel({ i, j });
+                          goLyric({ i, j });
                           e.currentTarget.blur();
                         }}
                         onDoubleClick={() => listen(c.t)}
                         className={`rounded-md px-2 py-0.5 text-left transition-colors ${
                           selected ? 'ring-2 ring-lime-300' : ''
-                        } ${active ? 'bg-dark-primary/70' : isEnd ? 'bg-white/5 text-white/50' : 'bg-white/10'}`}
+                        } ${tapKey === `${i}:${j}` ? 'outline-dashed outline-1 outline-offset-1 outline-lime-300/70' : ''} ${
+                          active ? 'bg-dark-primary/70' : isEnd ? 'bg-white/5 text-white/50' : 'bg-white/10'
+                        }`}
                       >
                         <span className="mr-1.5 font-mono text-xs text-lime-200/80">{fmt(c.t)}</span>
                         {c.text.trim()}
@@ -492,7 +587,6 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
             { k: 'ArrowRight', label: '+0.01', fine: true },
             { k: 'ArrowRight', label: '+0.05' },
             { k: 'ArrowDown', label: '▼ 다음' },
-            { k: 'f', label: '현재 위치' },
           ].map((b, n) => (
             <button
               key={n}
@@ -524,7 +618,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
           <button
             type="button"
             onClick={() => act(' ')}
-            className="touch-manipulation select-none rounded-lg bg-white/15 py-4 active:bg-white/30"
+            className="col-span-2 touch-manipulation select-none rounded-lg bg-white/15 py-2.5 active:bg-white/30"
           >
             ▶ / ❚❚
           </button>
