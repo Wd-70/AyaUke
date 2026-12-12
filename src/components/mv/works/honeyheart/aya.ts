@@ -82,7 +82,7 @@ export interface Look {
   outline?: number;
 }
 
-export function girl(f: Shot, x: number, ground: number, h: number, base: Pose, o: Look = {}) {
+export function girl(f: Pick<Shot, 'c' | 't' | 'phase' | 'beat'>, x: number, ground: number, h: number, base: Pose, o: Look = {}) {
   const { c, phase, t, beat } = f;
   const amount = o.groove ?? 0.73;
   const pose = amount ? groove(base, t, phase, amount) : base;

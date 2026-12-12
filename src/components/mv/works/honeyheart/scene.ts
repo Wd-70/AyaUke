@@ -6,6 +6,8 @@ import { paper, type Fonts, type Shot } from './kit';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, LYRICS, scenesOf } from './timeline';
 import { VOICE } from './voice';
 import { cheekDance, girl } from './aya';
+import { finale } from './finale';
+import { bridge } from './bridge';
 import { answer, call } from './call';
 import { intro, title } from './intro';
 import { words } from './lettering';
@@ -19,7 +21,9 @@ function draw(f: Shot) {
   const { c, n, t } = f;
   if (n <= 6) intro(f);
   else if (n >= 27 && n <= 31) call(f);
+  else if (n >= 48 && n <= 52) bridge(f);
   else if (n >= 61) answer(f);
+  else if (n >= 53) finale(f);
   else {
     field(c, cream, peach);
     thread(c, { a: [0, 400], b: [520, 520], amp: 15, phase: t });

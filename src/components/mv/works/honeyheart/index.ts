@@ -1,5 +1,6 @@
 import { Gowun_Batang, Jua, Shrikhand } from 'next/font/google';
 import type { MvWork } from '../../types';
+import { prepareDance } from './dance';
 import { createHoneyHeart } from './scene';
 import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline';
 
@@ -17,6 +18,7 @@ const work: MvWork = {
   cues: CUE_LIST,
   beat: { period: BEAT_PERIOD, phase: BEAT_PHASE },
   fonts: Object.values(fonts).map(family => ({ family, text })),
+  preload: prepareDance,
   createRenderer: clip => createHoneyHeart(clip, fonts),
 };
 
