@@ -226,6 +226,67 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
     );
   }, [cues, cueSel]);
 
+  /**
+   * 키보드 단축키와 터치 버튼이 같이 쓰는 동작. 처리했으면 true.
+   * k: ' '(재생/정지) · 't'(탭) · 'ArrowLeft'/'ArrowRight'(미세조정) · 'ArrowUp'/'ArrowDown'(이전/다음) · 'f' · 'r'
+   */
+  const act = useCallback((k: string, fine = false) => {
+    if (!lines) return false;
+    const lyricsMode = mode === 'lyrics';
+    const nudge = k === 'ArrowLeft' || k === 'a' ? -1 : k === 'ArrowRight' || k === 'd' ? 1 : 0;
+    const move = k === 'ArrowUp' || k === 'w' ? -1 : k === 'ArrowDown' || k === 's' ? 1 : 0;
+    if (k === ' ') {
+      if (stage.current?.isPlaying()) stage.current.pause();
+      else stage.current?.play();
+    } else if (k === 'Enter' || k === 't') {
+      // 탭: 지금 시각(반응 지연 보정)을 선택 항목에 찍고 다음으로
+      const t = stage.current?.getTime();
+      if (t == null) return true;
+      const at = round(Math.max(0, t - tapLag));
+      if (lyricsMode) {
+        commit(applyTime(lines, sel, () => at, false));
+        setSel(step(lines, sel, 1));
+      } else if (cues[cueSel]?.offset) {
+        // 박자에 맞춰 여러 번 두드리면 평균으로 보정(2초 넘게 쉬면 새로 잰다, 최근 16번까지)
+        if (!beat) return true;
+        const taps = [...(beatTaps.length && at - beatTaps[beatTaps.length - 1] > 2 ? [] : beatTaps), at].slice(-16);
+        setBeatTaps(taps);
+        if (taps.length >= 4) {
+          const off = measureBeatOffset(taps, beat);
+          if (off !== cues[cueSel].t) commitCues(shiftCues(() => off, false));
+        }
+      } else if (cues.length) {
+        commitCues(shiftCues(() => at, false));
+        setCueSel(Math.min(cueSel + 1, cues.length - 1));
+      }
+    } else if (nudge) {
+      const d = nudge * (fine ? 0.01 : 0.05);
+      if (lyricsMode) commit(applyTime(lines, sel, (t) => Math.max(0, t + d), following));
+      else if (cues.length) commitCues(shiftCues((t) => t + d, following));
+    } else if (move) {
+      if (lyricsMode) setSel(step(lines, sel, move === 1 ? 1 : -1));
+      else setCueSel(Math.max(0, Math.min(cues.length - 1, cueSel + move)));
+    } else if (k === 'f') {
+      // 지금 재생 중인 위치의 항목 선택
+      const t = stage.current?.getTime();
+      if (t == null) return true;
+      if (lyricsMode) {
+        const hit = chunkAt(lines, t);
+        if (hit) setSel(hit);
+      } else {
+        const hit = cueAt(cues, t);
+        if (hit >= 0) setCueSel(hit);
+      }
+    } else if (k === 'r') {
+      const c = cues[cueSel];
+      if (lyricsMode) listen(timeAt(lines, sel));
+      else if (c && !c.offset) listen(c.t);
+    } else {
+      return false;
+    }
+    return true;
+  }, [mode, lines, sel, cues, cueSel, tapLag, following, beat, beatTaps, commit, commitCues, shiftCues, listen]);
+
   // 단축키 — 방향키와 WASD는 같은 동작
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -234,7 +295,6 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       const ctrl = e.ctrlKey || e.metaKey;
-      const lyricsMode = mode === 'lyrics';
       if (ctrl && k === 's') {
         e.preventDefault();
         void save();
@@ -246,65 +306,17 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
         return;
       }
       if (ctrl || e.altKey) return;
-      const nudge = k === 'ArrowLeft' || k === 'a' ? -1 : k === 'ArrowRight' || k === 'd' ? 1 : 0;
-      const move = k === 'ArrowUp' || k === 'w' ? -1 : k === 'ArrowDown' || k === 's' ? 1 : 0;
-      if (k === ' ') {
-        e.preventDefault();
-        if (stage.current?.isPlaying()) stage.current.pause();
-        else stage.current?.play();
-      } else if (k === 'Enter' || k === 't') {
-        // 탭: 지금 시각(반응 지연 보정)을 선택 항목에 찍고 다음으로
-        e.preventDefault();
-        const t = stage.current?.getTime();
-        if (t == null) return;
-        const at = round(Math.max(0, t - tapLag));
-        if (lyricsMode) {
-          commit(applyTime(lines, sel, () => at, false));
-          setSel(step(lines, sel, 1));
-        } else if (cues[cueSel]?.offset) {
-          // 박자에 맞춰 여러 번 두드리면 평균으로 보정(2초 넘게 쉬면 새로 잰다, 최근 16번까지)
-          if (!beat) return;
-          const taps = [...(beatTaps.length && at - beatTaps[beatTaps.length - 1] > 2 ? [] : beatTaps), at].slice(-16);
-          setBeatTaps(taps);
-          if (taps.length >= 4) {
-            const off = measureBeatOffset(taps, beat);
-            if (off !== cues[cueSel].t) commitCues(shiftCues(() => off, false));
-          }
-        } else if (cues.length) {
-          commitCues(shiftCues(() => at, false));
-          setCueSel(Math.min(cueSel + 1, cues.length - 1));
-        }
-      } else if (nudge) {
-        e.preventDefault();
-        const d = nudge * (e.shiftKey ? 0.01 : 0.05);
-        if (lyricsMode) commit(applyTime(lines, sel, (t) => Math.max(0, t + d), following));
-        else if (cues.length) commitCues(shiftCues((t) => t + d, following));
-      } else if (move) {
-        e.preventDefault();
-        if (lyricsMode) setSel(step(lines, sel, move === 1 ? 1 : -1));
-        else setCueSel(Math.max(0, Math.min(cues.length - 1, cueSel + move)));
-      } else if (k === 'f') {
-        // 지금 재생 중인 위치의 항목 선택
-        e.preventDefault();
-        const t = stage.current?.getTime();
-        if (t == null) return;
-        if (lyricsMode) {
-          const hit = chunkAt(lines, t);
-          if (hit) setSel(hit);
-        } else {
-          const hit = cueAt(cues, t);
-          if (hit >= 0) setCueSel(hit);
-        }
-      } else if (k === 'r') {
-        e.preventDefault();
-        const c = cues[cueSel];
-        if (lyricsMode) listen(timeAt(lines, sel));
-        else if (c && !c.offset) listen(c.t);
-      }
+      if (act(k, e.shiftKey)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, lines, sel, cues, cueSel, tapLag, following, beat, beatTaps, commit, commitCues, shiftCues, undo, save, listen]);
+  }, [lines, act, undo, save]);
+
+  /** 터치 버튼: 누르는 순간(pointerdown) 처리 — 탭 시각이 손을 뗄 때까지 늦어지지 않게 */
+  const touch = (k: string, fine = false) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    act(k, fine);
+  };
 
   // 선택한 항목이 보이도록 스크롤
   useEffect(() => {
@@ -466,6 +478,74 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* 터치 조작(휴대폰·태블릿) — 키보드 단축키와 같은 동작. 마우스 화면에서는 숨김 */}
+      <div className="h-36 [@media(pointer:fine)]:hidden" />
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-black/85 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white backdrop-blur [@media(pointer:fine)]:hidden">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 text-sm font-semibold">
+          {[
+            { k: 'ArrowUp', label: '▲ 이전' },
+            { k: 'ArrowLeft', label: '−0.05' },
+            { k: 'ArrowLeft', label: '−0.01', fine: true },
+            { k: 'ArrowRight', label: '+0.01', fine: true },
+            { k: 'ArrowRight', label: '+0.05' },
+            { k: 'ArrowDown', label: '▼ 다음' },
+            { k: 'f', label: '현재 위치' },
+          ].map((b, n) => (
+            <button
+              key={n}
+              type="button"
+              onPointerDown={touch(b.k, b.fine)}
+              className="touch-manipulation select-none rounded-lg bg-white/10 py-2.5 active:bg-white/25"
+            >
+              {b.label}
+            </button>
+          ))}
+          {/* 재생이 들어가는 버튼은 click — 터치의 pointerdown은 브라우저가 '사용자 동작'으로 치지 않아 재생이 막힐 수 있다 */}
+          <button
+            type="button"
+            onClick={() => act('r')}
+            className="touch-manipulation select-none rounded-lg bg-white/10 py-2.5 active:bg-white/25"
+          >
+            듣기
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              undo();
+            }}
+            className="touch-manipulation select-none rounded-lg bg-white/10 py-2.5 active:bg-white/25"
+          >
+            되돌리기
+          </button>
+          <button
+            type="button"
+            onClick={() => act(' ')}
+            className="touch-manipulation select-none rounded-lg bg-white/15 py-4 active:bg-white/30"
+          >
+            ▶ / ❚❚
+          </button>
+          <button
+            type="button"
+            onPointerDown={touch('t')}
+            className="col-span-3 touch-manipulation select-none rounded-lg bg-lime-500/80 py-4 text-lg text-black active:bg-lime-300"
+          >
+            탭
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+            disabled={!dirty || saving}
+            className="col-span-2 touch-manipulation select-none rounded-lg bg-dark-primary py-4 disabled:opacity-40"
+          >
+            {saving ? '저장 중' : '저장'}
+          </button>
         </div>
       </div>
     </div>
