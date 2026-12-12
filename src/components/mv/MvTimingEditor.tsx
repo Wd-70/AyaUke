@@ -111,6 +111,15 @@ function measureBeatOffset(taps: number[], beat: { period: number; phase: number
   return round((Math.atan2(y, x) / (2 * Math.PI)) * beat.period);
 }
 
+/** el이 box 안에 보이도록 box만 스크롤한다 */
+function scrollWithin(box: HTMLElement | null, el: HTMLElement | null) {
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.top < b.top) box.scrollTop += r.top - b.top;
+  else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+}
+
 const fmtCue = (c: MvCue) => (c.offset ? `${c.t >= 0 ? '+' : ''}${fmt(c.t)}` : fmt(c.t));
 
 const cueValues = (cues: MvCue[]) => Object.fromEntries(cues.map((c) => [c.id, c.t]));
@@ -150,6 +159,8 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
   const [beat, setBeat] = useState<{ period: number; phase: number } | null>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const cueRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const lyricBox = useRef<HTMLDivElement>(null);
+  const cueBox = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadMv(clip)?.then((w) => {
@@ -413,13 +424,13 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
     act(k, fine);
   };
 
-  // 선택한 항목이 보이도록 스크롤
+  // 선택한 항목이 보이도록 목록 상자 안에서만 스크롤(scrollIntoView는 페이지 전체까지 끌어내린다)
   useEffect(() => {
-    if (mode === 'lyrics') rowRefs.current[sel.i]?.scrollIntoView({ block: 'nearest' });
+    if (mode === 'lyrics') scrollWithin(lyricBox.current, rowRefs.current[sel.i]);
   }, [sel.i, mode]);
 
   useEffect(() => {
-    if (mode === 'cues') cueRefs.current[cueSel]?.scrollIntoView({ block: 'nearest' });
+    if (mode === 'cues') scrollWithin(cueBox.current, cueRefs.current[cueSel]);
   }, [cueSel, mode]);
 
   const playingLine = useMemo(() => {
@@ -497,7 +508,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
         </p>
 
         {mode === 'cues' && (
-          <div className="max-h-[50vh] space-y-1 overflow-y-auto pr-1">
+          <div ref={cueBox} className="max-h-[50vh] space-y-1 overflow-y-auto pr-1">
             {cues.map((c, k) => (
               <button
                 key={c.id}
@@ -531,7 +542,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
           </div>
         )}
 
-        <div className={`max-h-[50vh] space-y-1 overflow-y-auto pr-1 ${mode === 'lyrics' ? '' : 'hidden'}`}>
+        <div ref={lyricBox} className={`max-h-[50vh] space-y-1 overflow-y-auto pr-1 ${mode === 'lyrics' ? '' : 'hidden'}`}>
           {lines?.map((l, i) => {
             const bad = lineProblem(l);
             return (
@@ -576,10 +587,37 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
         </div>
       </div>
 
-      {/* 터치 조작(휴대폰·태블릿) — 키보드 단축키와 같은 동작. 마우스 화면에서는 숨김 */}
-      <div className="h-36 [@media(pointer:fine)]:hidden" />
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-black/85 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white backdrop-blur [@media(pointer:fine)]:hidden">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 text-sm font-semibold">
+      {/* 아래 고정 막대: 지금 항목 라벨(항상) + 터치 조작(휴대폰·태블릿 — 마우스 화면에서는 숨김) */}
+      <div className="h-56 [@media(pointer:fine)]:h-20" />
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-black/85 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white backdrop-blur">
+        <div className="mx-auto mb-2 flex max-w-xl items-start gap-2 px-1 text-sm">
+          <span className="shrink-0 font-mono tabular-nums text-lime-300">{now == null ? '—' : fmt(now)}</span>
+          {mode === 'lyrics' && lines?.[sel.i] ? (
+            <>
+              <span className="shrink-0 pt-px text-xs text-white/50">
+                {sel.i + 1}/{lines.length}줄
+              </span>
+              <span className="line-clamp-2 min-w-0">
+                {[...lines[sel.i].ja.map((c) => c.text.trim()), '⏹'].map((text, j) => (
+                  <span
+                    key={j}
+                    className={`mr-1 rounded px-1 ${
+                      sel.j === j ? 'bg-lime-300 font-semibold text-black' : 'text-white/80'
+                    } ${tapKey === `${sel.i}:${j}` ? 'outline-dashed outline-1 outline-lime-300/70' : ''}`}
+                  >
+                    {text}
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : mode === 'cues' && cues[cueSel] ? (
+            <span className="line-clamp-2 min-w-0">
+              <span className="mr-1.5 font-mono text-xs text-lime-200/80">{fmtCue(cues[cueSel])}</span>
+              {cues[cueSel].label}
+            </span>
+          ) : null}
+        </div>
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 text-sm font-semibold [@media(pointer:fine)]:hidden">
           {[
             { k: 'ArrowUp', label: '▲ 이전' },
             { k: 'ArrowLeft', label: '−0.05' },
