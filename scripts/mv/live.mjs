@@ -25,7 +25,12 @@ const out = opt('out', `D:/cache/ayauke-mv/sheets/${id}-live.jpg`);
 const times = list.split(',').map(Number);
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, serviceWorkers: 'block' });
+// 검수 재생은 시청으로 집계하지 않는다. 로컬 dev 서버도 운영 DB에 연결될 수 있다.
+await page.route(
+  (url) => /^\/api\/clips\/[^/]+\/play\/?$/.test(url.pathname),
+  (route) => route.fulfill({ status: 204 }),
+);
 // HLS 스트림이라 networkidle은 오지 않는다 — load 후 플레이어의 재생 버튼을 누른다
 await page.goto(`${base}/mv/${id}`, { waitUntil: 'load', timeout: 180000 });
 await page.waitForSelector('video', { timeout: 60000, state: 'attached' });
