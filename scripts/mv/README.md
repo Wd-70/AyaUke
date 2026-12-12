@@ -30,6 +30,7 @@ powershell -File scripts/mv/setup.ps1     # D:\cache\ayauke-mv\venv (CUDA PyTorc
 | 명령 | 결과 (`D:\cache\ayauke-mv\work\<곡>\`) |
 |---|---|
 | `python scripts/mv/fetch_audio.py <곡> --video <다시보기 번호> --start <s> --end <e>` | `source.wav`(44.1k 스테레오, 앞뒤 5초 여유), `source.json` |
+| `python scripts/mv/fetch_video.py <곡> --video <다시보기 번호> --start <s> --end <e>` | `clip.mp4`(소리 포함 720p, 같은 pad) — 화면·표정·의상을 직접 볼 때. `--pad 120 --out context.mp4`로 노래 앞뒤 이야기까지 |
 | `python scripts/mv/separate.py <곡>` | `vocals.wav`, `instrumental.wav` (RTX 2060 약 3분) |
 | `python scripts/mv/analyze.py <곡> --duration <클립 길이>` | `envelope.ts`(작품 폴더로 복사), `analysis.json` + 박·구간 후보·에너지·노래 구간·음높이·고음 후보 요약 |
 
