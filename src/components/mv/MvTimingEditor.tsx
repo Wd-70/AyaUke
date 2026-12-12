@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import MvStage, { type MvStageHandle, type MvStageProps } from './MvStage';
 import { fromLines } from './lyrics-doc';
@@ -418,10 +418,43 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [lines, act, undo, save]);
 
-  /** 터치 버튼: 누르는 순간(pointerdown) 처리 — 탭 시각이 손을 뗄 때까지 늦어지지 않게 */
+  // 반복할 때마다 직전 수정이 반영된 동작을 사용한다.
+  const currentAct = useRef(act);
+  useLayoutEffect(() => { currentAct.current = act; }, [act]);
+  const hold = useRef<{ pointer: number; timer: number } | null>(null);
+  const stopHold = useCallback(() => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  }, []);
+  const targetKey = mode === 'lyrics' ? selKey(sel) : cues[cueSel]?.id;
+  useLayoutEffect(() => {
+    window.addEventListener('blur', stopHold);
+    document.addEventListener('visibilitychange', stopHold);
+    return () => {
+      stopHold();
+      window.removeEventListener('blur', stopHold);
+      document.removeEventListener('visibilitychange', stopHold);
+    };
+  }, [mode, targetKey, following, stopHold]);
+
+  const release = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (hold.current?.pointer === e.pointerId) stopHold();
+  };
+
+  // 탭 시각이 늦어지지 않게 누르는 순간 처리하고 시간 조절만 길게 누르면 반복한다.
   const touch = (k: string, fine = false) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
+    stopHold();
     act(k, fine);
+    if (k !== 'ArrowLeft' && k !== 'ArrowRight') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const repeat = () => {
+      if (!hold.current) return;
+      hold.current.timer = window.setTimeout(repeat, 65);
+      currentAct.current(k, fine);
+    };
+    hold.current = { pointer: e.pointerId, timer: window.setTimeout(repeat, 350) };
   };
 
   // 선택한 항목이 보이도록 목록 상자 안에서만 스크롤(scrollIntoView는 페이지 전체까지 끌어내린다)
@@ -495,7 +528,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
         </div>
         <p className="mb-3 text-xs leading-relaxed text-white/60">
           선택(초록 테두리)은 늘 지금 시점의 항목입니다 · <b>Space</b> 재생/정지 · <b>↑/↓</b>·<b>W/S</b> 이전/다음 항목 시작으로 이동
-          (재생·정지 상태 유지, 항목 클릭도 같음) · <b>←/→</b>·<b>A/D</b> 선택 항목 ±0.05초 (<b>Shift</b> ±0.01초) ·{' '}
+          (재생·정지 상태 유지, 항목 클릭도 같음) · <b>←/→</b>·<b>A/D</b> 선택 항목 ±0.05초 (<b>Shift</b> ±0.01초) · 하단 ± 버튼 길게 눌러 연속 조절 ·{' '}
           <b>Enter</b>/<b>T</b> 탭 — 지금 시각을 점선 항목(지금·다음 중 가까운 쪽, 연달아 치면 차례로)에 찍기 ·{' '}
           <b>R</b> 선택 항목 1.5초 전부터 듣기 · 항목 더블클릭도 듣기 · <b>Ctrl+Z</b> 되돌리기
           {mode === 'cues' && (
@@ -588,7 +621,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
       </div>
 
       {/* 아래 고정 막대: 지금 항목 라벨(항상) + 터치 조작(휴대폰·태블릿 — 마우스 화면에서는 숨김) */}
-      <div className="h-56 [@media(pointer:fine)]:h-20" />
+      <div className="h-56 [@media(pointer:fine)]:h-32" />
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-black/85 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white backdrop-blur">
         <div className="mx-auto mb-2 flex max-w-xl items-start gap-2 px-1 text-sm">
           <span className="shrink-0 font-mono tabular-nums text-lime-300">{now == null ? '—' : fmt(now)}</span>
@@ -617,7 +650,7 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
             </span>
           ) : null}
         </div>
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 text-sm font-semibold [@media(pointer:fine)]:hidden">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 text-sm font-semibold [@media(pointer:fine)]:grid-cols-4 [@media(pointer:fine)]:[&>:not([data-nudge])]:hidden">
           {[
             { k: 'ArrowUp', label: '▲ 이전' },
             { k: 'ArrowLeft', label: '−0.05' },
@@ -629,8 +662,13 @@ export default function MvTimingEditor({ clip }: { clip: StageClip }) {
             <button
               key={n}
               type="button"
+              data-nudge={b.k === 'ArrowLeft' || b.k === 'ArrowRight' ? '' : undefined}
               onPointerDown={touch(b.k, b.fine)}
-              className="touch-manipulation select-none rounded-lg bg-white/10 py-2.5 active:bg-white/25"
+              onPointerUp={release}
+              onPointerCancel={release}
+              onLostPointerCapture={release}
+              onContextMenu={(e) => e.preventDefault()}
+              className="touch-none select-none rounded-lg bg-white/10 py-2.5 active:bg-white/25 [-webkit-touch-callout:none]"
             >
               {b.label}
             </button>
