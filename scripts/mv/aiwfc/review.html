@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AyaUke · All I Want for Christmas Is You</title>
+<style>
+*{box-sizing:border-box}body{background:#081322;color:#fcf2dd;margin:auto;padding:20px;max-width:860px;font:15px/1.55 system-ui}
+header{position:sticky;top:0;background:#081322;padding:10px 0;border-bottom:1px solid #526178}
+h1{font:italic clamp(18px,4vw,29px) Georgia;margin:0;color:#ffd697}
+audio{width:100%;height:40px}#words{font:italic clamp(18px,4vw,30px) Georgia;text-align:center;min-height:2.5em;display:grid;align-content:center;color:white}
+button{padding:9px 13px;background:#19324b;color:white;border:0;border-radius:6px;cursor:pointer;touch-action:none;font-weight:bold}
+button:hover,button:focus-visible,.pick{background:#a33649}#save{background:#ffcf85;color:#111e30}
+div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#list{padding:0}li{display:flex;align-items:center;gap:9px;padding:9px 4px;border-bottom:1px solid #293b53;cursor:pointer}
+li span{flex:1}li.current{color:#ffce7b;background:#172738}small,summary{color:#abc1d2}
+#clock,li button{font:14px ui-monospace,monospace}#clock{color:#9ae3d0}#info{font-size:13px;padding:6px 0}#chosen{color:#ffd697}
+</style>
+<header>
+<h1>All I Want for Christmas Is You</h1>
+<small>아야 · 2025.11.30　/　영상용 가사 시작점 검수</small>
+<section id="words"></section>
+<audio controls id="song" preload="auto" src="film.wav"></audio>
+<div><output id="clock">0.00</output><span id="chosen"></span>
+<button id="again">다시 듣기</button><button id="slow">1×</button>
+<button id="early">−0.05</button><button id="late">+0.05</button>
+<button id="tap">지금으로</button><button id="undo">되돌리기</button><button id="save">저장</button></div>
+<div id="info" role="status"></div>
+</header>
+<details><summary>사용법과 저장 방식</summary>
+<p>줄을 누르면 그 구절 0.7초 전부터 들려요. 빨간 시간 버튼이 수정할 줄이고 금색 글자가 재생 중인 줄이에요. ± 버튼을 길게 누르면 0.05초씩 연속 이동해요. 스페이스로 재생과 일시정지, T로 선택한 줄을 현재 시각으로 맞춰요.</p>
+<p>변경은 위의 가사 미리보기에 반영돼요. 저장하면 timing.json을 내려받아요. 제작 폴더에 적용하고 다시 출력할 때 영상도 바뀌어요. 원래 영상은 유지돼요.</p></details>
+<ol id="list"></ol>
+<script>
+const rows=/*CUES*/[];
+const $=id=>document.getElementById(id);
+const song=$('song'),times=rows.map(r=>r[0]),historyStack=[];
+let selected=0,shown=-2,timer;
+const items=rows.map(([time,text],i)=>{
+ const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span');
+ b.textContent=time.toFixed(2);s.textContent=text;li.append(b,s);$('list').append(li);
+ li.onclick=()=>{select(i);replay()};return li
+});
+function select(i){
+ items[selected].firstChild.classList.remove('pick');selected=i;
+ items[i].firstChild.classList.add('pick');
+ $('chosen').textContent=(i+1)+' / '+times.length+'　'+times[i].toFixed(2)+'초';
+}
+function replay(){song.currentTime=Math.max(0,times[selected]-.7);song.play().catch(()=>{$('info').textContent='같은 폴더에 film.wav가 있는지 확인해 주세요.'})}
+function change(t,record=true){
+ t=Math.round(t*100)/100;
+ if((selected===8&&t>=56.45)||(selected===9&&t<=56.45)||t<0||t>=235.83||t<=times[selected-1]||t>=times[selected+1]){
+ $('info').textContent='앞뒤 가사와 순서를 확인해 주세요.';return}
+ if(record)historyStack.push([selected,times[selected]]);
+ times[selected]=t;items[selected].firstChild.textContent=t.toFixed(2);
+ select(selected);$('info').textContent='수정한 시각을 유지하려면 저장해 주세요.';
+}
+function stop(){clearTimeout(timer);timer=null}
+for(const [id,step] of [['early',-.05],['late',.05]]){
+ const b=$(id);
+ b.onpointerdown=e=>{if(e.button!==0)return;stop();b.setPointerCapture(e.pointerId);
+ const run=()=>{change(times[selected]+step);timer=setTimeout(run,85)};
+ change(times[selected]+step);timer=setTimeout(run,330)};
+ b.onpointercancel=b.onlostpointercapture=b.onpointerup=stop;
+ b.onclick=e=>{if(e.detail===0)change(times[selected]+step)};
+}
+window.addEventListener('blur',stop);
+$('again').onclick=replay;
+$('slow').onclick=()=>{song.playbackRate=song.playbackRate===1 ? .75 : 1;$('slow').textContent=song.playbackRate+'×'};
+$('tap').onclick=()=>change(song.currentTime);
+$('undo').onclick=()=>{const h=historyStack.pop();if(h){select(h[0]);change(h[1],false)}};
+window.onkeydown=e=>{if(e.repeat||e.target===song)return;
+ if(e.code==='Space'){e.preventDefault();if(song.paused)song.play();else song.pause()}
+ if(e.code==='KeyT')change(song.currentTime)};
+$('save').onclick=()=>{
+ const a=document.createElement('a');a.download='timing.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(times)],{type:'application/json'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+ $('info').textContent='timing.json 다운로드를 요청했어요.'};
+function tick(){
+ const t=song.currentTime;$('clock').textContent=t.toFixed(2);
+ let n=times.findLastIndex(v=>v<=t);
+ if(t>=235.83||(n===8&&t>=56.45))n=-1;
+ if(shown!==n){if(shown>=0)items[shown].classList.remove('current');
+ if(n>=0)items[n].classList.add('current');
+ $('words').textContent=n<0?'✦':rows[n][1];shown=n}
+ requestAnimationFrame(tick)
+}
+select(0);tick();$('info').textContent='줄을 눌러 듣고, ± 버튼을 길게 눌러 조정하세요.';
+</script>
+</html>
