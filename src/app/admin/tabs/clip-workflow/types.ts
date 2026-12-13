@@ -68,9 +68,17 @@ export interface WorkflowSong {
 }
 
 export interface ExistingClip {
+  id: string;
+  platform: Platform;
+  videoId: string;
   songId: string;
   startTime: number;
+  timelineItemId?: string;
+  timelinePlatform?: Platform;
 }
+
+export type WorkflowClipScope = { kind: 'video'; platform: Platform; videoId: string; date: string }
+  | { kind: 'song'; songId: string };
 
 export interface VideoDetail {
   comments: WorkflowComment[];

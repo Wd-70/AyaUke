@@ -6,7 +6,7 @@
  * 변경은 onPatch(id, body, optimistic)로 상위에 위임(ParsedTimeline에 반영).
  */
 
-import { forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from './WorkflowWorkspace';
 import { SongDurationContext } from './SongDurationContext';
 import { workflowRequest } from './workflow-client';
@@ -26,11 +26,12 @@ interface Props {
   originalLine?: string | null;
   onPatch: (id: string, body: Record<string, unknown>, optimistic?: Partial<WorkflowItem>) => void | Promise<void>;
   active?: boolean;
+  clipAction?: ReactNode;
 }
 
-export interface ItemEditorHandle { prepareToLeave: () => Promise<boolean>; }
+export interface ItemEditorHandle { prepareToLeave: () => Promise<boolean>; prepareToCreate: () => Promise<boolean>; }
 
-const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ item, songs, songsById, originalLine, onPatch, active = true }, ref) {
+const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ item, songs, songsById, originalLine, onPatch, active = true, clipAction }, ref) {
   const mobile = useWorkspace()?.mobile ?? false;
   const [adapter, setAdapter] = useState<EditPlayerAdapter | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -43,6 +44,7 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
   const pending = useRef(new Set<Promise<void>>());
   const failed = useRef(new Map<string, () => void | Promise<void>>());
   const saveVersions = useRef(new Map<string, symbol>());
+  const validTimeInput = useRef(true);
   const trackSave = (key: string, operation: () => void | Promise<void>) => {
     const version = Symbol(key);
     saveVersions.current.set(key, version);
@@ -64,11 +66,15 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
   const savePatch = (body: Record<string, unknown>, optimistic?: Partial<WorkflowItem>) => {
     trackSave(`${item.id}:${Object.keys(body).sort().join(',')}`, () => onPatch(item.id, body, optimistic));
   };
-  useImperativeHandle(ref, () => ({ prepareToLeave: async () => {
+  const waitForSaves = async () => {
     await Promise.resolve();
     while (pending.current.size) await Promise.all([...pending.current]);
     return failed.current.size === 0;
-  } }));
+  };
+  useImperativeHandle(ref, () => ({
+    prepareToLeave: waitForSaves,
+    prepareToCreate: async () => await waitForSaves() && validTimeInput.current,
+  }));
   useEffect(() => { if (!active) adapter?.pause(); }, [active, adapter]);
   useEffect(() => { setSaveError(null); setSaveStatus('저장됨'); }, [item.id]);
 
@@ -160,12 +166,15 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
         songClipDuration={effectiveClipDuration}
         onSetDefaultDuration={matchedSong ? (duration) => trackSave(`${item.id}:default`, () => setDefaultDuration(duration)) : undefined}
         savingDefault={savingDefault}
+        onInputValidityChange={(valid) => { validTimeInput.current = valid; }}
         onChange={(patch) => {
           const start = patch.startTime ?? item.startTimeSeconds;
           const end = patch.endTime !== undefined ? patch.endTime : item.endTimeSeconds ?? null;
+          if (start === item.startTimeSeconds && end === (item.endTimeSeconds ?? null)) return;
           savePatch({ startTimeSeconds: start, endTimeSeconds: end }, { startTimeSeconds: start, endTimeSeconds: end });
         }}
       />
+      {clipAction}
 
       {saveError && <p role="alert" className="text-sm text-red-600">{saveError}</p>}
       {saveError && <button type="button" onClick={() => { for (const [key, operation] of [...failed.current]) trackSave(key, operation); }} className="min-h-11 px-3 text-sm text-light-text dark:text-dark-text">저장 다시 시도</button>}

@@ -6,6 +6,9 @@ import {
 } from './clip-create.service';
 import { NextRequest } from 'next/server';
 import { POST as createBulkClips } from '@/app/api/admin/clips/bulk/route';
+import { POST as createTimelineClips } from '@/app/api/admin/clip-workflow/create/route';
+import { getVideoDetail, getSongWork } from './clip-workflow.service';
+import SongVideo from './schemas/song-video.schema';
 import { getPublicClip, listClips } from './clip.service';
 import type { ClipActor } from './clip-edit.service';
 
@@ -30,7 +33,8 @@ const fan: ClipActor = { userId: String(ids.user), channelId: 'fan', name: '팬'
 
 async function seed() {
   const db = mongoose.connection.db!;
-  await db.dropDatabase();
+  await Promise.all(['songdetails', 'chzzkvideos', 'youtubevideos', 'songvideos', 'parsedtimelines']
+    .map(name => db.collection(name).deleteMany({})));
   await db.collection('songdetails').insertMany([
     { _id: ids.song, title: 'When We Were Young', artist: 'Adele', titleAlias: '웬위워영', status: 'active', sungCount: 0 },
     { _id: ids.other, title: 'Hello', artist: 'Adele', status: 'active', sungCount: 0 },
@@ -58,6 +62,7 @@ beforeAll(async () => {
   // 일회용 DB만 쓴다. 실제 데이터에는 닿지 않는다.
   server = await MongoMemoryServer.create();
   await mongoose.connect(server.getUri());
+  await SongVideo.init();
 }, 60_000);
 afterAll(async () => {
   await mongoose.disconnect();
@@ -176,4 +181,46 @@ it('validates bulk sources per clip, saves the note and searches by author', asy
   const found = await listClips({ page: 1, limit: 10, search: '@팬' });
   expect(found.clips).toHaveLength(1);
   expect(found.clips[0].source).toEqual(source);
+});
+
+async function submitTimelineClips(itemIds: string[]) {
+  const request = new NextRequest('http://clip.test/api/admin/clip-workflow/create', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ itemIds, scope: { kind: 'video', platform: 'chzzk', videoId: '100', date: '2026-12-01' } }),
+  });
+  const response = await createTimelineClips(request, { params: Promise.resolve({}) });
+  expect(response.status).toBe(200);
+  return (await response.json()).data;
+}
+
+it('creates one timeline, then skips it in bulk even after its saved time changes', async () => {
+  const db = mongoose.connection.db!;
+  const timelines = db.collection('parsedtimelines');
+  await timelines.updateMany({}, { $set: { videoUrl: 'https://chzzk.naver.com/video/100' } });
+  await timelines.updateMany({ id: { $in: ['b', 'c'] } }, { $set: { 'matchedSong.songId': String(ids.song) } });
+  await timelines.updateOne({ id: 'b' }, { $set: { startTimeSeconds: 5001.4, endTimeSeconds: 5234.6, isTimeVerified: true } });
+  await timelines.updateOne({ id: 'd' }, { $set: { isExcluded: true } });
+
+  const first = await submitTimelineClips(['b']);
+  expect(first).toMatchObject({ success: 1, failed: 0, created: [{ timelineItemId: 'b', startTime: 5001 }] });
+  await timelines.updateOne({ id: 'b' }, { $set: { startTimeSeconds: 5500, isTimeVerified: false } });
+  await expect(submitTimelineClips(['a', 'b', 'c', 'd'])).resolves.toMatchObject({
+    success: 1, duplicates: 2, failed: 1, created: [{ timelineItemId: 'c', startTime: 5003 }],
+  });
+  const clip = await db.collection('songvideos').findOne({ 'source.timelineItemId': 'b' });
+  expect(clip).toMatchObject({ startTime: 5001, endTime: 5235, isVerified: true });
+  expect(await db.collection('songvideos').countDocuments({ 'source.timelineItemId': 'b' })).toBe(1);
+  const linked = { id: String(clip?._id), timelineItemId: 'b', startTime: 5001 };
+  expect((await getVideoDetail('chzzk', '100')).existingClips).toContainEqual(expect.objectContaining(linked));
+  expect((await getSongWork(String(ids.song))).clips).toContainEqual(expect.objectContaining(linked));
+  expect((await listClips({ page: 1, limit: 10, clipId: linked.id })).clips).toHaveLength(1);
+});
+
+it('stores only one clip when two workflow requests create the same timeline concurrently', async () => {
+  const db = mongoose.connection.db!;
+  await db.collection('parsedtimelines').updateOne({ id: 'd' }, { $set: { videoUrl: 'https://chzzk.naver.com/video/100' } });
+  const results = await Promise.all([submitTimelineClips(['d']), submitTimelineClips(['d'])]);
+  expect(results.map(result => result.success).sort()).toEqual([0, 1]);
+  expect(results.map(result => result.duplicates).sort()).toEqual([0, 1]);
+  expect(await db.collection('songvideos').countDocuments({ 'source.timelineItemId': 'd' })).toBe(1);
 });

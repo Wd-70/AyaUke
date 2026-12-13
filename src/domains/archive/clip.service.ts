@@ -1,4 +1,5 @@
 import SongVideo from './schemas/song-video.schema';
+import { Types } from 'mongoose';
 import SongDetail from '@/domains/catalog/song.schema';
 import type { ClipSource } from '@/types';
 import User from '@/models/User';
@@ -448,6 +449,7 @@ export async function listSongsWithClips({ page, limit, search, sortBy = 'recent
 // ── 클립 목록 (서버 페이지네이션) ────────────────────────────────
 
 export interface ClipsQuery {
+  clipId?: string;
   page: number;
   limit: number;
   sortBy?: 'recent' | 'addedBy' | 'songTitle' | 'verified' | 'sungDate' | 'rangeSupport' | 'rangeTrim';
@@ -470,7 +472,7 @@ const SORTS: Record<NonNullable<ClipsQuery['sortBy']>, Record<string, 1 | -1>> =
 };
 
 export async function listClips(query: ClipsQuery) {
-  const { page, limit, sortBy = 'recent', filterBy = 'all', platform = 'all', search, addedBy, songId, videoId } = query;
+  const { page, limit, sortBy = 'recent', filterBy = 'all', platform = 'all', search, addedBy, songId, videoId, clipId } = query;
 
   const match: Record<string, unknown> = {};
   if (filterBy === 'verified') match.isVerified = true;
@@ -485,6 +487,7 @@ export async function listClips(query: ClipsQuery) {
   if (platform === 'youtube') match.platform = { $in: ['youtube', null] };
   if (songId) match.songId = songId;
   if (videoId) match.videoId = videoId;
+  if (clipId) match._id = new Types.ObjectId(clipId);
   if (addedBy) match.addedByName = new RegExp(`^${escapeRegex(addedBy)}$`, 'i');
   if (search) {
     const regex = new RegExp(escapeRegex(search.trim()), 'i');

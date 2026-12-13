@@ -6,7 +6,7 @@ import tailwindcss from 'tailwindcss';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import type { WorkflowItem } from './types';
+import type { ExistingClip, WorkflowItem } from './types';
 
 // 실제 컴포넌트를 번들링하고 API·영상만 대체한다. 서버·DB에 접근하지 않는다.
 describe('mobile clip workflow', () => {
@@ -28,6 +28,7 @@ describe('mobile clip workflow', () => {
         load(id) {
           if (id === '\0workflow-fixture.tsx') return `
             import React from 'react'; import { createRoot } from 'react-dom/client';
+            import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
             import ClipWorkflowTab from '${path.resolve('src/app/admin/tabs/clip-workflow/ClipWorkflowTab.tsx').replaceAll('\\', '/')}';
             window.React = React;
             window.playerMounts = 0; window.playerPosition = 0; window.playerState = 2;
@@ -40,7 +41,7 @@ describe('mobile clip workflow', () => {
               pauseVideo() { window.playerState = 2; }
               destroy() { this.frame.remove(); }
             }};
-            createRoot(document.getElementById('root')).render(<ClipWorkflowTab />);`;
+            createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><ClipWorkflowTab /></QueryClientProvider>);`;
           if (id === '\0mock-youtube') return 'export const loadYouTubeApi = () => Promise.resolve();';
         },
       }],
@@ -84,8 +85,10 @@ describe('mobile clip workflow', () => {
       for (const item of items) Object.assign(item, { matchedSongId: undefined, isRelevant: false });
     }
     const otherCandidates = Array.from({ length: 51 }, (_, index) => ({ ...items[0], id: `candidate-${index}`, videoId: 'envhVMj3mc4', videoTitle: `다른 방송 ${index + 1}` }));
-    let clips = [0, 1].map((index) => ({ _id: `clip-${index}`, songId: 'song', platform: 'youtube', videoId: 'video', videoUrl: items[0].videoUrl, title: `클립 ${index + 1}`, artist: '가수', startTime: 10 + index * 300, endTime: 250 + index * 300, description: '', isVerified: false, songDetail: song }));
-    const control = { failSave: false, delay: 0, saves: 0, candidateRequests: 0, candidateFail: false, candidateDelay: 0, candidateQuery: '', candidatePage: 0 };
+    let clips = [0, 1].map((index) => ({ _id: `clip-${index}`, songId: 'song', platform: 'youtube', videoId: 'video', videoUrl: items[0].videoUrl, title: `클립 ${index + 1}`, artist: '가수', startTime: 10 + index * 300, endTime: 250 + index * 300, description: '', isVerified: false, songDetail: { ...song, title: `클립 ${index + 1}` } }));
+    const linked: ExistingClip[] = [];
+    const control = { failSave: false, delay: 0, saves: 0, candidateRequests: 0, candidateFail: false, candidateDelay: 0, candidateQuery: '', candidatePage: 0,
+      creationRequests: [] as { ids: string[]; start: number; scope: string }[] };
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.hostname !== 'workflow.test') return route.abort();
@@ -94,10 +97,23 @@ describe('mobile clip workflow', () => {
       if (url.pathname.endsWith('/songs')) data = { songs: [song] };
       else if (url.pathname.endsWith('/chzzk-hls')) data = { streamType: 'mp4', streamUrl: '/mock.mp4', duration: 7200 };
       else if (url.pathname === '/mock.mp4') return route.fulfill({ status: 204 });
+      else if (url.pathname.endsWith('/range')) data = { official: { startTime: 10, endTime: 250 }, proposals: [], isVerified: false };
       else if (url.pathname.endsWith('/videos')) data = { videos: Array.from({ length: 30 }, (_, index) => ({ platform: url.searchParams.get('platform'), videoId: index ? `video-${index}` : 'video', title: index ? `다른 영상 ${index}` : '모바일 작업 영상', date: '2026-10-09', timelineCommentCount: 1, parsedCount: index === 28 ? 0 : 24, matchedCount: index === 27 || index === 28 ? 0 : 24, verifiedCount: 0, clipCount: index === 29 ? 24 : 2 })) };
-      else if (url.pathname.endsWith('/video')) data = { comments: [], items, existingClips: [] };
+      else if (url.pathname.endsWith('/video')) data = { comments: [], items, existingClips: linked };
       else if (url.pathname.endsWith('/song-statuses')) data = { statuses: [{ songId: 'song', occurrences: 24, clips: 2 }] };
-      else if (url.pathname.endsWith('/song-work')) data = { occurrences: items, clips: [], candidates: [] };
+      else if (url.pathname.endsWith('/song-work')) data = { occurrences: items.filter(item => item.matchedSongId), clips: linked, candidates: [] };
+      else if (url.pathname.endsWith('/clip-workflow/create')) {
+        const request = route.request().postDataJSON();
+        const selected = items.filter(item => request.itemIds.includes(item.id));
+        control.creationRequests.push({ ids: request.itemIds, start: selected[0]?.startTimeSeconds ?? 0, scope: request.scope.kind });
+        const created: ExistingClip[] = selected.filter(item => !linked.some(clip => clip.timelineItemId === item.id)).map(item => ({
+          id: `created-${item.id}`, videoId: item.videoId, platform: item.platform, songId: item.matchedSongId!, startTime: Math.round(item.startTimeSeconds),
+          timelineItemId: item.id, timelinePlatform: item.platform,
+        }));
+        linked.push(...created);
+        clips.push(...created.map(clip => ({ ...clips[0], _id: clip.id, title: '개별 생성 클립', songDetail: { ...song, title: '개별 생성 클립' }, startTime: clip.startTime })));
+        data = { success: created.length, duplicates: selected.length - created.length, errors: [], failed: 0, created };
+      }
       else if (url.pathname.endsWith('/search-timelines')) data = { items };
       else if (url.pathname.endsWith('/candidates')) {
         control.candidateRequests++;
@@ -123,7 +139,7 @@ describe('mobile clip workflow', () => {
           return route.fulfill({ json: { success: true, clip } });
         }
         if (route.request().method() === 'DELETE') clips = clips.filter((clip) => clip._id !== url.searchParams.get('clipId'));
-        data = { clips };
+        data = { clips: url.searchParams.has('clipId') ? clips.filter(clip => clip._id === url.searchParams.get('clipId')) : clips };
       }
       return route.fulfill({ json: { success: true, data } });
     });
@@ -137,6 +153,52 @@ describe('mobile clip workflow', () => {
   async function scrollContainers(page: Page) {
     return page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('*')).filter((element) => element.getClientRects().length && ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1).length);
   }
+
+  it('waits for the edited time before creating one clip, then submits only the rest', async () => {
+    const { page, errors, control } = await fixture();
+    await page.getByRole('button', { name: '가수 - 곡 1 편집', exact: true }).click();
+    const start = page.getByRole('textbox', { name: /^시작 시각/ });
+    const single = page.getByRole('button', { name: '이 항목만 클립 생성', exact: true });
+    control.delay = 250;
+    await start.fill('12.5');
+    await single.click();
+    const open = page.getByRole('button', { name: '이 항목의 클립 보기', exact: true });
+    await open.waitFor();
+    expect(control.creationRequests).toEqual([{ ids: ['item-0'], start: 12.5, scope: 'video' }]);
+    await open.click();
+    const review = page.getByRole('dialog', { name: /생성된 클립/ });
+    await review.getByRole('button', { name: '← 클립 목록', exact: true }).waitFor();
+    await review.getByText('개별 생성 클립 · 가수', { exact: false }).waitFor();
+    await review.getByRole('button', { name: '생성된 클립 확인 닫기' }).click();
+    await review.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: '← 타임라인', exact: true }).click();
+    await page.getByRole('button', { name: '남은 클립 23개 생성', exact: true }).click();
+    await page.getByText('생성 23개 · 이미 생성 0개 · 실패 0개', { exact: true }).filter({ visible: true }).waitFor();
+    expect(control.creationRequests[1].ids).toEqual(Array.from({ length: 23 }, (_, index) => `item-${index + 1}`));
+    expect(await page.getByRole('button', { name: '남은 클립 0개 생성', exact: true }).isDisabled()).toBe(true);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 30000);
+
+  it('does not create from a failed save, and supports a single clip in song mode', async () => {
+    const { page, errors, control } = await fixture(1280);
+    await page.getByRole('button', { name: '곡 단위', exact: true }).click();
+    await page.getByRole('button', { name: '곡 가수 출현 24 클립 2', exact: false }).click();
+    const single = page.getByRole('button', { name: '이 항목만 클립 생성', exact: true });
+    control.failSave = true;
+    await page.getByRole('textbox', { name: /^시작 시각/ }).fill('12');
+    await single.click();
+    await page.getByText('시간 입력과 저장 상태를 확인한 뒤 다시 생성해 주세요.', { exact: true }).filter({ visible: true }).waitFor();
+    expect(control.creationRequests).toEqual([]);
+    control.failSave = false;
+    await page.getByRole('button', { name: '저장 다시 시도' }).click();
+    await single.click();
+    await page.getByRole('button', { name: '이 항목의 클립 보기', exact: true }).waitFor();
+    expect(control.creationRequests).toEqual([{ ids: ['item-0'], start: 12, scope: 'song' }]);
+    await page.getByRole('button', { name: '남은 클립 23개 생성', exact: true }).waitFor();
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 30000);
 
   it('plays both preview edges after a delayed seek and stops at the new boundary', async () => {
     const { page, errors } = await fixture(1280);
@@ -196,17 +258,17 @@ describe('mobile clip workflow', () => {
     await page.getByRole('button', { name: '가수 - 곡 7 편집', exact: true }).click();
     expect(await page.evaluate(() => (window as unknown as { playerPosition: number }).playerPosition)).toBe(position);
     expect(await page.evaluate(() => (window as unknown as { playerMounts: number }).playerMounts)).toBe(mounts);
-    await page.getByLabel('시작 시간 (초)', { exact: true }).fill('');
+    await page.getByRole('textbox', { name: /^시작 시각/ }).fill('');
     await page.getByRole('button', { name: '1초 앞으로', exact: true }).click();
     expect(control.saves).toBe(0);
-    expect(await page.getByLabel('시작 시간 (초)', { exact: true }).inputValue()).toBe('1810');
+    expect(await page.getByRole('textbox', { name: /^시작 시각/ }).inputValue()).toBe('');
     control.delay = 250;
-    await page.getByLabel('시작 시간 (초)', { exact: true }).fill('1830.5');
+    await page.getByRole('textbox', { name: /^시작 시각/ }).fill('1830.5');
     await page.getByRole('button', { name: '다음 항목 →', exact: true }).click();
     await page.getByText('8 / 24', { exact: true }).waitFor();
     expect(control.saves).toBe(1);
     control.failSave = true;
-    await page.getByLabel('시작 시간 (초)', { exact: true }).fill('2120');
+    await page.getByRole('textbox', { name: /^시작 시각/ }).fill('2120');
     await page.getByRole('button', { name: '다음 항목 →', exact: true }).click();
     await page.getByRole('alert').waitFor();
     expect(await page.getByText('8 / 24', { exact: true }).isVisible()).toBe(true);
@@ -251,7 +313,7 @@ describe('mobile clip workflow', () => {
     await toggle.click();
     await unmatched.waitFor({ state: 'detached' });
     await page.getByText('23개 표시 · 1개 숨김', { exact: true }).waitFor();
-    expect(await page.getByRole('button', { name: '클립 생성 (23곡)', exact: true }).isVisible()).toBe(true);
+    expect(await page.getByRole('button', { name: '남은 클립 23개 생성', exact: true }).isVisible()).toBe(true);
     await page.evaluate(() => localStorage.setItem('clipWorkflowHideUnmatched', '1'));
     await page.getByRole('button', { name: /다른 영상 1 댓글/ }).click();
     await unmatched.waitFor();

@@ -28,12 +28,13 @@ interface Props {
   /** /api/admin/clips 쿼리스트링 (예: "videoId=abc" 또는 "songId=xyz") */
   query: string;
   title?: string;
+  openEditor?: boolean;
   onClose: () => void;
   /** 변경(편집/삭제) 발생 시 상위 갱신용 */
   onChanged?: () => void | Promise<void>;
 }
 
-export default function CreatedClipsReview({ query, title = "생성된 클립", onClose, onChanged }: Props) {
+export default function CreatedClipsReview({ query, title = "생성된 클립", openEditor = false, onClose, onChanged }: Props) {
   const mobile = useWorkflowMobile();
   const queryClient = useQueryClient();
   const [publishing, setPublishing] = useState(false);
@@ -46,7 +47,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
   const body = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);
   const titleId = useId();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(openEditor);
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
   const [deleting, setDeleting] = useState(false);
   const viewportHeight = useMobileViewport();
