@@ -246,7 +246,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     <div className="mx-auto w-full max-w-6xl">
       <div
         ref={stageRef}
-        className="group relative w-full overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10 [&:fullscreen]:rounded-none"
+        className="group relative w-full overflow-hidden rounded-xl bg-black shadow-2xl ring-1 ring-white/10 [&:fullscreen]:grid [&:fullscreen]:place-items-center [&:fullscreen]:rounded-none [&:fullscreen>canvas]:max-w-[177.777778dvh]"
       >
         <canvas ref={canvasRef} className="block aspect-video w-full" />
         {!ready && !loadError && (
