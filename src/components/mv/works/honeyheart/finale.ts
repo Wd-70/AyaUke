@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import { lerp } from '../../engine';
-import { forearm, girl, listen, open } from './aya';
-import { audience, dancer, unison } from './dance';
+import { action, forearm, girl, listen, offer, open } from './aya';
+import { audience, dancer, ensemble, unison } from './dance';
 import {
-  bell, cream, dusk, fade, gold, heart, mint, oval, peach, pink,
-  place, plum, poly, sparkle, step, white, type C, type Shot, type XY,
+  bell, cream, dusk, fade, foldHeart, glow, gold, heart, mint, oval, peach, pink,
+  place, plum, sparkle, step, white, type C, type Shot, type XY,
 } from './kit';
 import { darkType, lettering, words } from './lettering';
 import { confetti, knot, onThread, thread, well, type Thread } from './paper';
@@ -24,35 +24,64 @@ function printHand(c: C, x: number, y: number, size: number) {
   c.restore();
 }
 
-function arrival(f: Shot) {
-  const { c, t, n, u, beat, at, pulse, bass } = f;
-  if (n === 53) {
-    const push = step(147.88, 148.64, t);
-    theatre(f, -0.52 + u * 0.4, 0.11 + push * 0.33);
-    const cam = lens(12 - u * 3, 4, 1.55, -0.08);
-    const solo = deck(cam, 4, new Vector3(0, 0, 0), 1.55, 0.76);
-    const w = 13 + push * 733;
-    if (push > 0) {
-      for (const s of [-1, 1]) {
-        place(c, 640, solo.y + 43, 0, s, 1);
-        for (let i = 0; i < 4; i++) {
-          const y = 16 * i;
-          poly(c, [[15, y], [w, y + i * 7 - 42]], undefined, [gold, pink, mint, peach][i], 5 + i);
-        }
-        c.restore();
-      }
-    }
-    perform(f, [solo], d => {
-      girl(f, d.x, d.y, d.scale * 1.96, t >= at(44, 1) ? open : listen, { edge: cream, front: 'both' });
-    });
-    if (t >= at(44, 1) && push > 0) {
-      lettering(f, f.lines[43].ja[1].text, 640, 145, 100 + 12 * pulse, 1048, { ink: white, angle: -0.045, edge: dusk });
-    } else {
-      words(f, 640, 145, 77, 1048, { ...darkType, angle: -0.045, active: white, edge: dusk });
-    }
-    return;
-  }
+/** ‘슝’에 손끝에 걸린 실을 당긴다. ‘팡!’의 파열음은 편집기 줄 끝 직후에 따로 들린다. */
+function soloCall(f: Shot) {
+  const { c, t, u, at } = f;
+  const send = t - at(44, 1);
+  const release = t - 148.455;
+  const ring = step(-0.15, 0.46, release);
+  const pull = step(0.09, 1.51, send) * (1 - step(-0.15, 0.025, release));
+  const burst = bell(release, 0.092);
+  theatre(f, -0.52 + u * 0.4, 0.11 + ring * 0.7);
 
+  const cam = lens(12 - u * 3 - 0.89 * ring, 4, 1.55, -0.08);
+  const solo = deck(cam, 4, new Vector3(0, 0, 0), 1.55, 0.76);
+  if (ring > 0) {
+    const r = 236 + ring * 693;
+    oval(c, 640, solo.y, r, r, glow(c, 640, solo.y, r, '#ffe7a0cc', '#ed5a8878', '#eb507900'));
+    for (const side of [-1, 1]) {
+      confetti(c, release + 0.125, 640 + side * 191, solo.y, 34, 1.32, side * 864);
+    }
+  }
+  const spread = step(-0.15, 0.48, send);
+  const pose = action(send, [
+    [-0.21, listen], [0.27, open], [1.39, offer], [1.56, { ...offer, head: 0.05, dip: 0.026 }],
+    [1.72, { ...open, air: 0.078 }], [2.07, open],
+  ]);
+  perform(f, [solo], d => {
+    const hand = girl(f, d.x, d.y, d.scale * 2.13, pose, { front: 'both', groove: 0.92 });
+    if (!spread) return;
+    for (const side of [-1, 1]) {
+      const origin = hand(side === 1 ? 'rhand' : 'lhand');
+      const tips: XY = [origin[0] + side * (396 + 252 * ring) * spread, origin[1] - (52 + ring * 49) * spread];
+      const wire: Thread = {
+        a: origin, b: tips, sag: (57 - 28 * pull + ring * 13) * spread, width: 4 + 4 * burst,
+        amp: (16 + 45 * burst) * spread, cycles: 1.27, phase: send * 1.45, ink: side === 1 ? mint : peach,
+      };
+      thread(c, wire);
+      const [x, y] = tips;
+      foldHeart(c, x, y, spread * (46 + pull * 24), side * (0.53 - ring), 2.4 * send, side === 1 ? mint : pink, cream);
+      sparkle(c, x - side * 15, y - 23, spread * (17 + 12 * f.pulse), white, send);
+    }
+  });
+
+  if (send < 0) {
+    words(f, 640, 141, 93, 930, { ...darkType, active: cream, to: 1, angle: -0.045, edge: dusk });
+  } else {
+    const phrase = f.lines[43].ja[1].text;
+    const k = step(-0.14, 0.07, release);
+    place(c, 640, 144 - 9 * k, -0.054, 1);
+    lettering(f, phrase.slice(0, -2).trim(), -73 - 53 * k, 0, 97, 715, { ink: white, edge: dusk });
+    lettering(f, phrase.slice(-2), 333 + 22 * k, 7, 108 + k * 52 + burst * 38, 299, {
+      ink: send < 1.52 ? peach : gold, shadow: '#a0244b', edge: dusk, angle: 0.05 * k,
+    });
+    c.restore();
+  }
+}
+
+function arrival(f: Shot) {
+  const { c, t, n, beat, at, pulse, bass } = f;
+  if (n === 53) return soloCall(f);
   const b = beat - 404;
   const lift = step(-4, -0.02, b);
   const openStage = n === 54 ? step(-4.06, -2.5, b) : 1;
@@ -62,7 +91,7 @@ function arrival(f: Shot) {
   theatre(f, t * 0.24, 0.3 + 0.63 * lift);
   if (n === 54 && openStage < 1) {
     const x = 640 - 112 * openStage, y = 397 + 148 * openStage;
-    const stamp = step(149.37, 150.14, t);
+    const stamp = step(149.16, 149.76, t) + 0.19 * bell(t - 149.66, 0.14);
     const r = (254 + 10 * bass + 14 * pulse) * (1 - 0.64 * openStage);
     fade(c, 1 - openStage);
     well(c, x, y, r, 0.82 - 0.48 * openStage, t, false, pink);
@@ -76,7 +105,9 @@ function arrival(f: Shot) {
     const cam = lens(9.3, 3.4 - 1.8 * down, 1.13, 0, 38);
     const decks = ranks(cam, lift);
     const cycle = b >= 3 && !heartShot;
-    const same = cycle ? undefined : unison(heartShot ? heartBeat : b, heartShot ? 'heart' : 'land');
+    // 안무만 3박 뒤 바뀐다. 무게중심과 머리의 박은 끊지 않는다.
+    const frame = ensemble(3);
+    const same = cycle ? undefined : unison(heartShot ? heartBeat : b, heartShot ? 'heart' : 'land', b);
     perform(f, decks, d => {
       const rear = d.id >= 1 && d.id <= 3;
       const h = (rear ? 244 : 297) * (1 + down * 0.08);
@@ -88,9 +119,9 @@ function arrival(f: Shot) {
       const index = [1, 2, 2, 1, 0, 0][d.id];
       const delay = 0.5 * index * step(3, 4.48, b) * (1 - step(5.2, 6.72, b));
       fade(c, landing);
-      dancer(c, d.x, d.y - 146 * (1 - landing), h, b - 3 - delay, same);
+      dancer(c, d.x, d.y - 146 * (1 - landing), h, same ?? frame(b - 3 - delay));
       c.restore();
-    }, lift);
+    }, { reveal: lift, empty: b < 0 ? 5 : -1 });
     c.restore();
   }
   if (n === 54) {
@@ -182,10 +213,11 @@ function fromAbove(f: Shot, u: number) {
   theatre(f, 0.16 - u * 0.24, 0.88);
   const p = step(0.02, 0.38, u);
   const cam = lens(6.68 - p * 0.68, 15.3 + p * 0.7, 1.15, -0.1 + 0.08 * p + 0.04 * u);
+  const frame = ensemble();
   perform(f, orbit(cam), d => {
     const delay = d.id * 0.19 * (1 - step(0, 0.69, u));
-    dancer(c, d.x, d.y, d.scale * 2.56, beat - delay);
-  }, 1, step(0.07, 0.53, u));
+    dancer(c, d.x, d.y, d.scale * 2.56, frame(beat - delay));
+  }, { stains: step(0.07, 0.53, u) });
 }
 
 function high(f: Shot) {
@@ -212,7 +244,7 @@ function finish(f: Shot) {
   fade(c, 1 - take);
   perform(f, ranks(cam, 1, fold), d => {
     fade(c, d.id === 5 ? 1 : 1 - step(0.19, 0.62, fold));
-    dancer(c, d.x, d.y, lerp(246 + d.id * 10, 312, fold), 0, same);
+    dancer(c, d.x, d.y, lerp(246 + d.id * 10, 312, fold), same);
     c.restore();
   });
   c.restore();

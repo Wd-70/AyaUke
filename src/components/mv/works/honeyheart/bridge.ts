@@ -1,7 +1,7 @@
 import { clamp, lerp } from '../../engine';
 import { girl, listen } from './aya';
 import {
-  bell, cream, dusk, dust, fade, field, gold, mint, oval, peach, place, plum, glow,
+  bell, cream, dusk, dust, fade, field, gold, mint, oval, peach, place, plum, poly, glow,
   sparkle, step, white, type Shot,
 } from './kit';
 import { darkType, words } from './lettering';
@@ -57,40 +57,56 @@ export function bridge(f: Shot) {
   const q = p - 0.53 * Math.sin(2 * Math.PI * p) / (2 * Math.PI);
   const yaw = Math.PI + Math.PI * q - Math.PI / 6;
   const rise = step(0, 0.57, p), drop = step(0.7, 1, p);
-  const r = 6.3 + 5.2 * rise - 4.8 * drop;
+  const r = 6.3 + 5.2 * rise - 3.87 * drop;
   const h = 2.45 + 7.8 * rise - 6.4 * drop;
-  const cam = lens(r, h, 0.43 + 0.18 * (1 - rise) - 1.86 * drop, yaw, 47 - 5 * rise + 6 * drop);
+  const cam = lens(r, h, 0.43 + 0.18 * (1 - rise) - 2.15 * drop, yaw, 47 - 5 * rise + 6 * drop);
   theatre(f, yaw, 0.29 + q * 0.38);
   const decks = orbit(cam);
   // 뒤쪽 베레모와 영문을 떼어 놓는다. 인물뿐 아니라 무대의 실과 테까지 한 번에 움직인다.
-  place(c, 0, 66 * step(0.22, 0.51, p) * (1 - step(0.71, 0.98, p)), 0, 1);
+  place(c, 0, 64 * step(0.22, 0.51, p) * (1 - step(0.805, 0.96, p)), 0, 1);
+  const cue = step(at(43, 1) - 0.34, at(43, 1) + 0.49, t);
   for (const d of decks) {
-    if (d.id === 5) continue;
+    if (d.id === 5) {
+      // ‘me your honey’에 그림자가 없는 한 자리에서만 바깥쪽으로 빛이 번진다.
+      const r = d.scale * (1.38 + cue * 0.61);
+      fade(c, cue);
+      oval(c, d.x, d.y, r, r, glow(c, d.x, d.y, r, '#fff6bf', '#ffbf55a6', '#ff9c3900'));
+      c.restore();
+      continue;
+    }
     const y = d.y - 1.23 * d.scale, r = 2.35 * d.scale;
-    fade(c, step(0.07, 0.52, p));
+    fade(c, step(0.07, 0.52, p) * (1 - 0.67 * cue));
     oval(c, d.x, y, r, r, glow(c, d.x, y, r, '#ffcd99de', '#f4859261', '#dc638600'));
     c.restore();
   }
   perform(f, decks, d => {
     if (d.id === 5) {
-      sparkle(c, d.x, d.y - d.scale * 0.34, d.scale * (0.14 + 0.11 * Math.sin(t * 6)), white, -0.14);
+      const { x, y, scale } = d;
+      const wave = (t - at(43, 1) + 4.5) / 0.75;
+      const radius = 1.04 + 0.47 * (wave - Math.floor(wave));
+      fade(c, cue * (1 - step(1.08, 1.51, radius)));
+      poly(c, d.top.map(([px, py]) => [x + radius * (px - x), y + radius * (py - y)]), undefined, gold, scale * 0.04);
+      c.restore();
+      sparkle(c, x, y, scale * (0.15 + cue * 0.12 + 0.09 * Math.sin(t * 6)), white, -0.14);
       return;
     }
-    const kj = step(0.08, 0.48, p + d.id * 0.012) * (1 - step(0.43, 0.84, drop));
+    const kj = step(0.08, 0.48, p + d.id * 0.012);
     if (kj > 0) {
-      fade(c, kj);
+      // 하강할 때 인물이 발판 안으로 수축하면 여섯 자리가 모두 비어 보인다.
+      const shade = 1 - step(0.55, 0.96, drop);
+      fade(c, kj * shade);
       girl(f, d.x, d.y, d.scale * (0.15 + 1.73 * kj), listen, { ink: dusk, wind: 0.04, groove: 0.48 });
       c.restore();
     }
-  });
+  }, { empty: 5 });
   c.restore();
   // 하강하며 뒷줄을 그늘에 묻어 앞의 빈자리에 초점을 넘긴다.
   if (drop > 0) {
-    const veil = c.createLinearGradient(0, 0, 0, 529);
+    const veil = c.createLinearGradient(0, 0, 0, 489);
     veil.addColorStop(0, dusk);
     veil.addColorStop(0.35, plum);
     veil.addColorStop(1, '#42294500');
-    fade(c, step(0.28, 0.93, drop));
+    fade(c, step(0.22, 0.73, drop));
     c.fillStyle = veil;
     c.fillRect(0, 0, 1280, 529);
     c.restore();

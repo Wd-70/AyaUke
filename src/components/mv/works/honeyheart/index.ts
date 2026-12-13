@@ -1,7 +1,6 @@
 import { Gowun_Batang, Jua, Shrikhand } from 'next/font/google';
 import type { MvWork } from '../../types';
 import { drawHeart3d } from '../kawaikute/heart3d';
-import { prepareDance } from './dance';
 import { pink, surface } from './kit';
 import { createHoneyHeart } from './scene';
 import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline';
@@ -15,7 +14,7 @@ const text = LYRICS.flatMap(l => l.ja.map(ch => ch.text)).join('') + 'HoneyHeart
 // 첫 안무에 WebGL 컨텍스트와 셰이더를 만드는 비용을 넘기지 않는다.
 let ready: Promise<void> | undefined;
 function preload() {
-  return ready ??= prepareDance().then(() => {
+  return ready ??= Promise.resolve().then(() => {
     if (typeof document === 'undefined') return;
     const c = surface(12, 12);
     for (const style of ['toon', 'gloss'] as const) drawHeart3d(c, 6, 6, 8, { style, color: pink });

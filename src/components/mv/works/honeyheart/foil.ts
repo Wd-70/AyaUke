@@ -121,13 +121,29 @@ function nest(f: Shot) {
   const p = 0.08 + 0.51 * rush + 0.41 * shut;
   cup(c, 1564 - 153 * p, 86 - 376 * p, 504 + 495 * p, 0.58 - 0.25 * p, mint, t, 0.31, false);
   cup(c, 130 + 307 * p, 706 - 961 * p, 549 + 291 * p, -0.63 + 0.46 * p, plum, t, 0.31, false);
+  // 컵에 안기는 동안 안쪽 인쇄면이 다음 펼침면으로 이어진다.
+  const unfold = step(0.771, 1, u);
   if (shut > 0) {
-    const y = 725 - 772 * shut;
-    poly(c, [[0, y], [1280, y - 82 * shut], [1280, 730], [0, 730]], grad(c, 0, 0, 1278, 0, plum, plum, mint, mint), cream, 13);
+    const y = 725 - 772 * shut, fold = 640 + 174 * (1 - unfold);
+    c.save();
+    c.beginPath();
+    c.moveTo(0, y);
+    c.lineTo(1280, y - 82 * shut);
+    c.lineTo(1280, 730);
+    c.lineTo(0, 730);
+    c.clip();
+    pages(c, fold);
+    if (unfold > 0) {
+      const py = 447 + Math.sin(t * 3) * 12;
+      pointingShadow(c, fold + 241 + 404 * (1 - unfold), py + 113 * (1 - unfold), -0.26);
+    }
+    binding(c, fold, 12 + 155 * (1 - unfold));
+    c.restore();
+    poly(c, [[0, y], [1280, y - 82 * shut]], undefined, cream, 13);
   }
   const k = t < at(35, 1) ? 0 : 1;
   const line = f.lines[34].ja[k].text.trim().split(' ');
-  const x = 681 - u * 83;
+  const x = 681 - u * 83 - 281 * unfold;
   lettering(f, line[0], x, 247, 83, 440, { ink: plum, angle: 0.11, edge: white });
   lettering(f, line.slice(1).join(' '), x, 412, k ? 98 : 193 + rush * 28, 505, {
     ink: k ? cream : berry, shadow: k ? berry : plum, edge: k ? plum : white, angle: -0.14,
@@ -175,16 +191,28 @@ function pointing(c: C, ink: string) {
   paint(c, undefined, '#ffd7a957', 4);
 }
 
+function pages(c: C, fold: number) {
+  field(c, mint, '#93e0ca');
+  print(c, '#33676338', 12, 0.22);
+  c.fillStyle = grad(c, 406, 0, 651, 640, plum, '#391c3c');
+  c.fillRect(0, 0, fold, 720);
+}
+
+function pointingShadow(c: C, x: number, y: number, a: number) {
+  for (let i = 1; i >= 0; i--) {
+    place(c, x + 42 * i, y + 37 * i, a, 1.31);
+    pointing(c, i ? lagoon : plum);
+    c.restore();
+  }
+}
+
 function spread(f: Shot) {
   const { c, t, n, at, u } = f;
   const touch = step(at(36, 1) - 0.39, at(36, 1) + 0.14, t);
   const cross = step(at(37) + 0.54, at(37, 1) - 0.22, t);
   const hurry = step(at(37, 1) - 0.05, at(37, 1) + 1.45, t);
   const fold = 640 + 24 * touch - 482 * cross + 896 * hurry;
-  field(c, mint, '#93e0ca');
-  print(c, '#33676338', 12, 0.22);
-  c.fillStyle = grad(c, 406, 0, 651, 640, plum, '#391c3c');
-  c.fillRect(0, 0, fold, 720);
+  pages(c, fold);
   if (n === 43) {
     const x = 318 + 19 * touch;
     const stroke = t - at(36, 1);
@@ -204,12 +232,7 @@ function spread(f: Shot) {
     clip(c, fold, 0, 1280 - fold, 720);
     const px = fold + 241 * (1 - touch);
     const py = 447 - 93 * touch + Math.sin(t * 3) * 12;
-    for (let i = 1; i >= 0; i--) {
-      const ink = i ? lagoon : plum;
-      place(c, px + 42 * i, py + 37 * i, -0.26 + 0.17 * u, 1.31);
-      pointing(c, ink);
-      c.restore();
-    }
+    pointingShadow(c, px, py, -0.26 + 0.17 * u);
     c.restore();
     if (touch > 0) {
       const r = 63 * pop(stroke + 0.16) - 18 * step(0, 1, stroke);
@@ -311,10 +334,19 @@ function lift(f: Shot) {
   const x = 1551 - sunny * 375 - 1456 * gone;
   field(c, dusk, '#372443', dusk);
   const taut = step(0.2, 0.9, gone);
-  thread(c, {
+  const wire: Thread = {
     a: [-30, 344], b: [1300, 401], ink: peach, amp: voice * (1 - taut) * 27,
     sag: 125 - 111 * taut, cycles: 4, phase: t * 1.43, width: 3.8,
-  });
+  };
+  thread(c, wire);
+  // 종이가 나간 뒤 마지막 빛이 오른쪽에서 다음 방송 창의 실 매듭으로 온다.
+  if (off && u > 0.56) {
+    const p = (u - 0.56) / 0.44;
+    const [x, y] = onThread(wire, 1.08 - 0.72 * p);
+    const size = 7 + 23 * Math.sin(p * 2.9) + 8 * voice;
+    oval(c, x, y, size * 4, size * 4, glow(c, x, y, size * 4, '#ffdeb844', '#f6b57900'));
+    sparkle(c, x, y, size, cream, -0.37 * p);
+  }
   dust(c, t * 0.31, '#ffe9d398', 14);
   if (gone < 1) {
     c.save();

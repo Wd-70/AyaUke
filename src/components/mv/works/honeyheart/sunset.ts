@@ -112,6 +112,42 @@ function film(f: Shot, x: number, y: number, a: number, h: number, col: string, 
   c.restore();
 }
 
+/** ‘꽃가루’ 때 날리던 종이는 사라지고 노을의 반투명한 금박 자국만 반대 방향으로 흐른다. */
+function scent(f: Shot) {
+  const { c, t, u } = f;
+  const lead = 1386 - u * 1551;
+  const trail = (p: number, side: number): XY => {
+    const a = p * 10 + t * 2 + 0.32 * side;
+    return [lead + 745 * p + 103 * Math.sin(a), 468 + side * 11 + 41 * Math.sin(a * 0.55) - 85 * Math.cos(a)];
+  };
+  for (const s of [-1, 1]) {
+    const points = Array.from({ length: 95 }, (_, i) => trail(i / 94, s));
+    const gold = grad(c, lead - 88, 0, lead + 739, 0, '#fff2c500', '#ffe9ac', '#fffbeaaf', '#ffeaac00');
+    c.save();
+    if (s === 1) {
+      c.setLineDash([4, 13]);
+      c.lineDashOffset = t * 78;
+    }
+    poly(c, points, undefined, gold, s === 1 ? 3.6 : 2.3);
+    c.restore();
+  }
+  for (let i = 1; i < 17; i++) {
+    const p = (i + 0.45 * Math.sin(i + t * 2)) / 17;
+    const [x, y] = trail(p, 1);
+    const k = Math.sin(p * Math.PI);
+    const r = (14 + 27 * hash(541 + i)) * k;
+    fade(c, 0.18 + 0.62 * k);
+    if (i % 3) sparkle(c, x, y, r * 0.49, cream, t + i);
+    else {
+      place(c, x, y, t * 1.38 + i, 0.7 + 0.4 * Math.sin(t * 4 + i), 1);
+      heart(c, 0, 0, r, grad(c, -r, 0, r, r, '#fff9ce', '#ffccb791', '#ed6075a1'), cream, 2.4);
+      poly(c, [[0, -r * 0.44], [0, r * 0.84]], undefined, '#ffefc7cf', 2.2);
+      c.restore();
+    }
+    c.restore();
+  }
+}
+
 export function sunset(f: Shot) {
   const { c, n, u, t, at, age, voice } = f;
   if (n <= 34) return shadows(f);
@@ -180,7 +216,8 @@ export function sunset(f: Shot) {
         sparkle(c, x + hash(j * 9 + i) * 81, 206 + 390 * hash(j + 827 + i) - 82 * u, 7 + 5 * Math.sin(t * 6 + j), white);
       }
     }
-    words(f, 640, 207, 74, 948, { ...book, active: plum });
+    scent(f);
+    words(f, 640, 207, 74, 948, { ...book, active: plum, edge: '#ffe4c1' });
   } else {
     const p = step(at(32, 2) - 0.26, at(33), t);
     const x = lerp(341, 649, u), y = 351 - 51 * Math.sin(Math.PI * u);

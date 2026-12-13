@@ -5,18 +5,39 @@ import { action, cheeks, cyclePose, girl, handHeart, listen, open, pull, raised,
 import { cream, frac, grad, heart, oval, paint, pink, place, plum, sparkle, step, surface, type C } from './kit';
 import { BEAT_PERIOD } from './timeline';
 
-const cycle: HTMLCanvasElement[] = [];
-let loading: Promise<void> | undefined;
-const frames = 90;
+// 앞쪽으로 뻗는 손의 여백까지 확보하되, 실제로 겹치는 자세 수만큼만 캔버스를 둔다.
+const masks = new Map<number, C>();
 
-/** 3박 발췌는 반복하지 않는다. 비동기 캐시는 그 뒤의 자체 동작 4박에만 쓴다. */
+/** 종이 바깥의 밝은 테와 실제 윤곽을 분리한다. 밝은 컵에 겹쳐도 다리와 샌들이 묻히지 않는다. */
+function rim(c: C, ink: string, r: number) {
+  const { width, height } = c.canvas;
+  const mask = masks.get(width) ?? surface(width, height);
+  masks.set(width, mask);
+  mask.save();
+  mask.clearRect(0, 0, width, height);
+  mask.drawImage(c.canvas, 0, 0);
+  mask.globalCompositeOperation = 'source-in';
+  mask.fillStyle = ink;
+  mask.fillRect(0, 0, width, height);
+  mask.restore();
+  c.save();
+  c.globalCompositeOperation = 'destination-over';
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6;
+    c.drawImage(mask.canvas, r * Math.cos(a), r * Math.sin(a));
+  }
+  c.restore();
+}
+
+const axis = 0.475;
 function poseFrame(c: C, beat: number, pose: Pose, edge: string, heartPose = 0) {
-  const h = c.canvas.height * 0.78, x = c.canvas.width / 2, ground = c.canvas.height * 0.932;
+  const h = c.canvas.height * 0.78, x = c.canvas.width * axis, ground = c.canvas.height * 0.932;
   // 머리카락의 바람도 4박 후 원위치에 오도록 그루브의 기준시각을 함께 옮긴다.
   const t = 2 + 0.45 * Math.sin(beat * TAU / 4);
   const at = girl({ c, beat, t, phase: t - BEAT_PERIOD * beat }, x, ground, h, pose, {
-    edge, outline: 0.006, front: 'both', groove: 0.83, grip: 0.48,
+    edge: '#713b53', outline: 0.0042, front: 'both', groove: 0.83, grip: 0.48,
   });
+  rim(c, edge, h * 0.006);
   if (heartPose > 0) {
     const l = at('lhand'), r = at('rhand');
     const cx = (l[0] + r[0]) * 0.5, cy = (l[1] + r[1]) * 0.5;
@@ -28,34 +49,26 @@ function poseFrame(c: C, beat: number, pose: Pose, edge: string, heartPose = 0) 
     c.restore();
   }
 }
-function sprite(i: number) {
-  if (!cycle[i]) {
-    const c = surface(240, 404);
-    const b = i / frames * 4;
-    poseFrame(c, b, cyclePose(b), cream);
-    cycle[i] = c.canvas;
-  }
-  return cycle[i];
-}
-export function prepareDance() {
-  if (typeof document === 'undefined') return Promise.resolve();
-  return loading ??= new Promise<void>((resolve, reject) => {
-    let i = 0;
-    function batch() {
-      try {
-        for (let n = 0; n < 4 && i < frames; n++) sprite(i++);
-        if (i < frames) setTimeout(batch, 0);
-        else resolve();
-      } catch (e) { reject(e); }
-    }
-    batch();
-  });
+
+// 프레임 사이의 빠른 손을 겹쳐 그리지 않는다. 같은 박을 밟는 두 자리는 같은 그림을 본다.
+const positions: C[] = [];
+export function ensemble(startBeat = 0) {
+  const drawn = new Map<number, HTMLCanvasElement>();
+  return (beat: number) => {
+    const b = frac(beat / 4) * 4;
+    const ready = drawn.get(b);
+    if (ready) return ready;
+    const c = positions[drawn.size] ??= surface(436, 560);
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+    poseFrame(c, b + startBeat, cyclePose(b), cream);
+    drawn.set(b, c.canvas);
+    return c.canvas;
+  };
 }
 
 let shared: C | undefined;
-let between: C | undefined;
-export function unison(b: number, kind: 'land' | 'heart' | 'finish') {
-  const c = shared ??= surface(480, 646);
+export function unison(b: number, kind: 'land' | 'heart' | 'finish', groove = b) {
+  const c = shared ??= surface(528, 646);
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   let pose: Pose;
   let join = 0;
@@ -68,7 +81,7 @@ export function unison(b: number, kind: 'land' | 'heart' | 'finish') {
       break;
     case 'heart':
       pose = action(b, [
-        [-1, listen], [0, cheeks], [0.86, open], [1.54, cheeks],
+        [0, listen], [0.34, cheeks], [0.86, open], [1.54, cheeks],
         [2.55, handHeart], [4.1, { ...handHeart, head: 0.13 }], [5.72, cheeks], [7.4, open], [8, listen],
       ]);
       join = step(2.05, 2.64, b) * (1 - step(4.1, 4.9, b));
@@ -79,38 +92,15 @@ export function unison(b: number, kind: 'land' | 'heart' | 'finish') {
         [5.2, P({ ...reach, ra: [1.59, 1.87], lean: 0.22 })], [7.2, reach],
       ]);
   }
-  poseFrame(c, b, pose, cream, join);
+  poseFrame(c, groove, pose, cream, join);
   return c.canvas;
 }
 
 /** 복제되는 것은 인쇄 인물뿐. 위치와 시차는 해당 시각의 카메라 및 음악이 정한다. */
-export function dancer(c: C, x: number, y: number, h: number, b: number, same?: HTMLCanvasElement) {
-  const frame = frac(b / 4) * frames;
-  const i = Math.floor(frame);
-  const draw = (s: HTMLCanvasElement) => {
-    const height = h / 0.78;
-    const width = height * s.width / s.height;
-    c.drawImage(s, x - width / 2, y - height * 0.932, width, height);
-  };
-  if (same) draw(same);
-  else {
-    const a = frame - i;
-    if (a < 0.001) draw(sprite(i));
-    else {
-      // 이전 자세가 새 자세의 투명한 부분에 남지 않도록 알파까지 두 프레임의 가중합을 낸다.
-      const s = sprite(i);
-      const g = between ??= surface(s.width, s.height);
-      g.save();
-      g.clearRect(0, 0, s.width, s.height);
-      g.globalAlpha = 1 - a;
-      g.drawImage(s, 0, 0);
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = a;
-      g.drawImage(sprite((i + 1) % frames), 0, 0);
-      g.restore();
-      draw(g.canvas);
-    }
-  }
+export function dancer(c: C, x: number, y: number, h: number, sprite: HTMLCanvasElement) {
+  const height = h / 0.78;
+  const width = height * sprite.width / sprite.height;
+  c.drawImage(sprite, x - width * axis, y - height * 0.932, width, height);
 }
 
 export function audience(c: C, t: number, beat: number, cover: number) {

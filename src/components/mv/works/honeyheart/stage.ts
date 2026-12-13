@@ -115,7 +115,10 @@ export function podium(f: Shot, d: Deck, lit: number) {
 }
 
 /** 뒤 발판부터 칠하고 실을 그 밑에 고정한다. 위에서 보이는 실제 고리와 탁자 자국이 일치한다. */
-export function perform(f: Shot, decks: Deck[], actor: (d: Deck) => void, reveal = 1, stains = 0) {
+export function perform(
+  f: Shot, decks: Deck[], actor: (d: Deck) => void,
+  { reveal = 1, stains = 0, empty = -1 }: { reveal?: number; stains?: number; empty?: number } = {},
+) {
   const { c, voice, t } = f;
   if (stains > 0) {
     fade(c, stains);
@@ -138,7 +141,7 @@ export function perform(f: Shot, decks: Deck[], actor: (d: Deck) => void, reveal
     const lit = (0.5 + 0.5 * Math.cos((f.beat - id / 2) * Math.PI)) * reveal;
     contact(c, x, d.anchor[1], 1.29 * scale, scale * 0.34, 0.25);
     podium(f, d, lit);
-    contact(c, x, y, 0.72 * scale, scale * 0.19, 0.34);
+    if (d.id !== empty) contact(c, x, y, 0.72 * scale, scale * 0.19, 0.34);
     actor(d);
   }
 }
