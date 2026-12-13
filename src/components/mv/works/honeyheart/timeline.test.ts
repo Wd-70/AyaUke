@@ -7,12 +7,17 @@ import { BEAT_PERIOD, BEAT_PHASE, CUES, DURATION, LYRICS, SCENES, scenesOf } fro
 
 vi.mock('next/font/google', () => {
   const font = () => ({ style: { fontFamily: 'sans-serif' } });
-  return { Gowun_Batang: font, Jua: font, Shrikhand: font };
+  return { Dela_Gothic_One: font, Gowun_Batang: font, Jua: font, Shrikhand: font };
 });
 
 const clip = { songId: '686f6ce9f4cd24e5e3c69f34', shareId: '8fWqXzQdGjOs', startTime: 12672, endTime: 12858 };
 
 describe('HoneyHeart♡ 편집용 콘티', () => {
+  it('썸네일 렌더러와 채널 꼬리표용 글꼴을 함께 준비한다', () => {
+    expect(work.createRenderer({ sungDateLabel: null }).thumbnail).toBeTypeOf('function');
+    expect(work.fonts).toContainEqual(expect.objectContaining({ text: 'AyaUke MV' }));
+  });
+
   it('3월 기준 범위만 열고 운영에서는 숨긴다', () => {
     expect(hasMv(clip)).toBe(true);
     expect(hasMv({ ...clip, startTime: 12671 })).toBe(false);

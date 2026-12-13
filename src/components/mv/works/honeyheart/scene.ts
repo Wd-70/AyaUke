@@ -14,6 +14,7 @@ import { finale } from './finale';
 import { bridge } from './bridge';
 import { answer, call } from './call';
 import { intro, title } from './intro';
+import { drawThumb } from './thumb';
 
 const volume = decodeEnvelope(ENVELOPE);
 const voice = decodeVoice(VOICE);
@@ -32,7 +33,7 @@ function draw(f: Shot) {
   else answer(f);
 }
 
-export function createHoneyHeart(clip: MvClipContext, fonts: Fonts): MvRenderer {
+export function createHoneyHeart(clip: MvClipContext, fonts: Fonts, tagFont: string): MvRenderer {
   let lines = LYRICS;
   let offset = CUES.beatOffset;
   let spans = scenesOf(offset, lines);
@@ -48,6 +49,9 @@ export function createHoneyHeart(clip: MvClipContext, fonts: Fonts): MvRenderer 
       spans = scenesOf(offset, lines);
     },
     scenes: () => spans,
+    thumbnail(c, portrait) {
+      drawThumb(c, portrait, fonts, tagFont);
+    },
     render(c, frame) {
       const t = frame.t ?? 0;
       const span = sectionAt(spans, t);

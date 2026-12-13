@@ -1,4 +1,5 @@
-import { Gowun_Batang, Jua, Shrikhand } from 'next/font/google';
+import { Dela_Gothic_One, Gowun_Batang, Jua, Shrikhand } from 'next/font/google';
+import { CHANNEL_TAG } from '../../thumb-portrait';
 import type { MvWork } from '../../types';
 import { drawHeart3d } from '../kawaikute/heart3d';
 import { pink, surface } from './kit';
@@ -8,6 +9,7 @@ import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline'
 const book = Gowun_Batang({ weight: '700', subsets: ['latin'], preload: false });
 const type = Jua({ weight: '400', subsets: ['latin'], preload: false });
 const display = Shrikhand({ weight: '400', subsets: ['latin'], preload: false });
+const channel = Dela_Gothic_One({ weight: '400', subsets: ['latin'], preload: false });
 const fonts = { type: type.style.fontFamily, display: display.style.fontFamily, book: book.style.fontFamily };
 const text = LYRICS.flatMap(l => l.ja.map(ch => ch.text)).join('') + 'HoneyHeart허니즈 · 아야 AyaUke cover';
 
@@ -28,9 +30,12 @@ const work: MvWork = {
   lyrics: LYRICS,
   cues: CUE_LIST,
   beat: { period: BEAT_PERIOD, phase: BEAT_PHASE },
-  fonts: Object.values(fonts).map(family => ({ family, text })),
+  fonts: [
+    ...Object.values(fonts).map(family => ({ family, text })),
+    { family: channel.style.fontFamily, text: CHANNEL_TAG },
+  ],
   preload,
-  createRenderer: clip => createHoneyHeart(clip, fonts),
+  createRenderer: clip => createHoneyHeart(clip, fonts, channel.style.fontFamily),
 };
 
 export default work;
