@@ -29,6 +29,34 @@ def solid(kind):
                 q = [np.roll([s, x * s, y], d) for x, y in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
                 tri(*q[:3])
                 tri(q[0], *q[2:])
+    elif kind in ("ruby", "setting"):
+        # Two-sided rose cut with a raised gold bezel and a full side wall.
+        rings = (
+            [(0.9, 0.15), (0.83, 0.27), (0.62, 0.385), (0.45, 0.429), (0, 0.49)]
+            if kind == "ruby"
+            else [(1, 0), (1, 0.115), (0.967, 0.19), (0.925, 0.202), (0.875, 0.159)]
+        )
+        count = 40 if kind == "ruby" else 120
+
+        def point(i, ring, side):
+            a = tau * i / count
+            r, z = ring
+            x = -(sin(a) ** 3)
+            y = (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2.3) / 16
+            # Ease the crease into a round central table on the stone.
+            if kind == "ruby":
+                roundness = max(0, (0.83 - r) * 1.94)
+                x += (-0.93 * sin(a) - x) * roundness
+                y += (0.66 * cos(a) - y) * roundness
+            return x * r, y * r, z * side
+
+        for side in (-1, 1):
+            for inner, outer in zip(rings[1:], rings):
+                for i in range(count):
+                    a, b = point(i, outer, side), point(i + side, outer, side)
+                    c, d = point(i + side, inner, side), point(i, inner, side)
+                    tri(a, b, c)
+                    tri(a, c, d)
     elif kind == "star":
         for j in range(10):
 
@@ -347,6 +375,11 @@ class Set:
             self.dot(
                 x, 3.55 + 0.6 * cos(0.88 * x), -1.55, 0.034 if j % 4 else 0.067, cream if j % 3 else "ff9123"
             )
+        return self
+
+    def pendant(self):
+        self.put("ruby", 0, 0, 0, 1, 1, 1, "ef164b", 9)
+        self.put("setting", 0, 0, 0, 1, 1, 1, brass, 10)
         return self
 
     def stage(self):

@@ -45,6 +45,7 @@ class Studio:
         self.add("town", Set().town())
         self.add("mantel", Set().mantel())
         self.add("stage", Set().stage())
+        self.add("pendant", Set().pendant())
         self.add("rail", Set().railway())
         self.bursts = self.points(
             [
@@ -91,7 +92,7 @@ class Studio:
                     ],
                 )
                 batch.append((vg, len(glass), True))
-        self.sets[name] = batch, self.points(scene.lights)
+        self.sets[name] = batch, self.points(scene.lights) if scene.lights else None
 
     def render(self, t, shot, art=None, typography=(0.0, 1.0, 0.0, 0.0), page=None):
         name, cam, target, fov, lightness, warmth, beat, flare, opacity, fold, shade = shot
@@ -126,7 +127,7 @@ class Studio:
                     prog[key].value = val
             if "vp" in prog:
                 prog["vp"].write(vp)
-        if page is None or page[1] < 1 or page[2] == 2:
+        if page is None or page[1] < 1 or page[2] in (2, 3):
             self.geometry(name, t)
         self.out.use()
         self.finish["typography"] = typography
@@ -144,7 +145,8 @@ class Studio:
 
     def geometry(self, name, t):
         c = self.ctx
-        self.skyline.render(vertices=3)
+        if name != "pendant":
+            self.skyline.render(vertices=3)
         c.enable(gl.DEPTH_TEST)
         batch, lamps = self.sets[name]
         for geom, count, glass in batch:
@@ -154,11 +156,12 @@ class Studio:
         c.blend_func = gl.ONE, gl.ONE
         self.fb.depth_mask = False
         self.spark["mode"] = 0
-        lamps.render(gl.POINTS)
+        if lamps is not None:
+            lamps.render(gl.POINTS)
         if name == "town" and 204 < t < 214:
             self.spark["mode"] = 2
             self.bursts.render(gl.POINTS)
-        if name != "stage":
+        if name not in ("stage", "pendant"):
             self.spark["mode"] = 1
             self.flakes.render(gl.POINTS)
         c.blend_func = gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA

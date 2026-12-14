@@ -178,7 +178,12 @@ class Print:
             self.path([(-114, -2), (-27, 5)], tip, 2)
             self.back()
         self.path(
-            [(-106, 9), (-84, -55, -41, -64, 2, -64), (91, -69, 110, 45, 32, 70), (-23, 89, -74, 58, -106, 9)],
+            [
+                (-106, 9),
+                (-84, -55, -41, -64, 2, -64),
+                (91, -69, 110, 45, 32, 70),
+                (-23, 89, -74, 58, -106, 9),
+            ],
             grad(-29, 80, plum, MILK, "e6b46e"),
         )
         self.oval(37, 0, 55, 58, bib)
@@ -221,7 +226,9 @@ class Print:
             for i in range(3):
                 k = h * (0.19 + i * 0.064)
                 tip = z - h * (1 - i * 0.25)
-                self.path([(x, tip), (x - k, tip + h * 0.48), (x, tip + h * 0.42), (x + k, tip + h * 0.48)], s)
+                self.path(
+                    [(x, tip), (x - k, tip + h * 0.48), (x, tip + h * 0.42), (x + k, tip + h * 0.48)], s
+                )
 
     def hills(self, t, speed=1, dawn=False):
         self.box(
@@ -333,7 +340,6 @@ class Print:
             x = 246 * sin(v) ** 3
             y = -(13 * cos(v) - 5 * cos(2 * v) - 2 * cos(3 * v) - cos(4 * v)) * 14
             pts.append((x, y))
-        n = int(ease(t / 4.02) * 38)
         for sign in [-1, 1]:
             self.at(0, 0, 0, sign, 1)
             for j in range(19):
@@ -351,10 +357,7 @@ class Print:
             ang = i * pi / 11
             p = ease((t - 4.04) / 2.6)
             self.glint(cos(ang) * (270 + p * 380), sin(ang) * (230 + p * 203), p * (9 + 6 * sin(3 * t + i)))
-        if n == 38:
-            self.heart(0, 14, 88 * ease((t - 4.02) / 1.09), ROSE)
-            self.heart(0, 14, 61 * ease((t - 4.02) / 1.09), "ffb77a")
-            self.glint(0, 14, 33 * ease((t - 4.02) / 1.01))
+        self.glow(0, 14, 205, "ff5261", 0.52 * ease((t - 4.02) / 1.17))
         self.back()
 
     def gift(self, x, y, w, h, s, angle=0):
@@ -486,29 +489,35 @@ class Print:
         self.at(637, 328, -9 + 12 * ease(t / 5), 0.88 + ease(t / 4) * 0.1)
         self.box(-356, -186, 740, 432, "102c39", 19)
         self.box(-370, -209, 740, 420, "d39661", 9)
-        self.path([(-370, -205), (0, -447 + 342 * ease((t - 2.2) / 1.6)), (370, -205)], "eb925b")
+        # A single hinged flap passes edge-on only after the sheet is inside.
+        k = ease((t - 2.71) / 0.98)
+        tip = -209 - 269 * cos(k * pi)
+        flap = [(-370, -209), (0, tip), (370, -209)]
+        if k < 0.5:
+            self.path(flap, "eb925b")
+            self.path(flap, "cb895a", 3)
         y = -332 + 208 * ease((t - 1.2) / 1.47)
         self.box(-315, y, 630, 320, MILK, 5)
         for j in range(4):
             self.path([(-262, y + 64 + j * 41), (-200, y + 67 + j * 41, 50, y + 64 + j * 41)], "a56854", 3)
-        self.heart(191, y + 106, 60, RED)
+        self.heart(155, y + 78, 60, RED)
         for d in [-1, 1]:
             self.path([(d * 369, -209), (0, 34), (d * 369, 208)], "ffdc9c")
         self.path([(-370, 209), (0, -42), (370, 209)], "ffefc6")
-        k = ease((t - 2.5) / 0.98)
-        self.path([(-370, -209), (0, -447 + 507 * k), (370, -209)], "edbc77" if k < 0.47 else "ffc875")
-        self.path([(-370, -209), (0, -447 + 507 * k), (370, -209)], "cb895a", 3)
-        if k > 0.92:
-            r = 1 + 0.36 * (1 - ease((t - 3.53) / 0.24))
+        if k >= 0.5:
+            self.path(flap, "ffc875")
+            self.path(flap, "cb895a", 3)
+        if k > 0.96:
+            r = 1 + 0.36 * (1 - ease((t - 3.61) / 0.24))
             self.oval(0, 41, 64 * r, 62 * r, RED)
             self.oval(0, 41, 53 * r, 51 * r, "f25547", 3)
             self.heart(0, 41, 31 * r, MILK)
         self.back()
         self.snow(t, 37)
-        if t > 3.45:
+        if t > 3.68:
             for i in range(31):
                 a = i * 2.4
-                r = 100 + ease((t - 3.45) / 2) * (260 + 200 * sin(i))
+                r = 100 + ease((t - 3.68) / 2) * (260 + 200 * sin(i))
                 self.glint(640 + cos(a) * r, 354 + sin(a) * r, 7 + 4 * cos(i + t * 6), GOLD)
 
     def cups(self, t):
@@ -792,11 +801,17 @@ class Print:
         self.bough(t, True)
 
     def bear(self, t, x, y, scale):
-        self.oval(x, y + 134 * scale, 87 * scale, 10 * scale, sk.Paint(AntiAlias=True, Color=color(INK, 0.36)))
+        self.oval(
+            x, y + 134 * scale, 87 * scale, 10 * scale, sk.Paint(AntiAlias=True, Color=color(INK, 0.36))
+        )
         self.at(x, y, 0, scale)
         for d in (-1, 1):
             self.oval(32 * d, 108, 21, 31, "a96236")
             self.oval(39 * d, 124, 27, 13, "681e37")
+        for d in (-1, 1):
+            u = 0.5 + 0.5 * d * cos((t - 0.15) * 7.854)
+            self.path([(d * 54, 5), (d * 87, 36 - u * 42)], RED, 35)
+            self.oval(d * 87, 36 - u * 42, 18, 18, "df9042")
         self.at(0, 72, 6 * sin(3.927 * t))
         self.oval(0, -28, 65, 73, RED)
         self.at(0, -113, -9 * sin(3.927 * t))
@@ -826,10 +841,8 @@ class Print:
         self.box(-68, 98, 136, 11, GOLD, 5)
         for d in (-1, 1):
             u = 0.5 + 0.5 * d * cos((t - 0.15) * 7.854)
-            self.path([(d * 54, 5), (d * 87, 36 - u * 42)], RED, 35)
-            self.oval(d * 87, 36 - u * 42, 18, 18, "df9042")
-            self.path([(d * 87, 36 - u * 42), (d * 48, 47 - u * 80)], "ffca6e", 6)
-            self.oval(d * 48, 47 - u * 80, 9, 9, MILK)
+            self.path([(d * 87, 36 - u * 42), (d * 60, 47 - u * 46)], "ffca6e", 6)
+            self.oval(d * 60, 47 - u * 46, 9, 9, MILK)
         self.back()
 
     def toys(self, t):
@@ -845,7 +858,7 @@ class Print:
 INSERTS = [
     (15.37, 20.17, "bough", 0),
     (31.28, 36.04, "flight", 0),
-    (47.97, 56.45, "constellation", 0),
+    (47.97, 56.45, "constellation", 3),
     (66.36, 72.48, "wrapping", 1),
     (72.48, 79.05, "hearth", 1),
     (79.05, 85.24, "toys", 2),

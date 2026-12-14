@@ -23,7 +23,8 @@ mesh = (
     + """
 in vec3 pos, norm, center, size, color;
 in float material, turn, tilt;
-out vec3 P,N,C,L;
+out vec3 P,N,C;
+flat out vec3 L;
 flat out float M;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 void main(){
@@ -33,7 +34,15 @@ void main(){
  p.xy=rot(roll)*p.xy;n.xy=rot(roll)*n.xy;
  p.zx=rot(turn)*p.zx;n.zx=rot(turn)*n.zx;
  P=p+center;
- if(material>=5.){
+ if(material>=9.){
+    float age=max(0.,t-51.99);
+    float turn=-1.58*(1.-smoothstep(0.,1.63,age))+.46*sin(2.24*age-1.82);
+    mat2 pitch=rot(.19*cos(age*1.87));
+    p.yz=pitch*p.yz; n.yz=pitch*n.yz;
+    p.zx=rot(turn)*p.zx; n.zx=rot(turn)*n.zx;
+    P=p*smoothstep(0.,1.12,age);
+    P.y+=.046*sin(age*2.24);
+ }else if(material>=5.){
     P.x+=mod(t-102.,32.)*3.27-28.;
     if(material==8.){
         float age=fract(t*.45+tilt/22.);
@@ -48,7 +57,8 @@ void main(){
 shade = (
     common
     + """
-in vec3 P,N,C,L;
+in vec3 P,N,C;
+flat in vec3 L;
 flat in float M;
 out vec4 outColor;
 void main(){
@@ -60,6 +70,23 @@ void main(){
  vec3 moon=vec3(.50,.68,1.)+vec3(.44,.09,-.22)*warmth;
  vec3 col=C*(vec3(.20,.21,.38)+moon*(.17+.64*diffuse));
  float glow=0.;
+ if(M>=9.){
+    vec3 r=reflect(-v,n);
+    float strip=dot(r,normalize(vec3(.68,.32,.27)));
+    float shine=pow(max(0.,dot(r,normalize(vec3(-.56,.58,.62)))),22.);
+    float glint=pow(max(0.,dot(r,normalize(vec3(.52,-.42,.76)))),48.);
+    float silk=1.-smoothstep(.014,.13,abs(strip-.44));
+    if(M==10.){
+        col=mix(vec3(.46,.15,.044),vec3(1.6,1.06,.43),.52+.46*sin(7.*r.y+2.*r.x));
+        col+=vec3(1.,.93,.63)*(silk+.52*diffuse+shine+fres);
+    }else{
+        float fire=.5+.5*cos(11.*r.x+6.*r.y+3.*r.z);
+        col=mix(vec3(.45,.001,.101),vec3(1.47,.082,.21),.53*fire+.47*diffuse);
+        col+=vec3(.69,.15,.17)*(1.-smoothstep(.0,.66,length(P.xy)));
+        col+=vec3(1.,.67,.51)*(.36*silk+shine+1.45*glint+.39*fres);
+    }
+    outColor=vec4(col,1.);return;
+ }
  if(M==8.){outColor=vec4(vec3(.52,.63,.8)*(.72+diffuse*.26),0);return;}
  if(M==4.){
     if(!gl_FrontFacing)discard;
@@ -151,6 +178,7 @@ void main(){
  }
  gl_Position=vp*vec4(p,1.);
  float dist=gl_Position.w;
+ if(mode==0) tint*=smoothstep(.45,4.4,dist);
  float size=r*width/max(.06,dist);
  float blur=max(0.,1.-dist*.26);
  gl_PointSize=clamp(size*(mode==1?1.5:7.)+blur*24.,1.5,215.);
@@ -216,7 +244,10 @@ void main(){
     float fiber=rand(floor(uv*vec2(780.,436.)))+rand(gl_FragCoord.xy)-1.;
     pageRGB+=.058*fiber;
     float wipe=page.y==0.?page.x:smoothstep(-.07,.07,page.x*1.3-.09-uv.x-.105*uv.y);
-    if(page.y==2.) {
+    if(page.y==3.){
+        float coverage=texture(frame,uv).a;
+        col=mix(pageRGB+.018*bloom, col, coverage);
+    }else if(page.y==2.) {
         float coverage=texture(paper,paperUV).a;
         col=col*(1.-coverage)+pageRGB*step(.002,coverage);
     } else col=mix(col,pageRGB,wipe);
@@ -224,8 +255,24 @@ void main(){
  float shade=1.-smoothstep(0.,.33,uv.y);
  col=mix(col,vec3(.018,.025,.09),shade*max(0.,grades.w));
  if(grades.w<0. && page.x==0.){
-    col=textureLod(frame,uv,-grades.w*3.).rgb;
-    col=mix(col,vec3(.037,.06,.14),-grades.w*.61);
+    // Keep the graded picture at the first frame of the title dissolve.
+    float strength=-grades.w;
+    vec3 soft=textureLod(frame,uv,2.65).rgb;
+    col=mix(col, mix(soft,vec3(.037,.06,.14),.56),strength);
+    if(t>235.){
+        // Close flakes stay in focus as the mantel goes soft behind the credits.
+        for(int i=0;i<3;i++){
+            float layer=float(i);
+            vec2 grid=vec2(16.,9.)*(1.+.55*layer);
+            vec2 s=uv*grid+vec2(-.23-.05*layer,1.1-.24*layer)*(t-235.);
+            s.x+=.22*sin((t-235.)*.83+floor(s.y)*27.);
+            vec2 id=floor(s);
+            vec2 loc=vec2(rand(id),rand(id+51.8))*.74+.13;
+            float size=(.024+.065*rand(id+15.))*mix(.96,.6,layer*.5);
+            float snow=1.-smoothstep(.15*size,size,length(fract(s)-loc));
+            col+=vec3(.78,.88,1.)*strength*.71*snow*step(.74,rand(id-7.));
+        }
+    }
     vec2 m=abs(p)-vec2(.463,.438);
     float edge=max(m.x,m.y*.5625);
     col+=vec3(.68,.455,.20)*(-grades.w)*max(0.,1.-abs(edge)*660.);
