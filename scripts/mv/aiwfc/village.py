@@ -13,7 +13,28 @@ def rgb(hexstr):
     return tuple(int(hexstr[i : i + 2], 16) / 255 for i in (0, 2, 4))
 
 
+def bonbon_mesh():
+    """Puffed heart with a continuous rounded edge for the coffee scene."""
+    a = np.linspace(0, tau, 129)[None, :]
+    b = np.linspace(-pi / 2, pi / 2, 49)[:, None]
+    x = -np.sin(a) * (1 + 0.22 * np.cos(a) - 0.42 * np.cos(a) ** 2)
+    y = 1.02 * np.cos(a) + 0.08 - 0.66 * np.exp(7 * (np.cos(a) - 1))
+    r = np.cos(b)
+    p = np.stack([x * r, y * r, np.broadcast_to(0.47 * np.sin(b), (len(b), a.size))], axis=-1)
+    # Smooth normals across the seam, with a shared normal at each pole.
+    tangent = np.roll(p[:, :-1], -1, axis=1) - np.roll(p[:, :-1], 1, axis=1)
+    n = np.cross(np.concatenate([tangent, tangent[:, :1]], axis=1), np.gradient(p, axis=0))
+    n[0], n[-1] = (0, 0, -1), (0, 0, 1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    grid = np.concatenate([p, n], axis=-1)
+    faces = [grid[:-1, :-1], grid[:-1, 1:], grid[1:, 1:], grid[:-1, :-1], grid[1:, 1:], grid[1:, :-1]]
+    return np.stack(faces, axis=2).astype("f4").ravel()
+
+
 def solid(kind):
+    if kind == "bonbon":
+        return bonbon_mesh()
+
     vertices = []
 
     def tri(a, b, c):
@@ -375,6 +396,12 @@ class Set:
             self.dot(
                 x, 3.55 + 0.6 * cos(0.88 * x), -1.55, 0.034 if j % 4 else 0.067, cream if j % 3 else "ff9123"
             )
+        return self
+
+    def bonbon(self):
+        # Strawberry candy shell and a raised white chocolate inset.
+        self.put("bonbon", 0, 0, 0, 1, 1, 1, "ff3350", 11)
+        self.put("bonbon", 0, -0.045, 0.31, 0.645, 0.645, 0.45, "fff3c3", 12)
         return self
 
     def pendant(self):

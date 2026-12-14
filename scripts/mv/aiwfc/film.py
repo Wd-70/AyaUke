@@ -22,6 +22,8 @@ S = "stage"
 
 def ramp(x, width):
     """Integral of smoothstep over a velocity change centred on x=0."""
+    if width == 0:
+        return max(0, x)
     if x <= -width:
         return 0.0
     if x >= width:
@@ -31,13 +33,13 @@ def ramp(x, width):
 
 
 class Take:
-    def __init__(self, name, lights, warm, *keys, intro=0.74, outro=0.84, bends=()):
+    def __init__(self, name, lights, warm, *keys, intro=0, outro=0, bends=()):
         self.name, self.lights, self.warm = name, lights, warm
         self.start, self.end = keys[0][0], keys[-1][0]
         times = np.array([k[0] for k in keys], dtype=float)
         positions = np.array([(*eye, *focus, fov) for _, eye, focus, fov in keys], dtype=float)
         self.first = positions[0]
-        # Move the end knots inward so the ramp starts/ends at the cut.
+        # Cut on motion by default. Only explicit fades ramp from or to rest.
         times[0] += intro / 2
         times[-1] -= outro / 2
         widths = (intro / 2, *bends, outro / 2)
@@ -62,6 +64,7 @@ takes = [
         0.3,
         (0, (-2.4, 2.7, 8.6), (0, 1.63, 0), 40),
         (9.48, (-0.48, 1.86, 6.85), (0, 1.76, 0), 39),
+        intro=0.74,
     ),
     Take(
         M,
@@ -160,6 +163,13 @@ takes = [
         (130, (52, -1.33, 14), (47, 2, 0), 45),
     ),
     Take(
+        "bonbon",
+        1.0,
+        0.5,
+        (130, (0, 0, 12.9), (0, -2.43, 0), 43),
+        (139.27, (0, 0, 12.35), (0, -2.42, 0), 42),
+    ),
+    Take(
         T,
         0.98,
         0.14,
@@ -182,8 +192,6 @@ takes = [
         (213.7, (2.98, 16.4, -9), (0, 14.4, -22), 64),
         (217.21, (2.12, 17.54, -6.43), (-0.32, 11.45, -22), 61),
         bends=(2.35, 1.88),
-        intro=1.1,
-        outro=1.12,
     ),
     Take(
         M,

@@ -34,7 +34,19 @@ void main(){
  p.xy=rot(roll)*p.xy;n.xy=rot(roll)*n.xy;
  p.zx=rot(turn)*p.zx;n.zx=rot(turn)*n.zx;
  P=p+center;
- if(material>=9.){
+ if(material>=11.){
+    float age=max(0.,t-133.21);
+    float rise=smoothstep(0.,1.9,age);
+    p+=center;
+    mat2 sway=rot(.13*sin(1.95*age+.35));
+    mat2 pitch=rot(-.22+.17*cos(age*2.23));
+    mat2 yaw=rot(-1.32*(1.-rise)+.62*sin(age*1.87-1.08));
+    p.xy=sway*p.xy;n.xy=sway*n.xy;
+    p.yz=pitch*p.yz;n.yz=pitch*n.yz;
+    p.zx=yaw*p.zx;n.zx=yaw*n.zx;
+    P=p*rise;
+    P.y+=-.46+.74*rise+.077*sin(2.44*age);
+ }else if(material>=9.){
     float age=max(0.,t-51.99);
     float turn=-1.58*(1.-smoothstep(0.,1.63,age))+.46*sin(2.24*age-1.82);
     mat2 pitch=rot(.19*cos(age*1.87));
@@ -70,6 +82,16 @@ void main(){
  vec3 moon=vec3(.50,.68,1.)+vec3(.44,.09,-.22)*warmth;
  vec3 col=C*(vec3(.20,.21,.38)+moon*(.17+.64*diffuse));
  float glow=0.;
+ if(M>=11.){
+    vec3 r=reflect(-v,n);
+    float glaze=pow(max(0.,dot(r,normalize(vec3(-.52,.75,.32)))),16.);
+    float edge=pow(max(0.,dot(r,normalize(vec3(.74,.18,-.47)))),9.);
+    float band=1.-smoothstep(.05,.24,abs(r.y+.42*r.x-.71));
+    col=C*(vec3(.68,.42,.48)+vec3(.5,.58,.44)*diffuse);
+    col+=vec3(.99,.64,.50)*(.35*fres+.23*band+.52*edge);
+    col+=vec3(1.,.94,.88)*glaze*1.25;
+    outColor=vec4(col,1.);return;
+ }
  if(M>=9.){
     vec3 r=reflect(-v,n);
     float strip=dot(r,normalize(vec3(.68,.32,.27)));

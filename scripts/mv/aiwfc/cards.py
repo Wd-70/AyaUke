@@ -270,7 +270,7 @@ class Print:
         self.pines(t, 728, 1.16, 125 * speed, "251e38" if dawn else "10233b")
 
     def bough(self, t, final=False):
-        u = ease(t / 5)
+        u = ease(t / 5) if final else t / 4.8
         self.hills(t, 0.085, final)
         self.snow(t, 108)
         self.at(
@@ -333,7 +333,7 @@ class Print:
         self.glow(640, 326, 525, "e87586", 0.36)
         for x, y, r in SEEDS:
             self.glint(x * 1280, y * 720, 1 + (r**4) * 6 * (1 + 0.69 * sin(t * 2 + x * 100)))
-        self.at(640, 292, 0, 0.75 + 0.25 * ease(t / 6))
+        self.at(640, 292, 0, 0.75 + 0.29 * t / 8.48)
         pts = []
         for i in range(39):
             v = i * pi / 19
@@ -486,7 +486,7 @@ class Print:
             self.path([(x, 0), (x + 220, 720)], "226260", 3)
         for j in range(4):
             self.spray(80 + 379 * j, 15, 147 + 16 * j, 1.38)
-        self.at(637, 328, -9 + 12 * ease(t / 5), 0.88 + ease(t / 4) * 0.1)
+        self.at(637, 328, -9 + 12 * ease(t / 5), 0.88 + 0.13 * t / 6.8)
         self.box(-356, -186, 740, 432, "102c39", 19)
         self.box(-370, -209, 740, 420, "d39661", 9)
         # A single hinged flap passes edge-on only after the sheet is inside.
@@ -543,22 +543,31 @@ class Print:
             for j in range(3):
                 self.box(-66 + j * 42, -73 + (j % 2) * 8, 38, 28, MILK, 7)
             self.heart(0, 58, 39, MILK)
+            # Open wisps with independent drift and fading tips.
             for j in range(2):
-                q = (t * 0.52 + j * 0.5) % 1
-                points = [(-43 + 64 * j + 25 * sin(7 * q + i * 0.31), -92 - i * 7) for i in range(22)]
-                self.path(
-                    points,
-                    sk.Paint(
-                        AntiAlias=True,
-                        Color=color(MILK, 0.35 * sin(pi * q)),
-                        Style=sk.Paint.kStroke_Style,
-                        StrokeWidth=8,
-                    ),
-                )
+                phase = t * (2.68 + 0.17 * j) + 2.31 * j + d * 0.82
+                height = 152 + 16 * sin(phase * 0.7)
+                path = sk.Path()
+                for k in range(41):
+                    u = k / 40
+                    dx = (10 + 9 * u) * sin(7.7 * u - phase) + 4 * sin(12 * u - phase * 1.3)
+                    px, py = -36 + 76 * j + dx, -65 - height * u
+                    if k:
+                        path.lineTo(px, py)
+                    else:
+                        path.moveTo(px, py)
+                for width, opacity in [(17, 0.065), (7, 0.29)]:
+                    steam = sk.Paint(AntiAlias=True, Style=sk.Paint.kStroke_Style, StrokeWidth=width)
+                    steam.setShader(
+                        sk.GradientShader.MakeLinear(
+                            [(0, -65), (0, -65 - height)],
+                            [color(MILK, v * opacity) for v in (0, 1, 0.76, 0.39, 0)],
+                        )
+                    )
+                    self.c.drawPath(path, steam)
             self.back()
         r = ease((t - 3.21) / 1.9)
-        self.heart(640, 216 - 57 * r, 66 * r, ROSE)
-        self.heart(640, 216 - 57 * r, 46 * r, MILK)
+        self.glow(640, 216 - 57 * r, 150, "ffbf82", 0.42 * r)
         for d in [-1, 1]:
             for j in range(5):
                 self.spray(640 + d * (407 + j * 73), 504, d * (42 - 20 * j), 1.7)
@@ -685,7 +694,7 @@ class Print:
         self.back()
         self.oval(325, -219, 61, 61, INK)
         self.oval(325, -219, 43, 43, GOLD)
-        self.at(325, -219, 10 + 6 * ease(t / 5))
+        self.at(325, -219, 10 + 4.5 * t / 3.25)
         for col, w in [(INK, 32), (GOLD, 21), (MILK, 7)]:
             self.path([(0, 0), (0, 196), (-6, 237, -104, 278)], col, w)
         self.at(-127, 283, -21)
@@ -731,7 +740,7 @@ class Print:
     def window(self, t):
         self.hills(t, 0.24, True)
         self.snow(t, 156)
-        self.at(640, 288, 0, 1.03 + 0.28 * ease(t / 6))
+        self.at(640, 288, 0, 1.03 + 0.28 * t / 6.76)
         for d in [-1, 1]:
             self.box(d * 415 - 260 if d < 0 else 415, -340, 260, 840, "47233a")
             for i in range(12):
@@ -864,7 +873,7 @@ INSERTS = [
     (79.05, 85.24, "toys", 2),
     (111.10, 117.23, "sprig", 0),
     (117.23, 124.03, "mail", 1),
-    (130, 139.27, "cups", 0),
+    (130, 139.27, "cups", 3),
     (139.27, 149.86, "aurora", 0),
     (156.44, 162.57, "carousel", 1),
     (162.57, 165.82, "vinyl", 1),

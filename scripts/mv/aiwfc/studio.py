@@ -46,6 +46,7 @@ class Studio:
         self.add("mantel", Set().mantel())
         self.add("stage", Set().stage())
         self.add("pendant", Set().pendant())
+        self.add("bonbon", Set().bonbon())
         self.add("rail", Set().railway())
         self.bursts = self.points(
             [
@@ -145,7 +146,7 @@ class Studio:
 
     def geometry(self, name, t):
         c = self.ctx
-        if name != "pendant":
+        if name not in ("pendant", "bonbon"):
             self.skyline.render(vertices=3)
         c.enable(gl.DEPTH_TEST)
         batch, lamps = self.sets[name]
@@ -161,7 +162,7 @@ class Studio:
         if name == "town" and 204 < t < 214:
             self.spark["mode"] = 2
             self.bursts.render(gl.POINTS)
-        if name not in ("stage", "pendant"):
+        if name not in ("stage", "pendant", "bonbon"):
             self.spark["mode"] = 1
             self.flakes.render(gl.POINTS)
         c.blend_func = gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA
