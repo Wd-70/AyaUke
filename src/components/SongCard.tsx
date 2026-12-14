@@ -459,7 +459,7 @@ export default function SongCard({
                   onClick={handleLike}
                   disabled={likeLoading}
                   // 모바일: 테두리 없이 손가락 크기(44px) 터치 영역, 바깥 여백은 음수로 상쇄. 데스크톱: 작은 알약
-                  className="-mr-2 -mt-2.5 md:m-0 flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 items-center justify-center gap-1
+                  className="-mr-2 -mt-2.5 md:m-0 flex min-h-11 min-w-11 md:min-h-0 md:min-w-[3rem] items-center justify-center gap-1
                              px-2.5 md:px-2 md:py-1 rounded-full border border-transparent
                              md:bg-white/10 md:dark:bg-gray-800/50 md:backdrop-blur-sm md:border-white/20 md:dark:border-gray-700/50
                              can-hover:hover:bg-light-primary/20 can-hover:dark:hover:bg-dark-primary/20
@@ -476,14 +476,16 @@ export default function SongCard({
                         : "text-light-text/60 dark:text-dark-text/60 can-hover:hover:text-red-400"
                     }`}
                   />
-                  {/* 좋아요 수는 목록보다 늦게 올 수 있어 자리를 미리 잡는다(버튼 폭이 바뀌지 않게) */}
-                  <span
-                    className={`text-xs font-medium tabular-nums transition-all duration-200 min-w-[1.25rem] text-center ${
-                      liked ? "text-red-500" : "text-light-text/70 dark:text-dark-text/70"
-                    }`}
-                  >
-                    {song.likeCount ?? ""}
-                  </span>
+                  {/* 좋아요 수는 목록보다 늦게 오고 0이면 없다 — 데스크톱 알약은 폭을 고정해(min-w) 숫자가 붙어도 흔들리지 않게 */}
+                  {!!song.likeCount && (
+                    <span
+                      className={`text-xs font-medium tabular-nums transition-all duration-200 ${
+                        liked ? "text-red-500" : "text-light-text/70 dark:text-dark-text/70"
+                      }`}
+                    >
+                      {song.likeCount}
+                    </span>
+                  )}
                 </button>
 
                 {/* 부른 횟수 — 데스크톱만(모바일은 아래 정보 줄) */}
