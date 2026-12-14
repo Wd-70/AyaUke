@@ -98,7 +98,7 @@ function toClipSummary(c: Record<string, unknown>): PublicClipSummary {
     id: String(c._id),
     shareId: String(c.shareId ?? c._id),
     songId: String(c.songId ?? ''),
-    // 표시용: 별칭(titleAlias/artistAlias) 우선 — 노래책과 일관. 원래 제목·태그 검색은 listAllClipSummaries의 songKeys로
+    // 표시용: 별칭(titleAlias/artistAlias) 우선 — 노래책과 일관. 원래 제목·태그 검색은 listClipIndexSummaries의 songKeys로
     title: String(c.titleAlias || c.title || ''),
     artist: String(c.artistAlias || c.artist || ''),
     platform: (c.platform as 'youtube' | 'chzzk') || 'youtube',
@@ -157,26 +157,14 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export type ClipSongSearchKeys = Record<string, string[]>;
 
 /**
- * 공개 클립 전체 요약 — 검색 모드용. 클라이언트가 노래책과 같은 규칙(songSearchKeys +
- * isTextMatch: 초성·한영·띄어쓰기 무시)으로 즉시 필터링한다. 검색은 q를 받지 않고 플랫폼/검증만 적용.
- * 요약의 title/artist는 표시용(별칭 우선)이라 원래 제목·태그는 songKeys로 따로 준다.
+ * 공개 클립 전체 요약 + 곡별 검색어 묶음 — 검색 색인용(clip-index.snapshot.ts). _id 순으로 고정해 지문이 순서 때문에 바뀌지 않게.
+ * 정렬·플랫폼·검증 필터는 브라우저가 이 색인 하나로 한다(clip-index.query.ts).
+ * 요약의 title/artist는 표시용(별칭 우선)이라, 노래책과 같은 규칙(songSearchKeys)의 원래 제목·태그는 songKeys로 따로 준다.
  */
-export async function listAllClipSummaries({
-  sort = 'popular',
-  platform = 'all',
-  verified = false,
-  ids,
-}: Omit<PublicClipsQuery, 'q' | 'page' | 'limit'>): Promise<{ clips: PublicClipSummary[]; songKeys: ClipSongSearchKeys }> {
-  if (ids && ids.length === 0) return { clips: [], songKeys: {} };
-  const match: Record<string, unknown> = { sourceUnavailable: { $ne: true } };
-  if (platform === 'chzzk') match.platform = 'chzzk';
-  if (platform === 'youtube') match.platform = { $in: ['youtube', null] };
-  if (verified) match.isVerified = true;
-  if (ids) match._id = { $in: ids };
-
-  const docs = await SongVideo.find(match)
-    .sort(PUBLIC_SORTS[sort])
-    .limit(6000) // 안전 상한
+export async function listClipIndexSummaries(): Promise<{ clips: PublicClipSummary[]; songKeys: ClipSongSearchKeys }> {
+  const docs = await SongVideo.find({ sourceUnavailable: { $ne: true } })
+    .sort({ _id: 1 })
+    .limit(20000) // 안전 상한
     .select(SUMMARY_FIELDS)
     .lean<Record<string, unknown>[]>();
 

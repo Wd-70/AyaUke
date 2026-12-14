@@ -106,7 +106,7 @@ export function parseSheetData(values: string[][]): Song[] {
         title,
         artist,
         language: 'Korean', // 기본값, MongoDB에서 덮어씀
-        dateAdded: new Date().toISOString().split('T')[0],
+        // 시트에는 추가일이 없다(오늘 날짜를 넣으면 노래책 지문이 날마다 바뀐다 — songbook.snapshot)
         source: 'sheet' as const,
       };
     })

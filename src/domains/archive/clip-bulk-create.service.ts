@@ -3,6 +3,7 @@ import ChzzkVideo from './schemas/chzzk-video.schema';
 import SongDetail from '@/domains/catalog/song.schema';
 import { parseVideoUrl } from '@/shared/utils/video-url';
 import { toKstDateString } from '@/shared/utils/stream-date';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 import type { ClipSource } from '@/types';
 import type { ExistingClip } from '@/app/admin/tabs/clip-workflow/types';
 import { LEGACY_CLIP_WINDOW, workflowTimelineKey } from './workflow-clip-link';
@@ -174,6 +175,9 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
       console.error(`곡 통계 업데이트 오류 (${songId}):`, error);
     }
   }));
+
+  // 부른 횟수·최근 부른 날은 노래책 목록 지문에 들어간다
+  if (updatedSongs.size > 0) revalidateSongbook();
 
   return results;
 }

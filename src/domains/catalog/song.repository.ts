@@ -18,7 +18,7 @@ export async function fetchSongDetailsFromMongo(): Promise<{
         { $or: [{ sourceType: { $in: ['sheet', 'admin'] } }, { sourceType: { $exists: false } }] },
       ],
     })
-      .sort({ updatedAt: -1 })
+      .sort({ updatedAt: -1, _id: 1 }) // _id: 같은 시각에 바뀐 곡들의 순서를 고정(노래책 지문이 순서만으로 흔들리지 않게)
       .lean();
 
     const deletedSongs = await SongDetailModel.find(

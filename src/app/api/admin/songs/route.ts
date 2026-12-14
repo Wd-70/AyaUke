@@ -4,6 +4,7 @@ import { withApi } from '@/shared/api/handler';
 import { ForbiddenError, ValidationError } from '@/shared/api/errors';
 import { hasPermission, Permission, UserRole } from '@/lib/permissions';
 import * as songAdmin from '@/domains/catalog/song-admin.service';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 
 // NOTE: 성공 응답은 기존 관리 화면 호환을 위해 레거시 형태 유지 (Phase 4 재설계 시 envelope로 전환)
 export const GET = withApi({ auth: Permission.SONGS_VIEW }, async () => {
@@ -37,6 +38,7 @@ export const POST = withApi({ schema: ActionBody, auth: 'user' }, async ({ input
   switch (action) {
     case 'add-song': {
       const song = await songAdmin.addSong(songData as unknown as songAdmin.NewSongInput);
+      revalidateSongbook();
       return NextResponse.json({
         success: true,
         message: `${song.title} 곡이 성공적으로 추가되었습니다.`,
@@ -45,6 +47,7 @@ export const POST = withApi({ schema: ActionBody, auth: 'user' }, async ({ input
     }
     case 'bulk-edit': {
       const affectedCount = await songAdmin.bulkEdit(songIds, data as songAdmin.BulkEditInput);
+      revalidateSongbook();
       return NextResponse.json({
         success: true,
         message: `${affectedCount}곡이 일괄 수정되었습니다.`,
@@ -53,6 +56,7 @@ export const POST = withApi({ schema: ActionBody, auth: 'user' }, async ({ input
     }
     case 'edit-song': {
       const affectedCount = await songAdmin.editSong(songIds[0], data as songAdmin.EditSongInput);
+      revalidateSongbook();
       return NextResponse.json({
         success: true,
         message: '곡이 성공적으로 수정되었습니다.',
@@ -61,6 +65,7 @@ export const POST = withApi({ schema: ActionBody, auth: 'user' }, async ({ input
     }
     case 'add-tags': {
       const affectedCount = await songAdmin.addTags(songIds, (data?.tags as string[]) ?? []);
+      revalidateSongbook();
       return NextResponse.json({
         success: true,
         message: `${affectedCount}곡에 태그가 추가되었습니다.`,
@@ -73,6 +78,7 @@ export const POST = withApi({ schema: ActionBody, auth: 'user' }, async ({ input
         session!.user.channelId,
         data?.reason as string | undefined,
       );
+      revalidateSongbook();
       return NextResponse.json({
         success: true,
         message: `${affectedCount}곡이 삭제되었습니다.`,

@@ -95,9 +95,8 @@ export function mergeSongsData(
       selectedMRIndex: detail.selectedMRIndex,
       personalNotes: detail.personalNotes,
       imageUrl: detail.imageUrl,
-      dateAdded: detail.createdAt
-        ? detail.createdAt.toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0],
+      // 생성 시각이 없으면 비운다 — 오늘 날짜를 넣으면 날마다 값이 바뀌어 노래책 지문(songbook.snapshot)이 매일 바뀐다
+      dateAdded: detail.createdAt ? detail.createdAt.toISOString().split('T')[0] : undefined,
     });
   });
 
