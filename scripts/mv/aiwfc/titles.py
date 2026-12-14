@@ -104,6 +104,10 @@ def cues(folder):
 
 @lru_cache(None)
 def font(kind, size):
+    if kind == "korean":
+        face = ImageFont.truetype("C:/Windows/Fonts/NotoSerifKR-VF.ttf", size)
+        face.set_variation_by_axes([650])
+        return face
     family = {
         "script": "GreatVibes-Regular",
         "roman": "SortsMillGoudy-Regular",
@@ -114,7 +118,14 @@ def font(kind, size):
     return ImageFont.truetype("C:/Windows/Fonts/" + family + ".ttf", size)
 
 
-def plate(width, height, row, text, stage):
+def korean(folder):
+    lines = (folder / "ko.txt").read_text("utf-8-sig").splitlines()
+    if len(lines) != len(TIMES) or any(not s.strip() for s in lines):
+        raise ValueError("Expected one Korean line per approved cue")
+    return lines
+
+
+def plate(width, height, row, text, stage, translation=""):
     img = Image.new("RGBA", (width, height))
     k = width / 1280
     d = ImageDraw.Draw(img)
@@ -182,15 +193,18 @@ def plate(width, height, row, text, stage):
             line(640, 363 if cut else 320, " ".join(w[cut:]), "brush", 105, "#fff5d7", 2, 0, 625)
             star(640, 467, 14)
     else:
-        line(640, 628, text, "italic", 45, "#fff9ea", 1, maxw=1100)
-        for side in [-1, 1]:
-            y = 683
-            d.line(
-                [(k * (640 + side * 17), k * y), (k * (640 + side * 66), k * y)],
-                fill="#f3bc75",
-                width=max(1, round(k)),
-            )
-        star(640, 683, 7)
+        line(640, 587, text, "italic", 42, "#fffaef", 1, maxw=1090)
+    if row >= 0:
+        line(
+            640,
+            646 if not stage else 573,
+            translation,
+            "korean",
+            34 if not stage else 38,
+            "#ffe4ad",
+            1,
+            maxw=1060,
+        )
     shadow = img.getchannel("A").filter(ImageFilter.GaussianBlur(6 * k))
     shade = Image.new("RGBA", img.size, "#180b28")
     shade.putalpha(shadow.point(lambda x: min(244, x * 2.5)))

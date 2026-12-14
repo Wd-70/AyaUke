@@ -9,8 +9,9 @@ from math import cos, pi
 from pathlib import Path
 
 import numpy as np
+from cards import Print, insert
 from studio import Studio
-from titles import cues, plate
+from titles import cues, korean, plate
 
 # start, model, dolly from/to, look from/to, vertical FOV in/out, window lights, sunset.
 M = "mantel"
@@ -35,11 +36,11 @@ shots = [
     (23.48, M, (0.73, 1.3, 3.84), (-0.17, 2.67, 3.86), (0.14, 1.34, 0.6), (0.35, 2.74, 0), 28, 26, 0.8, 0.38),
     (26.68, T, (-2.2, 7.3, -16), (1.1, 8.66, -14), (0, 8, -22), (0, 8.64, -22), 34, 41, 0.21, 0.1),
     (31.28, T, (4.1, 2.8, 9), (1.3, 2.52, 5.3), (7, 3.23, 2), (7, 3.0, 0.8), 46, 48, 0.45, 0.02),
-    (36.04, T, (-1.85, 2, 22), (-0.79, 3.4, 9), (-2, 4, 14), (0, 5.1, -5), 57, 53, 0.53, 0.12),
+    (36.04, T, (-4.1, 8.1, 11), (3.9, 12, -3), (-6, 7.6, -5), (-4.5, 10.5, -29), 45, 41, 0.53, 0.07),
     (41.72, T, (-2.72, 7, -23.95), (-4.79, 7.6, -25), (-5.5, 6.24, -31), (-5.5, 6.37, -31), 39, 34, 0.96, 0.11),
     (47.97, T, (-0.8, 10.6, -14), (0.38, 11.82, -17), (0, 12.3, -22), (0, 12.4, -22), 38, 27, 0.31, 0.07),
     (52.04, M, (-1.2, 2.1, 5.3), (0, 2.3, 6.9), (0, 1.9, 0), (0, 1.85, 0), 37, 39, 0.82, 0.06),
-    (56.52, S, (-1, 4, 14), (0, 3, 9), (0, 3.3, 0), (0, 3.6, 0), 52, 51, 0.92, 0.63),
+    (56.45, S, (-1, 4, 14), (0, 3, 9), (0, 3.3, 0), (0, 3.6, 0), 52, 51, 0.92, 0.63),
     (59.68, T, (1.12, 1.7, 30), (-0.87, 2.3, 16), (0, 3.6, 13), (0, 4, 0), 56, 52, 0.7, 0.34),
     (66.36, T, (-2.9, 2.4, 14), (-3.8, 1.5, 7), (-7, 2.6, 9), (-7, 2.34, 4), 57, 55, 0.89, 0.31),
     (
@@ -100,6 +101,9 @@ def scene(t):
     end = cuts[i + 1] if i + 1 < len(cuts) else 246
     u = (t - start) / (end - start)
     beat = (0.5 + 0.5 * cos((t - 0.18) * 2 * pi / 0.4)) ** 3 if t > 56.44 else 0.0
+    beat *= 1 - smooth((t - 213.7) / 15.73)
+    if start == 235.83:
+        u = smooth((t - start) / 4.6)
     flare = 0.0
     fade = smooth((t + 0.05) / 1.35) * smooth((245.85 - t) / 1.23)
     if t < 9.48:
@@ -114,13 +118,13 @@ def scene(t):
     for hit in [26.68, 56.5, 94.84, 139.27, 174.82, 204.19, 229.43]:
         flare += 0.24 * math.exp(-(((t - hit) / 0.23) ** 2))
     fold = 0.0
-    for left, right in [(56.49, 57.41), (109.72, 111.09), (135.91, 136.37), (172.93, 174.79)]:
+    for left, right in [(56.49, 57.41)]:
         fold += smooth((t - left) / 0.39) * smooth((right - t) / 0.38)
     return (
         name,
         mix(e0, e1, u),
         mix(a0, a1, u),
-        float(mix(f0, f1, u)) - 0.29 * beat,
+        float(mix(f0, f1, u)),
         lights,
         warm,
         beat,
@@ -134,14 +138,17 @@ class Film:
     def __init__(self, folder, w, h):
         self.studio = Studio(w, h)
         self.w, self.h = w, h
+        self.print = Print(w, h)
         self.text = cues(folder)
+        self.ko = korean(folder)
         self.starts = [v[0] for v in self.text] + [235.83]
         self.last = None
 
     def frame(self, t):
         shot = scene(t)
         i = bisect.bisect_right(self.starts, t) - 1
-        stage = shot[0] == S
+        page = insert(self.print, t)
+        stage = 94.84 <= t < 101.22
         if 56.45 <= t < self.starts[9]:
             row, start, end, stage = -3, 56.45, self.starts[9], True
         elif t < self.starts[0]:
@@ -153,7 +160,7 @@ class Film:
         changed = self.last != (row, stage)
         self.last = (row, stage)
         text = self.text[row][1] if row >= 0 else ""
-        art = plate(self.w, self.h, row, text, stage) if changed else None
+        art = plate(self.w, self.h, row, text, stage, self.ko[row] if row >= 0 else "") if changed else None
         age = t - start
         u = max(0, age / (end - start))
         a = smooth(age / (0.92 if row in (-1, -2) else 0.115)) * smooth(
@@ -167,9 +174,11 @@ class Film:
             a *= smooth((56.45 - t) / 0.41)
         if stage:
             scale = 0.955 + 0.076 * u - 0.065 * (1 - smooth(age / 0.27))
-        shine = 1.49 * (age - 0.38) / 1.4 if stage else 0.0
-        shade = -0.88 * a if row in (-1, -2) else (-0.32 if stage else 0.89)
-        return self.studio.render(t, (*shot, shade), art, (a, scale, offset, shine))
+        if row == -2:
+            scale, offset = 1.0, 0.0
+        shine = 1.49 * (age - 0.38) / 1.4 if stage and row != -2 else 0.0
+        shade = -0.88 * a if row in (-1, -2) else (0.78 if stage else 0.97)
+        return self.studio.render(min(t, 240.43), (*shot, shade), art, (a, scale, offset, shine), page)
 
 
 if __name__ == "__main__":

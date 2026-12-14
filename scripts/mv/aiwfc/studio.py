@@ -21,6 +21,7 @@ class Studio:
         self.texture.repeat_x = self.texture.repeat_y = False
         self.texture.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
         self.layer = ctx.texture((w, h), 4)
+        self.paper = ctx.texture((w, h), 4)
         self.fb = ctx.framebuffer(self.texture, ctx.depth_renderbuffer((w, h)))
         self.out = ctx.framebuffer(ctx.texture((w, h), 4))
 
@@ -33,6 +34,7 @@ class Studio:
         self.finish = program(light.screen, light.post)
         self.finish["frame"] = 0
         self.finish["art"] = 1
+        self.finish["paper"] = 2
         self.screen = ctx.vertex_array(self.finish, [])
         self.skyline = ctx.vertex_array(self.sky, [])
         self.sets = {}
@@ -91,7 +93,7 @@ class Studio:
                 batch.append((vg, len(glass), True))
         self.sets[name] = batch, self.points(scene.lights)
 
-    def render(self, t, shot, art=None, typography=(0.0, 1.0, 0.0, 0.0)):
+    def render(self, t, shot, art=None, typography=(0.0, 1.0, 0.0, 0.0), page=None):
         name, cam, target, fov, lightness, warmth, beat, flare, opacity, fold, shade = shot
         eye = np.array(cam)
         f = unit(np.array(target) - eye)
@@ -103,7 +105,6 @@ class Studio:
         v[:3, 3] = -v[:3, :3] @ eye
         p = np.array([[lens * 9 / 16, 0, 0, 0], [0, lens, 0, 0], [0, 0, -1.001, -0.10], [0, 0, -1, 0]])
         vp = (p @ v).T.astype("f4").tobytes()
-        c = self.ctx
         self.fb.use()
         self.fb.clear(0, 0, 0, 0)
         for prog in [self.sky, self.skin, self.spark, self.finish]:
@@ -125,6 +126,24 @@ class Studio:
                     prog[key].value = val
             if "vp" in prog:
                 prog["vp"].write(vp)
+        if page is None or page[1] < 1 or page[2] == 2:
+            self.geometry(name, t)
+        self.out.use()
+        self.finish["typography"] = typography
+        self.finish["page"] = page[1:] if page is not None else (0, 0)
+        self.texture.build_mipmaps(max_level=6)
+        self.texture.use(0)
+        self.layer.use(1)
+        self.paper.use(2)
+        if page is not None:
+            self.paper.write(page[0])
+        if art is not None:
+            self.layer.write(art)
+        self.screen.render(vertices=3)
+        return self.out.read(components=3, alignment=1)
+
+    def geometry(self, name, t):
+        c = self.ctx
         self.skyline.render(vertices=3)
         c.enable(gl.DEPTH_TEST)
         batch, lamps = self.sets[name]
@@ -148,15 +167,6 @@ class Studio:
                 geom.render(instances=count)
         self.fb.depth_mask = True
         c.disable(gl.DEPTH_TEST | gl.BLEND)
-        self.out.use()
-        self.finish["typography"] = typography
-        self.texture.build_mipmaps(max_level=6)
-        self.texture.use(0)
-        self.layer.use(1)
-        if art is not None:
-            self.layer.write(art)
-        self.screen.render(vertices=3)
-        return self.out.read(components=3, alignment=1)
 
     def save(self, path, data):
         Image.frombytes("RGB", (self.w, self.h), data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(path)

@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{background:#081322;color:#fcf2dd;margin:auto;padding:20px;max-width:860px;font:15px/1.55 system-ui}
 header{position:sticky;top:0;background:#081322;padding:10px 0;border-bottom:1px solid #526178}
 h1{font:italic clamp(18px,4vw,29px) Georgia;margin:0;color:#ffd697}
-audio{width:100%;height:40px}#words{font:italic clamp(18px,4vw,30px) Georgia;text-align:center;min-height:2.5em;display:grid;align-content:center;color:white}
+audio{width:100%;height:40px}#words{font:italic clamp(18px,4vw,30px) Georgia;text-align:center;white-space:pre-line;min-height:2.5em;display:grid;align-content:center;color:white}
 button{padding:9px 13px;background:#19324b;color:white;border:0;border-radius:6px;cursor:pointer;touch-action:none;font-weight:bold}
 button:hover,button:focus-visible,.pick{background:#a33649}#save{background:#ffcf85;color:#111e30}
 div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#list{padding:0}li{display:flex;align-items:center;gap:9px;padding:9px 4px;border-bottom:1px solid #293b53;cursor:pointer}
@@ -34,9 +34,9 @@ const rows=/*CUES*/[];
 const $=id=>document.getElementById(id);
 const song=$('song'),times=rows.map(r=>r[0]),historyStack=[];
 let selected=0,shown=-2,timer;
-const items=rows.map(([time,text],i)=>{
+const items=rows.map(([time,text,ko],i)=>{
  const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('span');
- b.textContent=time.toFixed(2);s.textContent=text;li.append(b,s);$('list').append(li);
+ b.textContent=time.toFixed(2);s.textContent=text;const kor=document.createElement('small');kor.textContent=ko;s.append(document.createElement('br'),kor);li.append(b,s);$('list').append(li);
  li.onclick=()=>{select(i);replay()};return li
 });
 function select(i){
@@ -81,7 +81,7 @@ function tick(){
  if(t>=235.83||(n===8&&t>=56.45))n=-1;
  if(shown!==n){if(shown>=0)items[shown].classList.remove('current');
  if(n>=0)items[n].classList.add('current');
- $('words').textContent=n<0?'✦':rows[n][1];shown=n}
+ $('words').textContent=n<0?'✦':rows[n].slice(1).join('\n');shown=n}
  requestAnimationFrame(tick)
 }
 select(0);tick();$('info').textContent='줄을 눌러 듣고, ± 버튼을 길게 눌러 조정하세요.';

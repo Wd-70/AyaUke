@@ -179,7 +179,8 @@ void main(){
 post = (
     common
     + """
-uniform sampler2D frame,art;
+uniform sampler2D frame,art,paper;
+uniform vec2 page;
 uniform vec2 px;
 uniform vec4 grades;
 uniform vec4 typography;
@@ -208,9 +209,21 @@ void main(){
    col=mix(col,card,grades.z);
    col+=vec3(.43,.28,.07)*grades.z*pow(abs(fract(uv.x*12.)-.5)*2.,11.);
  }
- float shade=1.-smoothstep(0.,.24,uv.y);
- col=mix(col,vec3(.018,.025,.09),shade*grades.w);
- if(grades.w<0.){
+ if(page.x>0.) {
+    vec2 paperUV=vec2(uv.x,1.-uv.y);
+    vec3 pageRGB=texture(paper,paperUV).rgb;
+    // Static two-size paper grain, including shadows in the printed ink.
+    float fiber=rand(floor(uv*vec2(780.,436.)))+rand(gl_FragCoord.xy)-1.;
+    pageRGB+=.058*fiber;
+    float wipe=page.y==0.?page.x:smoothstep(-.07,.07,page.x*1.3-.09-uv.x-.105*uv.y);
+    if(page.y==2.) {
+        float coverage=texture(paper,paperUV).a;
+        col=col*(1.-coverage)+pageRGB*step(.002,coverage);
+    } else col=mix(col,pageRGB,wipe);
+ }
+ float shade=1.-smoothstep(0.,.33,uv.y);
+ col=mix(col,vec3(.018,.025,.09),shade*max(0.,grades.w));
+ if(grades.w<0. && page.x==0.){
     col=textureLod(frame,uv,-grades.w*3.).rgb;
     col=mix(col,vec3(.037,.06,.14),-grades.w*.61);
     vec2 m=abs(p)-vec2(.463,.438);
@@ -228,7 +241,7 @@ void main(){
     print.rgb+=vec3(.5,.48,.32)*print.a*exp(-110.*v*v);
  }
  col=col*(1.-print.a)+print.rgb;
- col+=(rand(gl_FragCoord.xy+mod(floor(t*24.),24.))-.5)*.027;
+ col+=(rand(gl_FragCoord.xy+mod(floor(min(t,235.)*24.),24.))-.5)*.022;
  outColor=vec4(col*grades.y,1.);
 }
 """
