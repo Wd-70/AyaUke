@@ -33,6 +33,26 @@ export interface SongFilterCriteria {
   playlistSongIds: Record<string, ReadonlySet<string>>;
 }
 
+type SearchKeySource = Pick<Song, "title" | "artist" | "titleAlias" | "artistAlias" | "tags" | "searchTags">;
+
+/**
+ * 곡 검색어 묶음(제목/가수/별칭/태그) — 빈 값·중복 제외.
+ * 노래책 검색과 라이브 클립 검색(/clips)이 같은 규칙을 쓰도록 한 곳에 둔다.
+ */
+export function songSearchKeys(song: Partial<SearchKeySource>): string[] {
+  const keys = [
+    song.title, song.artist, song.titleAlias, song.artistAlias,
+    ...(song.tags ?? []), ...(song.searchTags ?? []),
+  ].map((k) => k?.trim()).filter((k): k is string => !!k);
+  return [...new Set(keys)];
+}
+
+/** 검색어가 검색어 묶음 중 하나와 맞는지(초성·한영·띄어쓰기 무시는 isTextMatch). */
+export function matchesSearchKeys(keys: readonly string[], term: string): boolean {
+  if (!term) return true;
+  return keys.some((key) => isTextMatch(term, key));
+}
+
 /** 곡이 텍스트 검색어와 일치하는지(제목/가수/별칭/태그, 선택적으로 가사). */
 export function matchesSearch(
   song: Song,
@@ -41,13 +61,7 @@ export function matchesSearch(
 ): boolean {
   if (!term) return true;
 
-  const basicMatch =
-    isTextMatch(term, song.title) ||
-    isTextMatch(term, song.artist) ||
-    (!!song.titleAlias && isTextMatch(term, song.titleAlias)) ||
-    (!!song.artistAlias && isTextMatch(term, song.artistAlias)) ||
-    !!song.tags?.some((tag) => isTextMatch(term, tag)) ||
-    !!song.searchTags?.some((tag) => isTextMatch(term, tag));
+  const basicMatch = matchesSearchKeys(songSearchKeys(song), term);
 
   const lyricsMatch =
     includeLyrics && !!song.lyrics && isTextMatch(term, song.lyrics);

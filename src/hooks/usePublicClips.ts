@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { PublicClipSummary } from '@/domains/archive/clip.service';
+import type { ClipSongSearchKeys, PublicClipSummary } from '@/domains/archive/clip.service';
 
 export interface ClipsFilters {
   sort: 'popular' | 'mostPlayed' | 'recent';
@@ -66,8 +66,11 @@ export function usePublicClips(filters: ClipsFilters) {
 
 type IndexFilters = Omit<ClipsFilters, 'q'>;
 
+const EMPTY_CLIPS: PublicClipSummary[] = [];
+const EMPTY_KEYS: ClipSongSearchKeys = {};
+
 /**
- * 검색 모드용 전체 클립 — 노래책처럼 클라이언트에서 isTextMatch로 즉시 필터링하기 위함.
+ * 검색 모드용 전체 클립 + 곡별 검색어 묶음 — 노래책과 같은 규칙으로 클라이언트에서 즉시 필터링하기 위함.
  * `enabled`(검색어 입력 시)일 때만 로딩한다. 정렬/플랫폼/검증 변경 시 새로 받는다.
  */
 export function useAllClips(filters: IndexFilters, enabled: boolean) {
@@ -80,14 +83,15 @@ export function useAllClips(filters: IndexFilters, enabled: boolean) {
       const res = await fetch(`/api/clips/all?${params.toString()}`);
       if (!res.ok) throw new Error('클립 목록을 불러오지 못했습니다');
       const { data } = await res.json();
-      return data.clips as PublicClipSummary[];
+      return data as { clips: PublicClipSummary[]; songKeys: ClipSongSearchKeys };
     },
     enabled,
     staleTime: 5 * 60 * 1000,
   });
 
   return {
-    allClips: query.data ?? [],
+    allClips: query.data?.clips ?? EMPTY_CLIPS,
+    songKeys: query.data?.songKeys ?? EMPTY_KEYS,
     isLoading: query.isLoading,
     isError: query.isError,
   };

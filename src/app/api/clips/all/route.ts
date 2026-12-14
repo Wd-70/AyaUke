@@ -10,7 +10,7 @@ const Query = z.object({
   liked: z.coerce.boolean().optional(),
 });
 
-// 검색 모드용 전체 클립 요약 (클라이언트 isTextMatch 필터링). liked=true면 좋아요한 것만.
+// 검색 모드용 전체 클립 요약 + 곡별 검색어 묶음(원래 제목·별칭·태그, 클라이언트 필터링). liked=true면 좋아요한 것만.
 
 export const GET = withApi({ schema: Query }, async ({ input, session }) => {
   let ids: string[] | undefined;
@@ -18,6 +18,6 @@ export const GET = withApi({ schema: Query }, async ({ input, session }) => {
     const channelId = session?.user?.channelId;
     ids = channelId ? await listLikedClipIds(channelId) : [];
   }
-  const clips = await listAllClipSummaries({ ...input, ids });
-  return ok({ clips, total: clips.length });
+  const { clips, songKeys } = await listAllClipSummaries({ ...input, ids });
+  return ok({ clips, songKeys, total: clips.length });
 });
