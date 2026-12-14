@@ -395,8 +395,14 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       expect((await stats.filter({ visible: true }).boundingBox())!.y).toBeLessThan((await tab.boundingBox())!.y);
       const expanded = (await player(page).boundingBox())!;
       expect(expanded.width).toBeGreaterThan(300);
-      await list(page).evaluate((el) => { el.scrollTop = 150; });
+      // 스크롤에 비례해 서서히 — 중간쯤이면 중간 크기, 끝까지 내리면 작은 줄
+      await list(page).evaluate((el) => { el.scrollTop = 90; });
+      await expect.poll(async () => (await player(page).boundingBox())!.width).toBeLessThan(260);
+      const midway = (await player(page).boundingBox())!.width;
+      expect(midway).toBeGreaterThan(150);
+      await list(page).evaluate((el) => { el.scrollTop = 400; });
       await expect.poll(async () => (await player(page).boundingBox())!.width).toBeLessThan(110);
+      expect(await page.getByRole('switch', { name: '연속 재생' }).isVisible()).toBe(false);
       const folded = (await player(page).boundingBox())!;
       expect(folded.y).toBe(expanded.y);
       expect(folded.width / folded.height).toBeCloseTo(16 / 9, 2);
