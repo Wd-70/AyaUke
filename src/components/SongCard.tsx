@@ -24,6 +24,15 @@ import { useClipRangeEditor } from './clip/range/ClipRangeProvider';
 import OfficialCornerFold from "./OfficialCornerFold";
 import { isOfficialSong } from "@/shared/utils/song-source";
 
+/** 언어 짧은 표기(리스트 보기)와 글자색(모바일 카드 정보 줄) — 색은 데스크톱 언어 배지와 같은 계열 */
+const LANGUAGE_LABELS: Record<string, { short: string; text: string }> = {
+  Korean: { short: "KR", text: "text-blue-600 dark:text-blue-300" },
+  English: { short: "EN", text: "text-purple-600 dark:text-purple-300" },
+  Japanese: { short: "JP", text: "text-pink-600 dark:text-pink-300" },
+  Chinese: { short: "CN", text: "text-gray-500 dark:text-gray-400" },
+  Other: { short: "기타", text: "text-gray-500 dark:text-gray-400" },
+};
+
 interface SongCardProps {
   song: Song;
   showNumber?: boolean;
@@ -257,6 +266,51 @@ export default function SongCard({
   };
 
 
+  const keyLabel = formatKeyAdjustment(song.keyAdjustment);
+  const language = song.language ? LANGUAGE_LABELS[song.language] ?? { short: song.language.slice(0, 2).toUpperCase(), text: "text-gray-500 dark:text-gray-400" } : null;
+  const mrIcon = youtubeMR
+    ? <ArrowTopRightOnSquareIcon className="w-4 h-4" aria-hidden="true" />
+    : <MagnifyingGlassIcon className="w-4 h-4" aria-hidden="true" />;
+  const mrLabel = youtubeMR ? "MR 열기" : "MR 검색";
+
+  // 내 플레이리스트 배지(최대 2개 + 나머지 수) — 데스크톱 배지 줄과 모바일 정보 줄이 함께 쓴다
+  const playlistBadges = (
+    <>
+      {songPlaylists.slice(0, 2).map((playlist) => (
+        <span
+          key={playlist._id}
+          className="inline-flex max-w-[10rem] items-center gap-1 px-2 py-0.5 md:py-1 rounded-full text-xs font-medium
+                   bg-light-purple/10 dark:bg-dark-secondary/20
+                   text-light-purple dark:text-dark-secondary
+                   border border-light-purple/20 dark:border-dark-secondary/25"
+        >
+          <QueueListIcon className="w-3 h-3 shrink-0" />
+          <span className="truncate">{playlist.name}</span>
+        </span>
+      ))}
+      {songPlaylists.length > 2 && (
+        <span className="px-2 py-0.5 md:py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+          +{songPlaylists.length - 2}
+        </span>
+      )}
+    </>
+  );
+
+  // 모바일 카드 정보 줄: 언어 · 부른 횟수 · 키
+  const mobileMeta: { key: string; node: React.ReactNode }[] = [];
+  if (song.language) mobileMeta.push({ key: "lang", node: <span className={`font-medium ${language?.text ?? ""}`}>{song.language}</span> });
+  if (song.sungCount !== undefined && song.sungCount > 0) {
+    mobileMeta.push({
+      key: "sung",
+      node: (
+        <span className="inline-flex items-center gap-0.5 font-medium text-amber-600 dark:text-amber-300" title="부른 횟수">
+          <MicrophoneIcon className="w-3 h-3" aria-hidden="true" />{song.sungCount}
+        </span>
+      ),
+    });
+  }
+  if (keyLabel) mobileMeta.push({ key: "key", node: <span>{keyLabel}</span> });
+
   // SongCard 컴포넌트 메인 렌더링
   return (
     <>
@@ -270,7 +324,7 @@ export default function SongCard({
           onMouseEnter={prefetchClips}
           className="group relative flex items-center gap-3 rounded-lg border border-light-primary/20 dark:border-dark-primary/20
                      bg-white/60 dark:bg-gray-900/50 px-3 py-2.5 cursor-pointer overflow-hidden
-                     hover:border-light-accent/40 dark:hover:border-dark-accent/40 hover:bg-light-primary/5 dark:hover:bg-dark-primary/10
+                     can-hover:hover:border-light-accent/40 can-hover:dark:hover:border-dark-accent/40 can-hover:hover:bg-light-primary/5 can-hover:dark:hover:bg-dark-primary/10
                      transition-colors duration-200"
         >
           {isOfficialSong(song) && <OfficialCornerFold size={16} />}
@@ -280,11 +334,16 @@ export default function SongCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate font-medium text-sm text-light-text dark:text-dark-text">{displayTitle}</span>
-              {song.language && (
-                <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${languageColors[song.language as keyof typeof languageColors] || "bg-gray-400"}`} />
+              {language && (
+                <span className={`shrink-0 text-[10px] font-semibold leading-none ${language.text}`} title={song.language}>
+                  {language.short}
+                </span>
               )}
             </div>
-            <p className="truncate text-xs text-light-text/55 dark:text-dark-text/55">{displayArtist}</p>
+            <p className="truncate text-xs text-light-text/55 dark:text-dark-text/55">
+              {displayArtist}
+              {keyLabel && <span className="text-light-text/45 dark:text-dark-text/45"> · {keyLabel}</span>}
+            </p>
           </div>
           {song.sungCount !== undefined && song.sungCount > 0 && (
             <span className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-300">
@@ -295,7 +354,7 @@ export default function SongCard({
             onClick={handleLike}
             disabled={likeLoading}
             // 손가락 크기 터치 영역(40px) — 행 높이는 음수 여백으로 그대로. 빗나가면 상세가 열려 버렸다
-            className="shrink-0 -my-2.5 -mr-2 p-3 rounded-full hover:bg-light-primary/10 dark:hover:bg-dark-primary/15 disabled:opacity-50"
+            className="shrink-0 -my-2.5 -mr-2 p-3 rounded-full can-hover:hover:bg-light-primary/10 can-hover:dark:hover:bg-dark-primary/15 disabled:opacity-50"
             title={liked ? "좋아요 취소" : "좋아요"}
             aria-label={liked ? "좋아요 취소" : "좋아요"}
           >
@@ -304,7 +363,8 @@ export default function SongCard({
         </div>
       )}
 
-      {/* 일반 카드 */}
+      {/* 일반 카드 — 데스크톱(md~)은 높이 고정 카드, 모바일은 내용 높이에 맞춘 압축 카드(정보 한 줄 + 작은 MR 버튼).
+          hover 효과는 마우스가 있는 기기에서만(can-hover) — 터치 뒤 강조가 남지 않게. */}
       {!compact && (
         <motion.div
           ref={cardRef}
@@ -315,359 +375,192 @@ export default function SongCard({
           onContextMenu={handleContextMenu}
           onMouseEnter={prefetchClips}
           className="group relative rounded-xl border border-light-primary/20 dark:border-dark-primary/20
-                     hover:border-light-accent/40 dark:hover:border-dark-accent/40
-                     hover:shadow-xl hover:shadow-light-accent/5 dark:hover:shadow-dark-accent/10
-                     transition-all duration-300 overflow-hidden cursor-pointer h-52"
+                     can-hover:hover:border-light-accent/40 can-hover:dark:hover:border-dark-accent/40
+                     can-hover:hover:shadow-xl can-hover:hover:shadow-light-accent/5 can-hover:dark:hover:shadow-dark-accent/10
+                     transition-all duration-300 overflow-hidden cursor-pointer md:h-52"
         >
           {/* 공식 등록곡 — 좌상단 접힌 코너 (텍스트 없이 절제된 표식) */}
           {isOfficialSong(song) && <OfficialCornerFold size={22} />}
           {song.imageUrl ? (
             /* 앨범 이미지가 있을 때 */
             <>
-              {/* 앨범 이미지 배경 */}
               <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-110"
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 can-hover:group-hover:scale-110"
                 style={{ backgroundImage: `url(${song.imageUrl})` }}
               />
-
               {/* 라이트/다크모드별 오버레이 */}
               <div
-                className="absolute inset-0 bg-white/30 dark:bg-black/20 
-                              group-hover:bg-white/25 dark:group-hover:bg-black/15 
+                className="absolute inset-0 bg-white/30 dark:bg-black/20
+                              can-hover:group-hover:bg-white/25 can-hover:dark:group-hover:bg-black/15
                               transition-colors duration-300"
               />
-
               {/* 하단 그라데이션 */}
               <div
-                className="absolute inset-0 bg-gradient-to-t 
+                className="absolute inset-0 bg-gradient-to-t
                               from-white/60 via-white/15 to-transparent
                               dark:from-black/50 dark:via-black/10 dark:to-transparent"
               />
-
-              <div className="relative p-6 bg-white/20 dark:bg-gray-900/20 backdrop-blur-[1px] h-full">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-2">
-                      <h3
-                        className="text-lg font-semibold text-light-text dark:text-dark-text 
-                                     line-clamp-1 group-hover:text-light-accent dark:group-hover:text-dark-accent 
-                                     transition-colors duration-300 flex-1"
-                      >
-                        {showNumber && number && (
-                          <span className="text-light-accent dark:text-dark-accent font-bold mr-2">
-                            {number}.
-                          </span>
-                        )}
-                        {displayTitle}
-                      </h3>
-                      {formatKeyAdjustment(song.keyAdjustment) && (
-                        <span
-                          className="px-2 py-1 text-xs font-medium rounded-md 
-                                       bg-light-primary/10 dark:bg-dark-primary/25
-                                       text-light-text/55 dark:text-dark-text/55 flex-shrink-0"
-                        >
-                          {formatKeyAdjustment(song.keyAdjustment)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-light-text/70 dark:text-dark-text/70 mb-3 line-clamp-1">
-                      {displayArtist}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      onClick={handleLike}
-                      disabled={likeLoading}
-                      className="flex items-center justify-center gap-1 px-2 py-1 rounded-full
-                                 bg-white/10 dark:bg-gray-800/50 backdrop-blur-sm
-                                 hover:bg-light-primary/20 dark:hover:bg-dark-primary/20 
-                                 transition-all duration-200 disabled:opacity-50
-                                 border border-white/20 dark:border-gray-700/50"
-                      title={liked ? "좋아요 취소" : "좋아요"}
-                    >
-                      <LikeHeart liked={liked} popKey={likePop}
-                        className={`w-4 h-4 transition-all duration-200 
-                                   ${
-                                     likeLoading
-                                       ? "text-red-400 fill-current opacity-60 animate-pulse scale-110"
-                                       : liked
-                                       ? "text-red-500 fill-current"
-                                       : "text-light-text/60 dark:text-dark-text/60 hover:text-red-400"
-                                   }`}
-                      />
-                      {song.likeCount !== undefined && (
-                        <span
-                          className={`text-xs font-medium transition-all duration-200 min-w-[1rem] text-center ${
-                            liked
-                              ? "text-red-500"
-                              : "text-light-text/70 dark:text-dark-text/70"
-                          }`}
-                        >
-                          {song.likeCount}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 부른 횟수 표시 */}
-                    {song.sungCount !== undefined && song.sungCount > 0 && (
-                      <div
-                        className="flex items-center justify-center gap-1 px-2 py-1 rounded-full
-                                    bg-amber-100/70 dark:bg-amber-500/15
-                                    border border-amber-200/50 dark:border-amber-400/20"
-                      >
-                        <MicrophoneIcon className="w-3 h-3 text-amber-600 dark:text-amber-300" />
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                          {song.sungCount}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Language tag and playlist badges */}
-                <div className="flex flex-wrap gap-2 mb-2">
-                  {song.language && (
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-medium text-white 
-                                     ${
-                                       languageColors[
-                                         song.language as keyof typeof languageColors
-                                       ] || "bg-gray-500"
-                                     }`}
-                    >
-                      {song.language}
-                    </span>
-                  )}
-                  {songPlaylists.slice(0, 2).map((playlist) => (
-                    <span
-                      key={playlist._id}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium
-                               bg-light-purple/10 dark:bg-dark-secondary/20
-                               text-light-purple dark:text-dark-secondary
-                               border border-light-purple/20 dark:border-dark-secondary/25"
-                    >
-                      <QueueListIcon className="w-3 h-3" />
-                      {playlist.name}
-                    </span>
-                  ))}
-                  {songPlaylists.length > 2 && (
-                    <span
-                      className="px-2 py-1 rounded-full text-xs font-medium
-                                   bg-gray-100 dark:bg-gray-800 
-                                   text-gray-600 dark:text-gray-400"
-                    >
-                      +{songPlaylists.length - 2}
-                    </span>
-                  )}
-                </div>
-
-                {/* MR 버튼 - 링크 유무에 따라 다르게 표시 */}
-                <div className="mt-auto pt-1 pb-2">
-                  <button
-                    onClick={handlePlay}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                             text-light-accent dark:text-dark-accent
-                             bg-light-accent/10 dark:bg-dark-accent/15
-                             border border-light-accent/25 dark:border-dark-accent/30
-                             hover:bg-gradient-to-r hover:from-light-accent hover:to-light-purple
-                             dark:hover:from-dark-accent dark:hover:to-dark-purple
-                             hover:text-white hover:border-transparent hover:shadow-md
-                             transition-all duration-200"
-                  >
-                    {youtubeMR ? (
-                      <>
-                        <ArrowTopRightOnSquareIcon className="w-4 h-4" />
-                        <span>MR 열기</span>
-                      </>
-                    ) : (
-                      <>
-                        <MagnifyingGlassIcon className="w-4 h-4" />
-                        <span>MR 검색</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Hover effect border */}
-              <div
-                className="absolute inset-0 rounded-xl border-2 border-transparent 
-                              group-hover:border-light-accent/20 dark:group-hover:border-dark-accent/20 
-                              transition-colors duration-300 pointer-events-none"
-              ></div>
             </>
           ) : (
             /* 이미지가 없을 때 - 곡별 고유 그라데이션 + 음표 워터마크 */
             <>
-              {/* 곡 시드 기반 소프트 그라데이션 배경 (이미지 카드와의 격차 완화) */}
               <div className={`absolute inset-0 bg-gradient-to-br ${noImageGradient}`}></div>
-              {/* 음표 워터마크 — 우하단에 은은하게 */}
               <MusicalNoteIcon
                 className="absolute -bottom-4 -right-3 w-28 h-28 text-light-accent/10 dark:text-dark-accent/10
-                           rotate-12 pointer-events-none transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6"
+                           rotate-12 pointer-events-none transition-transform duration-500 can-hover:group-hover:scale-110 can-hover:group-hover:rotate-6"
               />
-              {/* 호버 시 살짝 더 진해지는 오버레이 */}
               <div
                 className="absolute inset-0 bg-gradient-to-br from-light-accent/5 to-light-purple/5
                               dark:from-dark-accent/5 dark:to-dark-purple/5 opacity-0
-                              group-hover:opacity-100 transition-opacity duration-300"
-              ></div>
-
-              <div className="relative p-6 bg-white/45 dark:bg-gray-900/45 backdrop-blur-sm h-full">
-                {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-2">
-                      <h3
-                        className="text-lg font-semibold text-light-text dark:text-dark-text 
-                                     line-clamp-1 group-hover:text-light-accent dark:group-hover:text-dark-accent 
-                                     transition-colors duration-300 flex-1"
-                      >
-                        {showNumber && number && (
-                          <span className="text-light-accent dark:text-dark-accent font-bold mr-2">
-                            {number}.
-                          </span>
-                        )}
-                        {displayTitle}
-                      </h3>
-                      {formatKeyAdjustment(song.keyAdjustment) && (
-                        <span
-                          className="px-2 py-1 text-xs font-medium rounded-md 
-                                       bg-light-primary/10 dark:bg-dark-primary/25
-                                       text-light-text/55 dark:text-dark-text/55 flex-shrink-0"
-                        >
-                          {formatKeyAdjustment(song.keyAdjustment)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-light-text/70 dark:text-dark-text/70 mb-3 line-clamp-1">
-                      {displayArtist}
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <button
-                      onClick={handleLike}
-                      disabled={likeLoading}
-                      className="flex items-center justify-center gap-1 px-2 py-1 rounded-full
-                                 bg-white/10 dark:bg-gray-800/50 backdrop-blur-sm
-                                 hover:bg-light-primary/20 dark:hover:bg-dark-primary/20 
-                                 transition-all duration-200 disabled:opacity-50
-                                 border border-white/20 dark:border-gray-700/50"
-                      title={liked ? "좋아요 취소" : "좋아요"}
-                    >
-                      <LikeHeart liked={liked} popKey={likePop}
-                        className={`w-4 h-4 transition-all duration-200 
-                                   ${
-                                     likeLoading
-                                       ? "text-red-400 fill-current opacity-60 animate-pulse scale-110"
-                                       : liked
-                                       ? "text-red-500 fill-current"
-                                       : "text-light-text/60 dark:text-dark-text/60 hover:text-red-400"
-                                   }`}
-                      />
-                      {song.likeCount !== undefined && (
-                        <span
-                          className={`text-xs font-medium transition-all duration-200 min-w-[1rem] text-center ${
-                            liked
-                              ? "text-red-500"
-                              : "text-light-text/70 dark:text-dark-text/70"
-                          }`}
-                        >
-                          {song.likeCount}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 부른 횟수 표시 */}
-                    {song.sungCount !== undefined && song.sungCount > 0 && (
-                      <div
-                        className="flex items-center justify-center gap-1 px-2 py-1 rounded-full
-                                    bg-amber-100/70 dark:bg-amber-500/15
-                                    border border-amber-200/50 dark:border-amber-400/20"
-                      >
-                        <MicrophoneIcon className="w-3 h-3 text-amber-600 dark:text-amber-300" />
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                          {song.sungCount}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Language tag and playlist badges */}
-                <div className="flex flex-wrap gap-2 mb-2">
-                  {song.language && (
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-medium text-white 
-                                     ${
-                                       languageColors[
-                                         song.language as keyof typeof languageColors
-                                       ] || "bg-gray-500"
-                                     }`}
-                    >
-                      {song.language}
-                    </span>
-                  )}
-                  {songPlaylists.slice(0, 2).map((playlist) => (
-                    <span
-                      key={playlist._id}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium
-                               bg-light-purple/10 dark:bg-dark-secondary/20
-                               text-light-purple dark:text-dark-secondary
-                               border border-light-purple/20 dark:border-dark-secondary/25"
-                    >
-                      <QueueListIcon className="w-3 h-3" />
-                      {playlist.name}
-                    </span>
-                  ))}
-                  {songPlaylists.length > 2 && (
-                    <span
-                      className="px-2 py-1 rounded-full text-xs font-medium
-                                   bg-gray-100 dark:bg-gray-800 
-                                   text-gray-600 dark:text-gray-400"
-                    >
-                      +{songPlaylists.length - 2}
-                    </span>
-                  )}
-                </div>
-
-                {/* MR 버튼 - 링크 유무에 따라 다르게 표시 */}
-                <div className="mt-auto pt-1 pb-2">
-                  <button
-                    onClick={handlePlay}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                             text-light-accent dark:text-dark-accent
-                             bg-light-accent/10 dark:bg-dark-accent/15
-                             border border-light-accent/25 dark:border-dark-accent/30
-                             hover:bg-gradient-to-r hover:from-light-accent hover:to-light-purple
-                             dark:hover:from-dark-accent dark:hover:to-dark-purple
-                             hover:text-white hover:border-transparent hover:shadow-md
-                             transition-all duration-200"
-                  >
-                    {youtubeMR ? (
-                      <>
-                        <ArrowTopRightOnSquareIcon className="w-4 h-4" />
-                        <span>MR 열기</span>
-                      </>
-                    ) : (
-                      <>
-                        <MagnifyingGlassIcon className="w-4 h-4" />
-                        <span>MR 검색</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Hover effect border */}
-              <div
-                className="absolute inset-0 rounded-xl border-2 border-transparent 
-                              group-hover:border-light-accent/20 dark:group-hover:border-dark-accent/20 
-                              transition-colors duration-300 pointer-events-none"
+                              can-hover:group-hover:opacity-100 transition-opacity duration-300"
               ></div>
             </>
           )}
+
+          <div
+            className={`relative flex h-full flex-col p-4 md:p-6 ${
+              song.imageUrl
+                ? "bg-white/20 dark:bg-gray-900/20 backdrop-blur-[1px]"
+                : "bg-white/45 dark:bg-gray-900/45 backdrop-blur-sm"
+            }`}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 md:mb-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 md:flex-wrap md:mb-2">
+                  <h3
+                    className="text-base md:text-lg font-semibold text-light-text dark:text-dark-text
+                                 line-clamp-1 can-hover:group-hover:text-light-accent can-hover:dark:group-hover:text-dark-accent
+                                 transition-colors duration-300 flex-1"
+                  >
+                    {showNumber && number && (
+                      <span className="text-light-accent dark:text-dark-accent font-bold mr-2">
+                        {number}.
+                      </span>
+                    )}
+                    {displayTitle}
+                  </h3>
+                  {keyLabel && (
+                    <span
+                      className="hidden md:inline-block px-2 py-1 text-xs font-medium rounded-md
+                                   bg-light-primary/10 dark:bg-dark-primary/25
+                                   text-light-text/55 dark:text-dark-text/55 flex-shrink-0"
+                    >
+                      {keyLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-light-text/70 dark:text-dark-text/70 md:mb-3 line-clamp-1">
+                  {displayArtist}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <button
+                  onClick={handleLike}
+                  disabled={likeLoading}
+                  // 모바일: 테두리 없이 손가락 크기(44px) 터치 영역, 바깥 여백은 음수로 상쇄. 데스크톱: 작은 알약
+                  className="-mr-2 -mt-2.5 md:m-0 flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 items-center justify-center gap-1
+                             px-2.5 md:px-2 md:py-1 rounded-full border border-transparent
+                             md:bg-white/10 md:dark:bg-gray-800/50 md:backdrop-blur-sm md:border-white/20 md:dark:border-gray-700/50
+                             can-hover:hover:bg-light-primary/20 can-hover:dark:hover:bg-dark-primary/20
+                             transition-all duration-200 disabled:opacity-50"
+                  title={liked ? "좋아요 취소" : "좋아요"}
+                  aria-label={liked ? "좋아요 취소" : "좋아요"}
+                >
+                  <LikeHeart liked={liked} popKey={likePop}
+                    className={`w-4 h-4 transition-all duration-200 ${
+                      likeLoading
+                        ? "text-red-400 fill-current opacity-60 animate-pulse scale-110"
+                        : liked
+                        ? "text-red-500 fill-current"
+                        : "text-light-text/60 dark:text-dark-text/60 can-hover:hover:text-red-400"
+                    }`}
+                  />
+                  {/* 좋아요 수는 목록보다 늦게 올 수 있어 자리를 미리 잡는다(버튼 폭이 바뀌지 않게) */}
+                  <span
+                    className={`text-xs font-medium tabular-nums transition-all duration-200 min-w-[1.25rem] text-center ${
+                      liked ? "text-red-500" : "text-light-text/70 dark:text-dark-text/70"
+                    }`}
+                  >
+                    {song.likeCount ?? ""}
+                  </span>
+                </button>
+
+                {/* 부른 횟수 — 데스크톱만(모바일은 아래 정보 줄) */}
+                {song.sungCount !== undefined && song.sungCount > 0 && (
+                  <div
+                    className="hidden md:flex items-center justify-center gap-1 px-2 py-1 rounded-full
+                                bg-amber-100/70 dark:bg-amber-500/15
+                                border border-amber-200/50 dark:border-amber-400/20"
+                  >
+                    <MicrophoneIcon className="w-3 h-3 text-amber-600 dark:text-amber-300" />
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                      {song.sungCount}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 데스크톱: 언어·플레이리스트 배지 + 폭 전체 MR 버튼 */}
+            <div className="hidden md:flex flex-wrap gap-2 mb-2">
+              {song.language && (
+                <span
+                  className={`px-2 py-1 rounded-full text-xs font-medium text-white ${
+                    languageColors[song.language as keyof typeof languageColors] || "bg-gray-500"
+                  }`}
+                >
+                  {song.language}
+                </span>
+              )}
+              {playlistBadges}
+            </div>
+            <div className="hidden md:block mt-auto pt-1 pb-2">
+              <button
+                onClick={handlePlay}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
+                         text-light-accent dark:text-dark-accent
+                         bg-light-accent/10 dark:bg-dark-accent/15
+                         border border-light-accent/25 dark:border-dark-accent/30
+                         can-hover:hover:bg-gradient-to-r can-hover:hover:from-light-accent can-hover:hover:to-light-purple
+                         can-hover:dark:hover:from-dark-accent can-hover:dark:hover:to-dark-purple
+                         can-hover:hover:text-white can-hover:hover:border-transparent can-hover:hover:shadow-md
+                         transition-all duration-200"
+              >
+                {mrIcon}
+                <span>{mrLabel}</span>
+              </button>
+            </div>
+
+            {/* 모바일: 언어·부른 횟수·키·플레이리스트를 옅은 한 줄로 + 작은 MR 버튼(잘못 눌러 새 창이 열리지 않게) */}
+            <div className="md:hidden mt-1 flex items-end gap-2">
+              <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 pb-1 text-xs text-light-text/60 dark:text-dark-text/60">
+                {mobileMeta.map((item, i) => (
+                  <span key={item.key} className="inline-flex items-center gap-1.5">
+                    {i > 0 && <span aria-hidden="true" className="text-light-text/30 dark:text-dark-text/30">·</span>}
+                    {item.node}
+                  </span>
+                ))}
+                {playlistBadges}
+              </div>
+              <button
+                onClick={handlePlay}
+                className="shrink-0 -mb-1 -mr-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium
+                           text-light-accent dark:text-dark-accent bg-light-accent/10 dark:bg-dark-accent/15
+                           border border-light-accent/25 dark:border-dark-accent/30 active:bg-light-accent/20 dark:active:bg-dark-accent/25"
+              >
+                {mrIcon}
+                <span>{mrLabel}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Hover effect border */}
+          <div
+            className="absolute inset-0 rounded-xl border-2 border-transparent
+                          can-hover:group-hover:border-light-accent/20 can-hover:dark:group-hover:border-dark-accent/20
+                          transition-colors duration-300 pointer-events-none"
+          ></div>
         </motion.div>
       )}
 
