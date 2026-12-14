@@ -19,8 +19,13 @@ export interface ThumbLayout {
   view: number;
 }
 
-/** 클립 3.4초(노래 직전, 눈 뜨고 웃는 얼굴 — work/katappo-0813/thumb/open/t3_06.png). 왼쪽 눈 바깥이 채팅창 테두리(x≈605)에 닿기 직전까지 */
-export const OPEN: ThumbLayout = { face: { x: 1062, y: 585 }, view: 452 };
+/**
+ * 클립 3.4초(노래 직전, 눈 뜨고 웃는 얼굴). 얼굴을 원 가운데에 두고 원본 세로 전체(머리~턱)를 담으면 원 왼쪽에
+ * 채팅창이 들어오므로, 채팅창 상자만 흐려 머리카락 색으로 지운 프레임을 쓴다
+ * (work/katappo-0813/thumb/open/t3_06-clean.png — 같은 폴더 위 clean-chat.py: 중앙값 31 + 가우스 14, 얼굴 쪽 26px에서 원본으로).
+ * view 540 = 원본 세로 전체라 이보다 덜 확대할 수는 없다(방송 화면 자체가 얼굴을 크게 확대한 것).
+ */
+export const OPEN: ThumbLayout = { face: { x: 990, y: 540 }, view: 540 };
 /** 클립 188초(눈 감고 부르는 얼굴 — thumb/grab_04.png, 첫 판에 쓴 프레임) */
 export const CLOSED: ThumbLayout = { face: { x: 1120, y: 560 }, view: 500 };
 
