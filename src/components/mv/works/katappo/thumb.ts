@@ -1,148 +1,163 @@
-// 片っぽ MV 썸네일 — MV 첫 장면의 서리 낀 유리창에 입김으로 닦아 낸 동그란 자리, 그 너머로 원본 방송의 아야.
-// 2026.08.13 방송은 아바타를 얼굴이 화면을 채울 만큼 확대해서 배경을 지워 세우는 방식(odo·사무라이 하트)이 안 된다
-// (배경 지우기가 얼굴과 배경을 못 가른다). 대신 원본 프레임을 그대로 받아 둥근 창에 담는다 — MV가 해바라기 가운데에
-// 원본 화면을 담는 것과 같은 말투. 프레임은 scripts/mv/thumb.mjs --portrait <grab png>로 넘긴다.
+// 片っぽ MV 썸네일 — "너는 태양의 꽃": MV 30번 장면처럼 큰 해바라기 가운데에 원본 방송의 아야.
+// (2026-12-15 개편 — 처음 판은 0번 장면의 서리 유리창이라 회청색 한 톤으로 칙칙했고, 작게 보면 회색 화면이었다.
+//  MV에서 금색을 아끼는 규칙은 영상 안의 흐름 얘기라 썸네일에는 가장 화려한 절정(해바라기 밭의 금빛)을 쓴다.)
+// 2026.08.13 방송은 아바타를 얼굴이 화면을 채울 만큼 확대해서 배경 지우기가 얼굴과 배경을 못 가른다 —
+// 원본 프레임을 그대로 받아 꽃 가운데 원에 담는다. 왼쪽 채팅창(x ≤ 610) 테두리가 원 안에 들어오지 않게 얼굴 위치를 고른다.
+// 프레임은 scripts/mv/thumb.mjs --portrait <grab png>로 넘긴다.
 import { TAU, hash, setFont } from '../../engine';
 import { washBackdrop } from '../../paint';
 import { drawChannelTag } from '../../thumb-portrait';
-import { drawFrost, frostSegments, stampFlower } from './flora';
+import { girl } from './figure';
+import { snowflake, stampFlower, sunflower } from './flora';
 import { type Ctx, H, W } from './kit';
 import type { SceneFonts } from './scene';
 
 export interface ThumbLayout {
-  /** 원본 프레임(1920×1080)에서 얼굴 가운데(눈과 입 사이) */
+  /** 원본 프레임(1920×1080)에서 꽃 가운데에 올 점(얼굴 가운데) */
   face: { x: number; y: number };
-  /** 원본 프레임 배율 */
-  scale: number;
-  /** 닦아 낸 창(화면 좌표) */
-  win: { x: number; y: number; r: number };
+  /** 원 안에 보일 원본 프레임 반지름(px) — 작을수록 얼굴이 크다 */
+  view: number;
 }
 
-/** 2026.08.13 클립 188초(눈 감고 부르는 장면, grab_04) */
-// 방송 화면이 이미 얼굴을 크게 확대한 것이라 원본 세로 거의 전부(머리~턱)를 창 지름에 담는다 — 위아래 잘린 선이 창 안에 안 보이게
-const DEFAULT: ThumbLayout = { face: { x: 1120, y: 540 }, scale: 0.56, win: { x: 850, y: 372, r: 292 } };
+/** 클립 3.4초(노래 직전, 눈 뜨고 웃는 얼굴 — work/katappo-0813/thumb/open/t3_06.png). 왼쪽 눈 바깥이 채팅창 테두리(x≈605)에 닿기 직전까지 */
+export const OPEN: ThumbLayout = { face: { x: 1062, y: 585 }, view: 452 };
+/** 클립 188초(눈 감고 부르는 얼굴 — thumb/grab_04.png, 첫 판에 쓴 프레임) */
+export const CLOSED: ThumbLayout = { face: { x: 1120, y: 560 }, view: 500 };
 
-function layer(w: number, h: number) {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  return [cv, cv.getContext('2d')!] as const;
-}
+const FLOWER = { x: 952, y: 362, r: 560 };
+/** 얼굴 원 반지름 — 씨앗 판(0.36r ≈ 200)보다 크게 */
+const FACE_R = 262;
 
-export function drawThumb(c: Ctx, fonts: SceneFonts, frame: CanvasImageSource | null, lay: ThumbLayout = DEFAULT) {
-  const px = c.getTransform().a;
-  const LW = Math.ceil(W * px);
-  const LH = Math.ceil(H * px);
-  const { win } = lay;
-
-  // ── 유리 너머: MV 0번 장면의 새벽 유리창 ──
+export function drawThumb(c: Ctx, fonts: SceneFonts, frame: CanvasImageSource | null, lay: ThumbLayout = OPEN) {
+  // ── 하늘: MV 31·33번 장면의 크림 → 금빛 수채 ──
   c.drawImage(
-    washBackdrop('k-frost-out', W, H, '#cdd7e2', [
-      { color: '#9fb2c8', x: 300, y: 260, d: 700 },
-      { color: '#eef2f6', x: 980, y: 200, d: 620 },
-      { color: '#7f93ad', x: 640, y: 640, d: 900, aspect: 2.2 },
+    washBackdrop('k-thumb-sun', W, H, '#ffe9ad', [
+      { color: '#fff8e2', x: 260, y: 220, d: 760 },
+      { color: '#ffd36e', x: 980, y: 120, d: 700 },
+      { color: '#f4a83e', x: 640, y: 700, d: 900, aspect: 2.4 },
+      { color: '#ffe3a0', x: 120, y: 620, d: 520 },
     ]),
     0,
     0,
   );
-  const fog = c.createRadialGradient(W / 2, H / 2, 160, W / 2, H / 2, 760);
-  fog.addColorStop(0, 'rgba(240,245,250,0.15)');
-  fog.addColorStop(1, 'rgba(240,245,250,0.78)');
-  c.fillStyle = fog;
+  // 제목 뒤는 밝게(글자가 읽히게), 아래는 해 질 녘처럼 진하게
+  const sky = c.createRadialGradient(240, 300, 40, 240, 300, 520);
+  sky.addColorStop(0, 'rgba(255,253,240,0.85)');
+  sky.addColorStop(1, 'rgba(255,253,240,0)');
+  c.fillStyle = sky;
   c.fillRect(0, 0, W, H);
 
-  // ── 닦아 낸 창: 원본 방송 프레임, 가장자리는 김이 서려 번진다 ──
-  if (frame) {
-    const [cv, g] = layer(LW, LH);
-    const s = lay.scale * px;
-    g.drawImage(frame, win.x * px - lay.face.x * s, win.y * px - lay.face.y * s, 1920 * s, 1080 * s);
-    // 창 너머 햇빛 — 해바라기의 금빛이 얼굴에 살짝
-    g.globalCompositeOperation = 'soft-light';
-    const sun = g.createRadialGradient((win.x + 220) * px, (win.y - 230) * px, 0, (win.x + 220) * px, (win.y - 230) * px, 520 * px);
-    sun.addColorStop(0, 'rgba(255,214,120,0.6)');
-    sun.addColorStop(1, 'rgba(255,214,120,0)');
-    g.fillStyle = sun;
-    g.fillRect(0, 0, LW, LH);
-    g.globalCompositeOperation = 'destination-in';
-    const m = g.createRadialGradient(win.x * px, win.y * px, win.r * 0.9 * px, win.x * px, win.y * px, win.r * px);
-    m.addColorStop(0, 'rgba(0,0,0,1)');
-    m.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = m;
-    g.fillRect(0, 0, LW, LH);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(cv, 0, 0);
-    c.restore();
-  }
-  // 닦은 자리 가장자리의 김 — 하얀 고리
-  const ring = c.createRadialGradient(win.x, win.y, win.r * 0.93, win.x, win.y, win.r * 1.1);
-  ring.addColorStop(0, 'rgba(246,249,252,0)');
-  ring.addColorStop(0.55, 'rgba(246,249,252,0.55)');
-  ring.addColorStop(1, 'rgba(246,249,252,0)');
-  c.fillStyle = ring;
+  // ── 꽃 뒤의 햇빛 ──
+  const halo = c.createRadialGradient(FLOWER.x, FLOWER.y, 120, FLOWER.x, FLOWER.y, 720);
+  halo.addColorStop(0, 'rgba(255,250,225,0.9)');
+  halo.addColorStop(1, 'rgba(255,250,225,0)');
+  c.fillStyle = halo;
   c.fillRect(0, 0, W, H);
 
-  // ── 다 자란 서리 결정 — 닦아 낸 창 안은 비운다 ──
-  {
-    const [cv, g] = layer(LW, LH);
-    g.setTransform(px, 0, 0, px, 0, 0);
-    drawFrost(g, frostSegments(W, H, 7, 18), 1, 'rgba(255,255,255,0.92)');
-    g.globalCompositeOperation = 'destination-out';
-    const hole = g.createRadialGradient(win.x, win.y, win.r * 0.9, win.x, win.y, win.r * 1.06);
-    hole.addColorStop(0, 'rgba(0,0,0,1)');
-    hole.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = hole;
-    g.fillRect(0, 0, W, H);
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(cv, 0, 0);
-    c.restore();
+  // ── 밭: 왼쪽 아래에 작은 해바라기들, 그 사이 두 팔 벌린 아야 실루엣(MV 31번) ──
+  for (let i = 0; i < 6; i++) {
+    const x = 20 + i * 78 + hash(i + 71) * 24;
+    stampFlower(c, x, 690 + hash(i + 5) * 26, 46 + hash(i + 9) * 18, { seed: i + 60, sat: 1, rot: (hash(i + 2) - 0.5) * 0.5, squash: 0.82 });
   }
-  // 창을 타고 흐르는 물방울 몇 줄기(닦은 자리 아래로)
-  c.save();
-  c.strokeStyle = 'rgba(255,255,255,0.55)';
-  c.lineCap = 'round';
+  girl(c, 92, 712, 150, { t: 1.2, color: '#3a2a24', arms: 'open', wind: 0.6, rim: 'rgba(255,246,220,0.95)', rimBlur: 14 });
   for (let i = 0; i < 4; i++) {
-    const a = 1.2 + i * 0.22 + hash(i + 3) * 0.1;
-    const x = win.x + Math.cos(a) * win.r * 0.98;
-    const y = win.y + Math.sin(a) * win.r * 0.98;
-    const len = 40 + hash(i + 11) * 70;
-    c.lineWidth = 2.2;
+    const x = 40 + i * 96 + hash(i + 31) * 30;
+    stampFlower(c, x, 738, 54 + hash(i + 13) * 14, { seed: i + 80, sat: 1, rot: (hash(i + 4) - 0.5) * 0.5, squash: 0.8 });
+  }
+
+  // ── 큰 해바라기, 가운데에 원본 방송의 아야 ──
+  // 꽃의 씨앗 판(반지름 0.36r)보다 얼굴 원을 크게 덮는다 — 작게 줄여 봐도 얼굴이 먼저 읽히게(꽃잎은 그 바깥 띠만 보인다)
+  sunflower(c, FLOWER.x, FLOWER.y, FLOWER.r, { sat: 1, seed: 9, t: 0.6, rot: 0.08 });
+  const R = FACE_R;
+  c.save();
+  c.translate(FLOWER.x, FLOWER.y);
+  // 씨앗 판 테두리 — 갈색 띠에 황금각 점
+  c.fillStyle = '#5a3818';
+  c.beginPath();
+  c.arc(0, 0, R + 16, 0, TAU);
+  c.fill();
+  c.fillStyle = '#2e1b0c';
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < 150; i++) {
+    const a = i * golden;
+    const d = R + 3 + (i % 3) * 4.5;
     c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x + (hash(i) - 0.5) * 6, y + len);
-    c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.7)';
-    c.beginPath();
-    c.arc(x + (hash(i) - 0.5) * 6, y + len + 3, 4, 0, TAU);
+    c.arc(Math.cos(a) * d, Math.sin(a) * d, 2.1, 0, TAU);
     c.fill();
   }
+  c.beginPath();
+  c.arc(0, 0, R, 0, TAU);
+  c.clip();
+  if (frame) {
+    const s = R / lay.view;
+    c.drawImage(frame, -lay.face.x * s, -lay.face.y * s, 1920 * s, 1080 * s);
+    // 햇빛이 얼굴에 살짝 — 금빛 쪽으로 색을 묶는다
+    c.globalCompositeOperation = 'soft-light';
+    const sun = c.createRadialGradient(R * 0.5, -R * 0.7, 0, R * 0.5, -R * 0.7, R * 1.8);
+    sun.addColorStop(0, 'rgba(255,214,120,0.55)');
+    sun.addColorStop(1, 'rgba(255,214,120,0)');
+    c.fillStyle = sun;
+    c.fillRect(-R, -R, R * 2, R * 2);
+    c.globalCompositeOperation = 'source-over';
+  } else {
+    c.fillStyle = '#c4b0e6';
+    c.fillRect(-R, -R, R * 2, R * 2);
+  }
+  // 원 가장자리 안쪽 그림자 — 얼굴을 감싼다
+  const rim = c.createRadialGradient(0, 0, R * 0.88, 0, 0, R);
+  rim.addColorStop(0, 'rgba(90,50,20,0)');
+  rim.addColorStop(1, 'rgba(90,50,20,0.3)');
+  c.fillStyle = rim;
+  c.fillRect(-R, -R, R * 2, R * 2);
   c.restore();
 
-  // 창가의 해바라기 한 송이 — 금색은 여기와 햇빛에만(MV 색 규칙: 금색은 아껴 쓴다)
-  stampFlower(c, 170, 610, 120, { seed: 2, sat: 0.85, rot: -0.25 });
+  // ── 겨울의 나: 하늘에서 눈송이 몇 개만(콘셉트의 반쪽) ──
+  c.save();
+  c.strokeStyle = 'rgba(255,255,255,0.95)';
+  c.lineCap = 'round';
+  c.shadowColor = 'rgba(150,170,200,0.6)';
+  c.shadowBlur = 4;
+  const flakes: [number, number, number][] = [
+    [70, 70, 11], [205, 40, 8], [330, 95, 13], [455, 52, 9], [560, 120, 7], [40, 205, 8],
+    [500, 230, 10], [150, 520, 7], [395, 560, 9], [600, 610, 8], [610, 30, 10],
+  ];
+  flakes.forEach(([x, y, r], i) => {
+    c.lineWidth = r > 9 ? 2.2 : 1.7;
+    snowflake(c, x, y, r, hash(i + 90) * TAU);
+  });
+  c.restore();
 
-  // 가장자리 살짝 어둡게
-  const v = c.createRadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 860);
-  v.addColorStop(0, 'rgba(30,40,60,0)');
-  v.addColorStop(1, 'rgba(30,40,60,0.35)');
+  // 가장자리 살짝 진하게(금빛 쪽으로)
+  const v = c.createRadialGradient(W / 2, H / 2, 420, W / 2, H / 2, 900);
+  v.addColorStop(0, 'rgba(160,80,10,0)');
+  v.addColorStop(1, 'rgba(160,80,10,0.28)');
   c.fillStyle = v;
   c.fillRect(0, 0, W, H);
 
-  // ── 제목 ──
-  const tx = 300;
+  // ── 제목: 굵게(획을 같은 색 선으로 덧그어), 흰 테두리로 금색 위에서도 또렷하게 ──
+  const tx = 238;
   c.save();
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  c.shadowColor = 'rgba(255,255,255,0.95)';
-  c.shadowBlur = 26 * px;
-  c.fillStyle = '#2f3b52';
-  setFont(c, 168, fonts.ja, 600);
-  c.fillText('片っぽ', tx, 330);
-  c.shadowBlur = 14 * px;
-  c.fillStyle = 'rgba(47,59,82,0.85)';
-  setFont(c, 40, fonts.ja, 600);
-  c.fillText('eill', tx, 400);
+  c.lineJoin = 'round';
+  setFont(c, 136, fonts.ja, 600);
+  c.shadowColor = 'rgba(120,60,0,0.35)';
+  c.shadowBlur = 18;
+  c.strokeStyle = '#fffaf0';
+  c.lineWidth = 22;
+  c.strokeText('片っぽ', tx, 292);
+  c.shadowBlur = 0;
+  c.fillStyle = '#3b2412';
+  c.strokeStyle = '#3b2412';
+  c.lineWidth = 5;
+  c.strokeText('片っぽ', tx, 292);
+  c.fillText('片っぽ', tx, 292);
+  setFont(c, 44, fonts.ja, 600);
+  c.strokeStyle = '#fffaf0';
+  c.lineWidth = 10;
+  c.strokeText('eill', tx, 368);
+  c.fillStyle = '#5a3518';
+  c.fillText('eill', tx, 368);
   c.restore();
-  drawChannelTag(c, fonts.display, tx, 432, 'center');
+  drawChannelTag(c, fonts.display, tx, 398, 'center');
 }
