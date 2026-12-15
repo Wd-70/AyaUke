@@ -105,7 +105,8 @@ class Studio:
         v = np.eye(4)
         v[:3, :3] = np.array([r, up, -f])
         v[:3, 3] = -v[:3, :3] @ eye
-        p = np.array([[lens * 9 / 16, 0, 0, 0], [0, lens, 0, 0], [0, 0, -1.001, -0.10], [0, 0, -1, 0]])
+        # 세로 FOV 기준 — 16:9 본편은 h/w = 9/16 그대로, 쇼츠(9:16)는 같은 세로 화각에 좌우만 좁아진다
+        p = np.array([[lens * self.h / self.w, 0, 0, 0], [0, lens, 0, 0], [0, 0, -1.001, -0.10], [0, 0, -1, 0]])
         vp = (p @ v).T.astype("f4").tobytes()
         self.fb.use()
         self.fb.clear(0, 0, 0, 0)
@@ -117,7 +118,9 @@ class Studio:
                 "fwd": tuple(f),
                 "upV": tuple(up),
                 "rightV": tuple(r),
-                "width": self.w,
+                # 16:9에서는 원래 값 그대로(3.55556, w) — 다른 비율은 세로 화각 기준으로 맞춘다
+                "span": 3.55556 * (self.w * 9) / (self.h * 16),
+                "width": self.h * 16 / 9,
                 "beat": beat,
                 "light": lightness,
                 "warmth": warmth,

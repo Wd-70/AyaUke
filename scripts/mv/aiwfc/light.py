@@ -148,9 +148,9 @@ sky = (
 in vec2 uv;
 out vec4 outColor;
 uniform vec3 fwd,rightV,upV;
-uniform float lens;
+uniform float lens, span;
 void main(){
- vec3 r=normalize(fwd*lens+rightV*(uv.x-.5)*3.55556+upV*(uv.y-.5)*2.);
+ vec3 r=normalize(fwd*lens+rightV*(uv.x-.5)*span+upV*(uv.y-.5)*2.);
  vec3 az=vec3(atan(r.x,-r.z),asin(r.y),0);
  vec3 bg=mix(vec3(.033,.061,.19),vec3(.21,.042,.22),warmth);
  float horizon=exp(-abs(r.y-.035)*4.1);
