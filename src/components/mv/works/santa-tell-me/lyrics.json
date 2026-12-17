@@ -1,195 +1,195 @@
 {
   "lines": [
-    { "end": 17.22, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
-      {"t": 12.88, "text": "Santa, "},
-      {"t": 13.68, "text": "tell "},
-      {"t": 14.08, "text": "me "},
-      {"t": 14.64, "text": "if "},
-      {"t": 15.04, "text": "you're "},
-      {"t": 15.28, "text": "really "},
-      {"t": 16.24, "text": "there"}
+    { "end": 16.87, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
+      {"t":12.93,"text":"Santa, "},
+      {"t":13.63,"text":"tell "},
+      {"t":13.88,"text":"me "},
+      {"t":14.54,"text":"if "},
+      {"t":14.89,"text":"you're "},
+      {"t":15.18,"text":"really "},
+      {"t":15.84,"text":"there"}
     ] },
-    { "end": 23.04, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 17.22, "text": "Don't make me fall in love again　"},
-      {"t": 21.3, "text": "if he won't be here next year"}
+    { "end": 22.84, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":17.02,"text":"Don't make me fall in love again　"},
+      {"t":19.6,"text":"if he won't be here next year"}
     ] },
-    { "end": 27.14, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
-      {"t": 23.04, "text": "Santa, "},
-      {"t": 23.68, "text": "tell "},
-      {"t": 24.08, "text": "me "},
-      {"t": 24.64, "text": "if "},
-      {"t": 24.96, "text": "he "},
-      {"t": 25.28, "text": "really "},
-      {"t": 25.92, "text": "cares"}
+    { "end": 26.94, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
+      {"t":22.84,"text":"Santa, "},
+      {"t":23.48,"text":"tell "},
+      {"t":23.78,"text":"me "},
+      {"t":24.44,"text":"if "},
+      {"t":24.76,"text":"he "},
+      {"t":25.08,"text":"really "},
+      {"t":25.72,"text":"cares"}
     ] },
-    { "end": 32.6, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 27.14, "text": "'Cause I can't give it all away　"},
-      {"t": 31.46, "text": "if he won't be here next year"}
+    { "end": 32.75, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":26.94,"text":"'Cause I can't give it all away　"},
+      {"t":29.51,"text":"if he won't be here next year"}
     ] },
-    { "end": 38.39, "ko": "온통 크리스마스인데 난 애써 태연한 척해요", "chunks": [
-      {"t": 32.6, "text": "Feeling Christmas all around　"},
-      {"t": 35.96, "text": "and I'm trying to play it cool"}
+    { "end": 38.19, "ko": "온통 크리스마스인데 난 애써 태연한 척해요", "chunks": [
+      {"t":33,"text":"Feeling Christmas all around　"},
+      {"t":35.71,"text":"and I'm trying to play it cool"}
     ] },
-    { "end": 43.4, "ko": "하지만 집중이 안 돼요, 그가 방을 가로질러 걸어가는 게 보이면", "chunks": [
-      {"t": 38.39, "text": "But it's hard to focus　"},
-      {"t": 39.27, "text": "when I see him　"},
-      {"t": 41.03, "text": "walking 'cross the room"}
+    { "end": 43.2, "ko": "하지만 집중이 안 돼요, 그가 방을 가로질러 걸어가는 게 보이면", "chunks": [
+      {"t":38.19,"text":"But it's hard to focus　"},
+      {"t":39.77,"text":"when I see him　"},
+      {"t":40.83,"text":"walking 'cross the room"}
     ] },
-    { "end": 48.44, "ko": "「Let It Snow」가 크게 울려도 그런 기분엔 젖지 않을래요", "chunks": [
-      {"t": 43.4, "text": "Let it snow is blasting now　"},
-      {"t": 45.88, "text": "but I won't get in the mood"}
+    { "end": 48.24, "ko": "「Let It Snow」가 크게 울려도 그런 기분엔 젖지 않을래요", "chunks": [
+      {"t":43.2,"text":"Let it snow is blasting now　"},
+      {"t":45.68,"text":"but I won't get in the mood"}
     ] },
-    { "end": 56.84, "ko": "겨우살이 아래는 다 피해 다녀요, 그의 마음이 진짜 사랑이란 걸 알 때까지", "chunks": [
-      {"t": 48.44, "text": "I'm avoiding every mistletoe　"},
-      {"t": 51.0, "text": "until I know it's true love　"},
-      {"t": 54.04, "text": "that he thinks of"}
+    { "end": 56.34, "ko": "겨우살이 아래는 다 피해 다녀요, 그의 마음이 진짜 사랑이란 걸 알 때까지", "chunks": [
+      {"t":48.24,"text":"I'm avoiding every mistletoe　"},
+      {"t":50.65,"text":"until I know it's true love　"},
+      {"t":53.84,"text":"that he thinks of"}
     ] },
-    { "end": 60.88, "ko": "그래야 다음 크리스마스엔 나 혼자가 아닐 테니까", "chunks": [
-      {"t": 56.84, "text": "So next Christmas　"},
-      {"t": 57.88, "text": "I'm not all alone, boy"}
+    { "end": 61.98, "ko": "그래야 다음 크리스마스엔 나 혼자가 아닐 테니까", "chunks": [
+      {"t":56.39,"text":"So next Christmas　"},
+      {"t":58.88,"text":"I'm not all alone, boy"}
     ] },
-    { "end": 67.18, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
-      {"t": 62.92, "text": "Santa, "},
-      {"t": 63.64, "text": "tell "},
-      {"t": 64.04, "text": "me "},
-      {"t": 64.68, "text": "if "},
-      {"t": 65.0, "text": "you're "},
-      {"t": 65.32, "text": "really "},
-      {"t": 65.88, "text": "there"}
+    { "end": 66.98, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
+      {"t":62.72,"text":"Santa, "},
+      {"t":63.44,"text":"tell "},
+      {"t":63.84,"text":"me "},
+      {"t":64.48,"text":"if "},
+      {"t":64.8,"text":"you're "},
+      {"t":65.12,"text":"really "},
+      {"t":65.68,"text":"there"}
     ] },
-    { "end": 73.0, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 67.18, "text": "Don't make me fall in love again　"},
-      {"t": 70.7, "text": "if he won't be here next year"}
+    { "end": 72.8, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":66.98,"text":"Don't make me fall in love again　"},
+      {"t":69.45,"text":"if he won't be here next year"}
     ] },
-    { "end": 76.86, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
-      {"t": 73.0, "text": "Santa, "},
-      {"t": 73.64, "text": "tell "},
-      {"t": 74.04, "text": "me "},
-      {"t": 74.68, "text": "if "},
-      {"t": 75.0, "text": "he "},
-      {"t": 75.24, "text": "really "},
-      {"t": 75.88, "text": "cares"}
+    { "end": 76.66, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
+      {"t":72.8,"text":"Santa, "},
+      {"t":73.44,"text":"tell "},
+      {"t":73.84,"text":"me "},
+      {"t":74.48,"text":"if "},
+      {"t":74.8,"text":"he "},
+      {"t":75.04,"text":"really "},
+      {"t":75.68,"text":"cares"}
     ] },
-    { "end": 82.6, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 76.86, "text": "'Cause I can't give it all away　"},
-      {"t": 81.5, "text": "if he won't be here next year"}
+    { "end": 82.95, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":76.76,"text":"'Cause I can't give it all away　"},
+      {"t":79.5,"text":"if he won't be here next year"}
     ] },
-    { "end": 88.32, "ko": "이 길은 전에도 걸어 봤어요, 크리스마스 밤에 사랑에 빠졌죠", "chunks": [
-      {"t": 82.6, "text": "I've been down this road before　"},
-      {"t": 85.32, "text": "fell in love on Christmas night"}
+    { "end": 88.12, "ko": "이 길은 전에도 걸어 봤어요, 크리스마스 밤에 사랑에 빠졌죠", "chunks": [
+      {"t":83.35,"text":"I've been down this road before　"},
+      {"t":85.52,"text":"fell in love on Christmas night"}
     ] },
-    { "end": 93.48, "ko": "그런데 새해 아침 눈을 떴을 때 그는 내 곁에 없었어요", "chunks": [
-      {"t": 88.44, "text": "But on New Year's Day I woke up　"},
-      {"t": 90.68, "text": "and he wasn't by my side"}
+    { "end": 93.28, "ko": "그런데 새해 아침 눈을 떴을 때 그는 내 곁에 없었어요", "chunks": [
+      {"t":88.24,"text":"But on New Year's Day I woke up　"},
+      {"t":90.28,"text":"and he wasn't by my side"}
     ] },
-    { "end": 98.41, "ko": "이젠 안아 줄 누군가가 필요해요, 추위 속 나의 불이 되어 줄", "chunks": [
-      {"t": 93.48, "text": "Now I need someone to hold　"},
-      {"t": 95.88, "text": "be my fire in the cold"}
+    { "end": 98.21, "ko": "이젠 안아 줄 누군가가 필요해요, 추위 속 나의 불이 되어 줄", "chunks": [
+      {"t":93.28,"text":"Now I need someone to hold　"},
+      {"t":95.68,"text":"be my fire in the cold"}
     ] },
-    { "end": 106.28, "ko": "그런데 모르겠어요, 그냥 스쳐 가는 마음인지 그가 진짜 사랑을 생각하는 건지", "chunks": [
-      {"t": 98.41, "text": "But it's hard to tell if this is just a fling　"},
-      {"t": 100.01, "text": "or if it's true love　"},
-      {"t": 104.01, "text": "that he thinks of"}
+    { "end": 106.08, "ko": "그런데 모르겠어요, 그냥 스쳐 가는 마음인지 그가 진짜 사랑을 생각하는 건지", "chunks": [
+      {"t":98.21,"text":"But it's hard to tell if this is just a fling　"},
+      {"t":100.56,"text":"or if it's true love　"},
+      {"t":103.81,"text":"that he thinks of"}
     ] },
-    { "end": 110.96, "ko": "그래야 다음 크리스마스엔 나 혼자가 아닐 테니까", "chunks": [
-      {"t": 106.28, "text": "So next Christmas　"},
-      {"t": 107.96, "text": "I'm not all alone, boy"}
+    { "end": 112.41, "ko": "그래야 다음 크리스마스엔 나 혼자가 아닐 테니까", "chunks": [
+      {"t":106.23,"text":"So next Christmas　"},
+      {"t":108.66,"text":"I'm not all alone, boy"}
     ] },
-    { "end": 117.18, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
-      {"t": 112.92, "text": "Santa, "},
-      {"t": 113.64, "text": "tell "},
-      {"t": 114.04, "text": "me "},
-      {"t": 114.68, "text": "if "},
-      {"t": 115.0, "text": "you're "},
-      {"t": 115.32, "text": "really "},
-      {"t": 115.88, "text": "there"}
+    { "end": 116.98, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
+      {"t":112.72,"text":"Santa, "},
+      {"t":113.44,"text":"tell "},
+      {"t":113.79,"text":"me "},
+      {"t":114.48,"text":"if "},
+      {"t":114.8,"text":"you're "},
+      {"t":115.12,"text":"really "},
+      {"t":115.68,"text":"there"}
     ] },
-    { "end": 123.0, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 117.18, "text": "Don't make me fall in love again　"},
-      {"t": 120.7, "text": "if he won't be here next year"}
+    { "end": 122.8, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":116.98,"text":"Don't make me fall in love again　"},
+      {"t":119.45,"text":"if he won't be here next year"}
     ] },
-    { "end": 126.86, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
-      {"t": 123.0, "text": "Santa, "},
-      {"t": 123.64, "text": "tell "},
-      {"t": 124.04, "text": "me "},
-      {"t": 124.68, "text": "if "},
-      {"t": 125.0, "text": "he "},
-      {"t": 125.24, "text": "really "},
-      {"t": 125.88, "text": "cares"}
+    { "end": 126.66, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
+      {"t":122.8,"text":"Santa, "},
+      {"t":123.44,"text":"tell "},
+      {"t":123.74,"text":"me "},
+      {"t":124.48,"text":"if "},
+      {"t":124.8,"text":"he "},
+      {"t":125.04,"text":"really "},
+      {"t":125.68,"text":"cares"}
     ] },
-    { "end": 132.9, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 126.86, "text": "'Cause I can't give it all away　"},
-      {"t": 131.5, "text": "if he won't be here next year"}
+    { "end": 133.3, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":126.86,"text":"'Cause I can't give it all away　"},
+      {"t":129.45,"text":"if he won't be here next year"}
     ] },
-    { "end": 139.38, "ko": "그가 내 곁에 있었으면 해요", "chunks": [
-      {"t": 132.9, "text": "Oh, I wanna have him beside me　"},
-      {"t": 136.5, "text": "like oh-oh-oh"}
+    { "end": 139.18, "ko": "그가 내 곁에 있었으면 해요", "chunks": [
+      {"t":134,"text":"Oh, I wanna have him beside me　"},
+      {"t":136.3,"text":"like oh-oh-oh"}
     ] },
-    { "end": 144.26, "ko": "25일, 벽난로 옆에서", "chunks": [
-      {"t": 139.38, "text": "On the 25th by the fireplace　"},
-      {"t": 141.94, "text": "oh-oh-oh"}
+    { "end": 144.06, "ko": "25일, 벽난로 옆에서", "chunks": [
+      {"t":139.18,"text":"On the 25th by the fireplace　"},
+      {"t":141.74,"text":"oh-oh-oh"}
     ] },
-    { "end": 149.56, "ko": "하지만 또 마음이 부서지긴 싫어요, 올해는 현명해야 해요", "chunks": [
-      {"t": 144.26, "text": "But I don't want a new broken heart　"},
-      {"t": 147.46, "text": "this year I've got to be smart"}
+    { "end": 151.26, "ko": "하지만 또 마음이 부서지긴 싫어요, 올해는 현명해야 해요", "chunks": [
+      {"t":144.06,"text":"But I don't want a new broken heart　"},
+      {"t":147.26,"text":"this year I've got to be smart"}
     ] },
-    { "end": 160.8, "ko": "산타, 말해 줘요", "chunks": [
-      {"t": 149.56, "text": "Oh, baby　"},
-      {"t": 152.8, "text": "Santa, tell me　"},
-      {"t": 155.3, "text": "Santa, tell me　"},
-      {"t": 157.8, "text": "Santa, tell me"}
+    { "end": 161, "ko": "산타, 말해 줘요", "chunks": [
+      {"t":151.76,"text":"Oh, baby　"},
+      {"t":154.25,"text":"Santa, tell me　"},
+      {"t":156.15,"text":"Santa, tell me　"},
+      {"t":157.6,"text":"Santa, tell me"}
     ] },
-    { "end": 167.22, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
-      {"t": 162.96, "text": "Santa, "},
-      {"t": 163.68, "text": "tell "},
-      {"t": 164.08, "text": "me "},
-      {"t": 164.16, "text": "if "},
-      {"t": 165.04, "text": "you're "},
-      {"t": 165.28, "text": "really "},
-      {"t": 165.92, "text": "there"}
+    { "end": 167.02, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
+      {"t":162.76,"text":"Santa, "},
+      {"t":163.48,"text":"tell "},
+      {"t":163.73,"text":"me "},
+      {"t":164.26,"text":"if "},
+      {"t":164.74,"text":"you're "},
+      {"t":165.08,"text":"really "},
+      {"t":165.72,"text":"there"}
     ] },
-    { "end": 173.62, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 167.22, "text": "Don't make me fall in love again　"},
-      {"t": 170.74, "text": "if he won't be here next year"}
+    { "end": 172.62, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":167.02,"text":"Don't make me fall in love again　"},
+      {"t":169.49,"text":"if he won't be here next year"}
     ] },
-    { "end": 177.22, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
-      {"t": 173.62, "text": "Santa, "},
-      {"t": 173.68, "text": "tell "},
-      {"t": 174.08, "text": "me "},
-      {"t": 174.64, "text": "if "},
-      {"t": 174.96, "text": "he "},
-      {"t": 175.28, "text": "really "},
-      {"t": 175.84, "text": "cares"}
+    { "end": 177.02, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
+      {"t":172.87,"text":"Santa, "},
+      {"t":173.48,"text":"tell "},
+      {"t":173.83,"text":"me "},
+      {"t":174.44,"text":"if "},
+      {"t":174.76,"text":"he "},
+      {"t":175.08,"text":"really "},
+      {"t":175.64,"text":"cares"}
     ] },
-    { "end": 183.38, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 177.22, "text": "'Cause I can't give it all away　"},
-      {"t": 182.9, "text": "if he won't be here next year"}
+    { "end": 182.83, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":176.97,"text":"'Cause I can't give it all away　"},
+      {"t":179.45,"text":"if he won't be here next year"}
     ] },
-    { "end": 187.22, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
-      {"t": 183.38, "text": "Santa, "},
-      {"t": 183.62, "text": "tell "},
-      {"t": 184.1, "text": "me "},
-      {"t": 184.66, "text": "if "},
-      {"t": 184.98, "text": "you're "},
-      {"t": 185.3, "text": "really "},
-      {"t": 185.78, "text": "there"}
+    { "end": 187.02, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
+      {"t":182.98,"text":"Santa, "},
+      {"t":183.57,"text":"tell "},
+      {"t":183.9,"text":"me "},
+      {"t":184.46,"text":"if "},
+      {"t":184.78,"text":"you're "},
+      {"t":185.1,"text":"really "},
+      {"t":185.73,"text":"there"}
     ] },
-    { "end": 193.26, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 187.22, "text": "Don't make me fall in love again　"},
-      {"t": 190.26, "text": "if he won't be here next year"}
+    { "end": 192.61, "ko": "다시 사랑에 빠지게 하지 마요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":187.02,"text":"Don't make me fall in love again　"},
+      {"t":189.51,"text":"if he won't be here next year"}
     ] },
-    { "end": 197.32, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
-      {"t": 193.34, "text": "Santa, "},
-      {"t": 193.66, "text": "tell "},
-      {"t": 194.06, "text": "me "},
-      {"t": 194.7, "text": "if "},
-      {"t": 195.02, "text": "he "},
-      {"t": 195.26, "text": "really "},
-      {"t": 195.9, "text": "cares"}
+    { "end": 196.72, "ko": "산타, 그가 정말 날 아끼는지 말해 줘요", "chunks": [
+      {"t":192.94,"text":"Santa, "},
+      {"t":193.46,"text":"tell "},
+      {"t":193.81,"text":"me "},
+      {"t":194.5,"text":"if "},
+      {"t":194.82,"text":"he "},
+      {"t":195.06,"text":"really "},
+      {"t":195.7,"text":"cares"}
     ] },
-    { "end": 204.1, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
-      {"t": 197.32, "text": "'Cause I can't give it all away　"},
-      {"t": 201.96, "text": "if he won't be here next year"}
+    { "end": 203.9, "ko": "내 전부를 줄 수는 없으니까요, 그가 내년에 여기 없을 거라면", "chunks": [
+      {"t":196.92,"text":"'Cause I can't give it all away　"},
+      {"t":199.41,"text":"if he won't be here next year"}
     ] }
   ]
 }
