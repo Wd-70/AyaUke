@@ -188,7 +188,7 @@ README 목록에서 고른 기법:
 | 13 | 56.8 ~ 62.52 | So next Christmas I'm not all alone, boy | 선이 아야 손목에 한 번 감긴다 | 손 클로즈업 | 판이 빨강으로 |
 | 14 | 62.52 ~ 67.2 | Santa, tell me if you're really there | 빨강 바탕 「SANTA / TELL / ME」 손뼉마다 한 단어 | 꽉 찬 글자, 가장자리 잘림 | |
 | 15 | 67.2 ~ 73 | Don't make me fall in love again… | 하트 모양 수화기 그림 두 개가 서로 비켜 감 | 좌우 대칭 | |
-| 16 | 73 ~ 76.9 | Santa, tell me if he really cares | 아야 전신 — 수화기 들고 한 바퀴(3D 투영 춤 일부) | 살짝 비스듬(face 0.25) | |
+| 16 | 73 ~ 76.9 | Santa, tell me if he really cares | 아야 전신 — 수화기를 귀에 대고 **왼손으로 후렴 훅 손짓**(낱말마다, `dance.ts`) | 살짝 비스듬(face 0.25) · 다리는 곧게 | |
 | 17 | 76.9 ~ 82.52 | 'Cause I can't give it all away… | 선물 상자 리본이 풀려 전화선이 된다 | 위에서 | 회청으로 바랜다 |
 | 18 | 82.52 ~ 88.4 | I've been down this road before… | 눈 덮인 길에 발자국 두 줄 → 한 줄 | 위에서 내려다봄, 선만 | |
 | 19 | 88.4 ~ 93.5 | New Year's Day I woke up… he wasn't by my side | 새해 아침 창빛, 빈 베개 하나와 끊어진 전화선 | 고정에 가까운 느린 이동 | |
@@ -197,7 +197,7 @@ README 목록에서 고른 기법:
 | 22 | 104 ~ 108.5 | that he thinks of / So next Christmas | 아야 옆모습 실루엣, 창밖 새벽 | 역광 실루엣 | |
 | 23 | 108.5 ~ 112.52 | I'm not all alone, boy (D5) | **원본 ②** 회청 화면을 가르는 세로 띠로 진짜 아야 | 띠가 벌어짐 | 띠가 3분할이 됨 |
 | 24 | 112.52 ~ 122.5 | Santa, tell me… / Don't make me… | 민트 3분할 — 칸마다 아야가 수화기를 다른 각도로, 선이 칸을 잇는다 | 분할 화면 | |
-| 25 | 122.5 ~ 132.52 | Santa, tell me if he really cares / 'Cause… | 3칸이 하나로 합쳐지며 아야 전신 춤 | 와이드 | 선이 굴뚝 연기가 됨 |
+| 25 | 122.5 ~ 132.52 | Santa, tell me if he really cares / 'Cause… | 3칸이 하나로 합쳐지며 아야 전신 춤 — 후렴 훅 손짓(부드럽게) → 머리 위 원 → 옆 8자, 손 자취가 리본(몸 뒤로 흐름) | 와이드 | 선이 굴뚝 연기가 됨 |
 | 26 | 132.52 ~ 137.5 | Oh, I wanna have him beside me | 짙은 밤, 벽난로 앞 빈 의자 두 개 | 낮은 각도 | |
 | 27 | 137.5 ~ 144.3 | On the 25th by the fireplace | 벽난로 불꽃 윤곽을 전화선이 그린다(주황 작게) | 선 그리기 | |
 | 28 | 144.3 ~ 149.1 | But I don't want a new broken heart / I've got to be smart | 아야가 의자에서 일어나 고개를 젓는다 | 미디엄 | 불이 훅 꺼짐 |
@@ -206,7 +206,7 @@ README 목록에서 고른 기법:
 | 31 | 156.15 ~ 162.76 | If he won't be, if he won't be here | 민트 「IF HE / WON'T BE,」 → 크림 「IF HE / WON'T BE / HERE」 → 체리 긴 「HERE」 옆에 아무도 받지 않는 수화기가 매달려 흔들림 | 판은 한 마디에 한 번, 낱말은 부르는 순간에 | |
 | 32 | 162.52 ~ 167.5 | Santa, tell me if you're really there | 전구 줄이 걸린 거리를 아야가 걷는다(옆모습) | 트래킹 | |
 | 33 | 167.5 ~ 172.52 | Don't make me fall in love again… | 지붕 위에서 거리 전체를 내려다봄, 눈 | 하이 앵글 | |
-| 34 | 172.52 ~ 177.5 | Santa, tell me if he really cares | 아야 춤(가장 큰 동작), 금박 한 점 | 정면 | |
+| 34 | 172.52 ~ 177.5 | Santa, tell me if he really cares | 아야 춤 — **후렴 훅을 두 팔로 가장 크게**(Santa에 V, cares에 활짝), 금박 한 점 | 정면 · 다리는 곧게 | |
 | 35 | 177.5 ~ 182.52 | 'Cause I can't give it all away… | 전구 줄이 하나씩 꺼지며 다시 전화선으로 | 와이드 → 클로즈업 | 크림 종이로 |
 | 36 | 182.52 ~ 187.5 | Santa, tell me if you're really there (손뼉만) | 크림 종이에 손뼉마다 남색 망점 도장 | 여백 | |
 | 37 | 187.5 ~ 193 | Don't make me fall in love again… | 아야가 수화기를 귀에 대고 창가에 앉아 있다 | 미디엄 | |
@@ -236,5 +236,10 @@ README 목록에서 고른 기법:
   - 기획에서 바꾼 것: 11번 「위에서」 → 옆모습 걸음(따라오는 겨우살이가 머리 위에서 흔들림), 33번 지붕 무늬 → 멀리 좁아지는 길을 내려다봄, 39번 창은 통유리(창살이 얼굴을 가르지 않게), 35번 자막 색은 체리 판 기준
 - [x] 내 검수(1차): 장면 모음 전 구간, 성능(모든 컷 한 프레임 16.7ms 안), 끝에서 멈춤(17·21·31·36 고침, 38은 수화기를 내려놓은 뒤의 의도한 고요 — 선 흔들림·카메라는 계속), 원본 네 곳 실재생(4·23·30·39 얼굴이 모양 가운데)
 - [x] **편집기 탭**(2026-12-17 사용자, 박 보정 −0.1) — 155초 「다르게 부르는 것 같다」 → DB가 빠뜨린 줄로 확인, 26·27줄로 나누고 31번 컷을 부르는 낱말로 다시 그림(29는 반주가 끊기는 순간에 붙임)
-- [ ] 탭 뒤 장면 모음으로 박 맞춘 순간(14 SANTA/TELL/ME, 36 손뼉 도장) 다시 보기 · DB 가사 27줄 고치기(사용자 확인 뒤)
+- [x] DB 가사 27줄 고침(2026-12-17 사용자 확인, `fix-lyrics.mjs --apply`, 백업 `lyrics-backup8610d1f…-2026-12-17T13-23-47-312Z.txt`)
+- [x] 2차 피드백(2026-12-17): ① 31번 낱말을 27줄 덩어리 5개(If he / won't be, / if he / won't be / here)로 나눠 낱말마다 탭 가능하게
+  ② 다리로 박 타기 없앰 — 박마다 무릎을 굽혀 골반을 내리던 `groove`(개다리춤처럼 보임)를 고개만 기울이는 `nod`로(9·10·24·37)
+  ③ 踊 춤(DANCE) 재사용을 버리고 이 곡 춤을 새로 짬(`dance.ts`) — 후렴 「Santa, tell me if he really cares」 낱말마다 손짓 하나
+  (산타=하늘 가리키기 · tell=귀에 손 · me=가슴 · if=두 손 펴 묻기 · he=옆 가리키기 · really=두 손 가슴 · cares=스스로 안기), 16·25·34에서 변주, 발은 붙이고 다리는 곧게
+- [ ] 사용자 탭: 27줄 낱말 5개 · 탭 뒤 장면 모음으로 박 맞춘 순간(14 SANTA/TELL/ME, 36 손뼉 도장) 다시 보기
 - [ ] 사용자 검수 → 내보내기·마스터링·업로드

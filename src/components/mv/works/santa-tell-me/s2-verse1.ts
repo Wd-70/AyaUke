@@ -3,7 +3,7 @@
 // → 11 천장의 겨우살이가 따라오고 피해 다님 → 12 겨우살이 줄기가 전화선으로 → 13 선이 손목에 한 번 감기고 판이 빨강으로.
 import { TAU, clamp, hash, lerp } from '../../engine';
 import { drawPedestrian } from '../../people';
-import { P, type Pose, drawAya, drawHand, groove, jointAt, reachOut, toBody, walkAt, washPal } from './aya';
+import { P, type Pose, drawAya, drawHand, jointAt, nod, reachOut, toBody, walkAt, washPal } from './aya';
 import { type CordStyle, drawCord, drawWire, line, pointAt, sag, through } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, shake, span01, zoomAt } from './kit';
 import { bulb, mistletoe, radio, xmasTree } from './props';
@@ -180,7 +180,7 @@ export function scenesVerse1(K: Kit): Record<string, SceneFn> {
       // 「태연한 척」에서 슬쩍 옆을 본다
       const glance = span01(t, K.chunk(5, 1) - 0.2, K.chunk(5, 1) + 0.6);
       const pose: Pose = { ...COOL, face: lerp(0.18, 0.4, glance), head: lerp(-0.1, 0.06, glance) };
-      drawAya(c, 420, 690, 540, groove(pose, b, 0.45), t, { pal: AYA_V1, offset: 3 });
+      drawAya(c, 420, 690, 540, nod(pose, b, 0.45), t, { pal: AYA_V1, offset: 3 });
     });
     c.restore();
     confetti(c, t, b);
@@ -290,7 +290,7 @@ export function scenesVerse1(K: Kit): Record<string, SceneFn> {
     const sk = 1 - 0.55 * 0.1;
     pose = reachOut(pose, 'l', toBody(AX, AG, AH, [head[0] - 0.072 * sk * AH, head[1] + 0.03 * AH]));
     pose = reachOut(pose, 'r', toBody(AX, AG, AH, [head[0] + 0.072 * sk * AH, head[1] + 0.03 * AH]));
-    drawAya(c, AX, AG, AH, groove(pose, b, 0.6), t, { pal: AYA_V1, offset: 3 });
+    drawAya(c, AX, AG, AH, nod(pose, b, 0.6), t, { pal: AYA_V1, offset: 3 });
   };
 
   // ── 11 천장의 겨우살이가 따라오고, 아야가 피해 다닌다(옆모습 걸음) ─────

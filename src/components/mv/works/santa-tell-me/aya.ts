@@ -139,16 +139,13 @@ export function reach(pose: Pose, side: 'l' | 'r', target: Pt, elbow: 1 | -1 = 1
 /** 화면 좌표의 목표를 키 비율 좌표로(reach에 넘길 것) */
 export const toBody = (x: number, ground: number, h: number, p: Pt, flip = false): Pt => [((p[0] - x) / h) * (flip ? -1 : 1), (p[1] - ground) / h];
 
-/** 박을 타는 몸 — 무릎을 박마다 살짝(무게), 고개는 두 박에 한 번 */
-export function groove(base: Pose, nb: number, amount = 1): Pose {
-  const f = nb - Math.floor(nb);
-  const dip = 0.022 * amount * Math.exp(-f * 4.5) * Math.min(1, f / 0.08);
-  return {
-    ...base,
-    dip: (base.dip ?? 0) + dip,
-    head: base.head + 0.05 * amount * Math.sin(nb * Math.PI),
-    sway: (base.sway ?? 0) + 0.008 * amount * Math.sin(nb * Math.PI),
-  };
+/**
+ * 박을 타는 고개 — 박마다 고개를 좌우로 번갈아 살짝 기울인다(박에서 가장 기울고 사이에 가운데를 지난다).
+ * 다리·골반은 건드리지 않는다: 박마다 무릎을 굽혀 골반을 내리면 정면에서 무릎이 바깥으로 벌어져 개다리춤처럼 보였다(사용자 2026-12-17).
+ */
+export function nod(base: Pose, nb: number, amount = 1): Pose {
+  const s = Math.cos(nb * Math.PI);
+  return { ...base, head: base.head + 0.055 * amount * Math.sign(s) * Math.abs(s) ** 0.6 };
 }
 
 /** 고른 걸음(옆모습) — 박 위치 nb에서 두 박에 한 걸음씩 */

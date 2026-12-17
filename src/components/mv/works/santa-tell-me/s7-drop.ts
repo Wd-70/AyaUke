@@ -4,9 +4,9 @@
 // → 35 전구가 하나씩 꺼지며 줄이 다시 전화선으로 감기고, 판이 크림 종이로.
 import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
-import { DANCE, DANCE2, danceAt } from '../odo/pose';
 import { type Pose, drawAya, walkAt, washPal } from './aya';
 import { CORD, type CordStyle, drawCord, drawWire, heartPts, line, pointAt, sag } from './cord';
+import { DANCE_BASE, HOOK_BIG, hookAt } from './dance';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, snow, span01, zoomAt } from './kit';
 import { type PhoneLook, handset } from './phone';
 import { bulb, glow, house } from './props';
@@ -113,8 +113,9 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     confettiRain(c, t, K.bar(61), [CREAM, GOLD, MINT]);
   };
 
-  // ── 31 부르는 낱말이 그 순간에 찍힌다 — 판 색은 마디마다 한 번만 바뀐다 ─────────────
+  // ── 31 부르는 낱말이 그 순간에 찍힌다 — 판 색은 구절이 바뀔 때 한 번씩(한 마디에 한 번 넘지 않게) ─────────────
   // 민트 「IF HE / WON'T BE,」 → 크림 「IF HE / WON'T BE / HERE」 → 체리: 길게 끄는 「HERE」와 아무도 받지 않는 수화기.
+  // 낱말 하나가 가사 덩어리 하나(27줄 덩어리 0~4)라 편집기에서 낱말마다 탭해 맞춘다.
   // 공식 가사의 "(Santa, tell me)"는 괄호 속 코러스 — 이 클립 반주에도 아야 노래에도 없어서 화면에 쓰지 않는다.
   const PLATES = [MINT, CREAM, RED];
   const HANG: PhoneLook = { mode: 'print', body: CREAM, ink: COL.cherryDeep, light: '#ffffff' };
@@ -130,10 +131,13 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
   const s31: SceneFn = (c, f) => {
     const t = f.t;
     const b = nb(t);
-    // 컷이 시작된 마디가 민트, 다음 마디 크림, 그다음부터 체리(긴 'here'가 끝날 때까지 바꾸지 않는다)
-    const bar0 = Math.floor(nb(f.span.start) / 4);
-    const which = Math.min(2, Math.max(0, Math.floor(b / 4) - bar0));
-    const plateStart = which === 0 ? f.span.start : K.bar(bar0 + which);
+    // 낱말 시각 = 27줄 덩어리(If he · won't be, · if he · won't be · here)
+    const Wt = [0, 1, 2, 3, 4].map((i) => K.chunk(27, i));
+    // 판: 첫 구절은 민트, 둘째 구절 「if he」에서 크림, 긴 「here」가 이어지는 다음 마디 첫 박부터 체리(끝까지 바꾸지 않는다)
+    const plate1 = Wt[2];
+    const plate2 = K.bar(Math.floor(nb(Wt[4] + 0.6) / 4) + 1);
+    const which = t < plate1 ? 0 : t < plate2 ? 1 : 2;
+    const plateStart = which === 0 ? f.span.start : which === 1 ? plate1 : plate2;
     const age = t - plateStart;
     const pb = b - nb(plateStart);
     const bg = PLATES[which];
@@ -142,20 +146,17 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const shade = bg === RED ? COL.cherryDeep : bg === MINT ? COL.mintDeep : COL.creamDeep;
     paper(c, bg, INK, 0.07);
     edgeDots(c, `p${which}`, shade, 13, 0.45);
-    // 낱말 시각 = 덩어리 시각 + 실측 음절 간격(2026-12-17 보컬 음높이: 첫 구절 won't +0.89, 둘째 구절 won't +0.52 · here +0.98)
-    const A0 = K.chunk(27, 0);
-    const A1 = K.chunk(27, 1);
-    const HERE_AT = A1 + 0.98;
+    const HERE_AT = Wt[4];
     const words: Word[] =
       which === 0
         ? [
-            { text: 'IF HE', at: A0 + 0.12, x: 640, y: 245, size: 170, rot: -0.05 },
-            { text: "WON'T BE,", at: A0 + 0.89, x: 640, y: 445, size: 190, rot: -0.05 },
+            { text: 'IF HE', at: Wt[0], x: 640, y: 245, size: 170, rot: -0.05 },
+            { text: "WON'T BE,", at: Wt[1], x: 640, y: 445, size: 190, rot: -0.05 },
           ]
         : which === 1
           ? [
-              { text: 'IF HE', at: A1, x: 640, y: 140, size: 120, rot: 0.04 },
-              { text: "WON'T BE", at: A1 + 0.52, x: 640, y: 295, size: 150, rot: -0.03 },
+              { text: 'IF HE', at: Wt[2], x: 640, y: 140, size: 120, rot: 0.04 },
+              { text: "WON'T BE", at: Wt[3], x: 640, y: 295, size: 150, rot: -0.03 },
               { text: 'HERE', at: HERE_AT, x: 640, y: 500, size: 230, rot: 0.02, color: RED },
             ]
           : [{ text: 'HERE', at: plateStart, x: 500, y: 455, size: 280, rot: -0.06 }];
@@ -350,12 +351,18 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     snow(c, t, { n: 110, color: INK, speed: 34, size: 2.2, alpha: 0.55, seed: 87 });
   };
 
-  // ── 34 가장 큰 춤 — 정면, 금박 별 ─────────────────────────────
+  // ── 34 가장 큰 춤(후렴 훅을 두 팔로) — 정면, 금박 별 ─────────────────────────────
   const s34: SceneFn = (c, f) => {
     const t = f.t;
     paper(c, RED, COL.cherryDeep, 0.08);
     edgeDots(c, 'c1', COL.cherryDeep, 13, 0.5);
     const b = nb(t);
+    // 손짓 사이에 멈춰 보이지 않게 — 컷 내내 천천히 다가간다
+    const zz = 1 + 0.014 * f.age;
+    c.save();
+    c.translate(640, 400);
+    c.scale(zz, zz);
+    c.translate(-640, -400);
     // 위쪽 크림 전구 줄
     const G = line(sag([-40, 60], [W + 40, 60], 60, 50));
     drawWire(c, G, CREAM, 2.4);
@@ -372,11 +379,12 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.ellipse(640, 668, 380, 50, 0, 0, TAU);
     c.fill();
     c.restore();
-    const seq = Math.floor(b / 4) % 2 ? DANCE : DANCE2;
-    const base = danceAt(seq, b, 0.28);
-    const pose: Pose = { ...base, face: 0.25, air: (base.air ?? 0) + 0.035 * Math.max(0, Math.sin((b % 1) * Math.PI)) * (Math.floor(b) % 4 === 0 ? 1 : 0) };
+    // 가장 큰 후렴 훅 춤(dance.ts) — 「Santa」에 두 팔 V(금박 별 쪽 하늘), 「cares」에 두 팔 활짝. 뛰거나 무릎을 굽혀 튀기지 않는다
+    const words = [0, 1, 2, 3, 4, 5, 6].map((i) => K.chunk(30, i));
+    const pose: Pose = hookAt(HOOK_BIG, words, t, b, DANCE_BASE);
     drawAya(c, 640, 668, 560, pose, t, { pal: washPal(RED, 0.06, COL.cherryDeep), offset: 4 });
     goldStar(c, 950, 210, 52 + 6 * pulse(t, 5), 0.15 * Math.sin(t * 1.3), t);
+    c.restore();
     snow(c, t, { n: 80, color: CREAM, speed: 50, size: 2.6, seed: 89 });
   };
 

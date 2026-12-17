@@ -1,11 +1,12 @@
 // 후렴1(컷 14~17) — 체리 빨강 바탕 + 크림 글자. 큰 글자, 손뼉(2·4박)마다 판이 찍힌다(PLAN.md 색 규칙).
 // 14 「SANTA / TELL / ME」가 부르는 음절마다 화면을 꽉 채우고 → if you're really there 손글씨와 전화선 밑줄
-// 15 수화기 두 개가 서로를 향해 오다 비켜 간다(좌우 대칭) → 16 아야 전신, 수화기를 귀에 대고 박을 타며 반 바퀴
+// 15 수화기 두 개가 서로를 향해 오다 비켜 간다(좌우 대칭) → 16 아야 전신, 수화기를 귀에 대고 왼손으로 낱말마다 손짓(후렴 훅 춤)
 // 17 선물 상자 리본이 풀려 전화선이 되어 떠나고, 판이 새벽 회청으로 바랜다.
 import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
-import { P, type Pose, drawAya, groove, jointAt, reach, toBody, washPal } from './aya';
+import { type Pose, drawAya, jointAt, reach, toBody, washPal } from './aya';
 import { type CordStyle, drawCord, line, through } from './cord';
+import { DANCE_BASE, HOOK, hookAt } from './dance';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, easeOut, edgeDots, paper, printText, shake, snow, span01 } from './kit';
 import { type PhoneLook, handset, handsetPoints } from './phone';
 import { fingers } from './props';
@@ -175,11 +176,17 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     hello(xR - 40, yR + 150, f.span.start + 1.4, 'hello…?');
   };
 
-  // ── 16 아야 전신 — 수화기를 귀에 대고 박을 타며 반 바퀴 ───────────────
+  // ── 16 아야 전신 — 수화기를 귀에 대고 왼손으로 낱말마다 손짓(후렴 훅 춤) ───────────────
   const s16: SceneFn = (c, f) => {
     const t = f.t;
     plate(c, K, t);
     const b = nb(t);
+    // 손짓 사이에 멈춰 보이지 않게 — 컷 내내 천천히 다가간다
+    const zz = 1 + 0.014 * f.age;
+    c.save();
+    c.translate(640, 400);
+    c.scale(zz, zz);
+    c.translate(-640, -400);
     // 바닥의 크림 조명 타원
     c.save();
     c.fillStyle = CREAM;
@@ -204,21 +211,12 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     const AX = 640;
     const AG = 662;
     const AH = 540;
-    // 「if he really cares」에서 옆으로 반 바퀴 돌았다 돌아온다(살짝 뛰어오르며)
-    const turnA = K.chunk(12, 3);
-    const tk = span01(t, turnA, turnA + 1.1);
-    const face = 0.25 + 0.7 * Math.sin(tk * Math.PI);
-    const step = Math.floor(b) % 2 ? 1 : -1;
-    const base = P({
-      face,
-      air: 0.03 * Math.sin(tk * Math.PI),
-      head: -0.06,
-      la: [-1.25 - 0.15 * Math.sin(b * Math.PI), -1.7],
-      ll: [-0.1 - 0.06 * step, -0.06],
-      rl: [0.12 - 0.06 * step, 0.08],
-      bend: [0.18 + 0.12 * step, 0.18 - 0.12 * step],
-    });
-    let pose: Pose = groove(base, b, 1);
+    // 후렴 훅 춤(dance.ts) — 오른손은 수화기를 귀에 대고, 왼손으로만 낱말마다 손짓한다
+    // (산타: 왼손으로 하늘 · 말해: 반대쪽 귀까지 막고 듣기 · 줘: 가슴 · 만약: 손바닥 펴기 · 그가: 옆 가리키기 · 정말: 가슴 · 아낀다면: 오른 어깨 감싸기).
+    // 다리는 곧게 두고 몸통·고개로만 박을 탄다(무릎으로 튀기지 않는다)
+    const face = DANCE_BASE.face ?? 0.25;
+    const words = [0, 1, 2, 3, 4, 5, 6].map((i) => K.chunk(12, i));
+    let pose: Pose = hookAt(HOOK, words, t, b, DANCE_BASE, { hand: 'l', phone: true });
     // 오른손 수화기 — 귀에서 턱으로 거의 세로(3번 컷과 같은 자세)
     const head = jointAt(AX, AG, AH, pose, 'head');
     const sk = 1 - 0.55 * face;
@@ -237,6 +235,7 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     drawCord(c, CL, cordCream({ spin: -t }));
     handset(c, cx, cy, hs, rot, PRINT);
     fingers(c, hp.grip, rot, hs, AYA_C1.skin, DEEP, 1.6);
+    c.restore();
   };
 
   // ── 17 선물 상자 리본이 풀려 전화선이 되어 떠난다 → 판이 회청으로 바랜다 ────────
