@@ -77,7 +77,7 @@ export const SCENES: SceneDef[] = [
   { at: [27, 0], part: '마지막 후렴', what: '전구 줄이 걸린 거리를 아야가 걷는다', tech: '옆모습 트래킹', tone: 'mint' },
   { at: [28, 0], part: '마지막 후렴', what: '지붕 위에서 거리 전체를 내려다봄, 눈', tech: '하이 앵글', tone: 'cream' },
   { at: [29, 0], part: '마지막 후렴', what: '아야 춤(가장 큰 동작), 금박 한 점', tech: '정면', tone: 'cherry' },
-  { at: [30, 0], part: '마지막 후렴', what: '전구가 하나씩 꺼지며 다시 전화선으로', tech: '와이드 → 클로즈업 · 크림 종이로', tone: 'cream' },
+  { at: [30, 0], part: '마지막 후렴', what: '전구가 하나씩 꺼지며 다시 전화선으로', tech: '와이드 → 클로즈업 · 크림 종이로', tone: 'cherry' },
   { at: [31, 0], part: '손뼉 후렴', what: '크림 종이에 손뼉마다 남색 망점 도장', tech: '여백', tone: 'cream' },
   { at: [32, 0], part: '손뼉 후렴', what: '아야가 수화기를 귀에 대고 창가에 앉아 있다', tech: '미디엄', tone: 'cream' },
   { at: [33, 0], part: '손뼉 후렴', what: '수화기를 내려놓는다 — 선이 감긴다', tech: '손 클로즈업', tone: 'cream' },
