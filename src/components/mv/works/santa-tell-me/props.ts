@@ -19,21 +19,59 @@ export function glow(c: Ctx, x: number, y: number, r: number, color: string, alp
   c.restore();
 }
 
-/** 수화기를 쥔 손가락 — 손잡이 가운데(grip)에 축(rot)과 수직으로 네 개 */
+/**
+ * 수화기를 쥔 손가락 — 손잡이 가운데(grip)에 축(rot)과 수직으로 네 개가 감긴다. 손가락끼리 붙어 겹치고(사이에 틈이 없게),
+ * 가운뎃손가락이 가장 길며, 가운데 마디 주름과 손끝 쪽 그늘. 반대쪽엔 엄지 끝이 조금 보인다.
+ * 예전엔 같은 길이의 알약 네 개가 떨어져 떠 있었다.
+ */
 export function fingers(c: Ctx, grip: Pt, rot: number, s: number, skin: string, ink: string, lw = 1.8) {
   c.save();
   c.translate(grip[0], grip[1]);
   c.rotate(rot);
-  c.fillStyle = skin;
   c.strokeStyle = ink;
   c.lineWidth = lw;
-  for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * s * 0.075;
+  c.lineJoin = 'round';
+  const w = s * 0.074;
+  const gap = s * 0.066;
+  const lens = [0.165, 0.18, 0.172, 0.148];
+  const top = -s * 0.112;
+  const band = (i: number) => {
+    const x = (i - 1.5) * gap;
+    const len = s * lens[i];
+    c.roundRect(x - w / 2, top + Math.abs(i - 1.3) * s * 0.006, w, len, [w * 0.45, w * 0.45, w * 0.5, w * 0.5]);
+  };
+  // 엄지 끝 — 손가락 끝 쪽 아래로 살짝(검지 옆)
+  c.fillStyle = skin;
+  c.beginPath();
+  c.ellipse(-1.9 * gap, top + s * 0.155, w * 0.55, w * 0.62, 0.5, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  for (let i = 3; i >= 0; i--) {
+    c.fillStyle = skin;
     c.beginPath();
-    c.roundRect(x - s * 0.034, -s * 0.11, s * 0.068, s * 0.17 - Math.abs(i - 1.5) * s * 0.018, s * 0.034);
+    band(i);
     c.fill();
     c.stroke();
   }
+  // 가운데 마디 주름(손가락마다 짧은 곡선)과 손끝 쪽 그늘
+  c.save();
+  c.beginPath();
+  for (let i = 0; i < 4; i++) band(i);
+  c.clip();
+  c.globalAlpha = 0.18;
+  c.fillStyle = ink;
+  c.fillRect(-2.2 * gap, top + s * 0.11, 4.4 * gap, s * 0.1);
+  c.globalAlpha = 0.45;
+  c.lineWidth = lw * 0.7;
+  c.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * gap;
+    const y = top + s * 0.06;
+    c.moveTo(x - w * 0.28, y);
+    c.quadraticCurveTo(x, y + w * 0.16, x + w * 0.28, y);
+  }
+  c.stroke();
+  c.restore();
   c.restore();
 }
 

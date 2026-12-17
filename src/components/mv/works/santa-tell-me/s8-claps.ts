@@ -2,7 +2,8 @@
 // 36 손뼉마다 남색 망점 도장 → 37 창가에 앉아 수화기를 귀에 댄 아야 → 38 손이 수화기를 내려놓고 선이 감긴다
 // → 39 원본 ④ 망점 두 색 인쇄의 진짜 아야, 창밖 첫눈 → 40 제목·원곡자·AyaUke MV, 눈이 계속 내린다.
 import { TAU, clamp, hash, lerp } from '../../engine';
-import { P, type Pose, drawAya, drawHand, nod, phoneAtEar, washPal } from './aya';
+import { P, type Pose, drawAya, nod, phoneAtEar, washPal } from './aya';
+import { drawHand } from './hand';
 import { drawCord, heartPts, line, through } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, cached, easeInOut, easeOut, paper, printText, snow, span01, zoomAt } from './kit';
 import { type PhoneLook, handset, handsetPoints, phonePoints, rotaryPhone } from './phone';

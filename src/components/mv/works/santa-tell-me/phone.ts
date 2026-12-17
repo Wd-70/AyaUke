@@ -146,8 +146,19 @@ export function dialSpin(digit: number, k: number): number {
   return full * (1 - clamp((k - 0.55) / 0.45));
 }
 
+/** 다이얼 클로즈업의 숫자판 — 구멍 밑 숫자판에 1~0을 찍고, 도는 판을 칠해 숫자는 구멍으로만 보이게 */
+export interface DialDigits {
+  font: string;
+  /** 숫자 색 */
+  color: string;
+  /** 숫자판(구멍 밑) 색 */
+  plate: string;
+  /** 도는 판 색 */
+  wheel: string;
+}
+
 /** 다이얼 — (x, y) 가운데, r 판 반지름, spin 돌아간 각. 손가락 자리(돌아간 구멍 가운데)를 돌려준다 */
-export function dial(c: Ctx, x: number, y: number, r: number, spin: number, look: PhoneLook, finger?: number): Pt | null {
+export function dial(c: Ctx, x: number, y: number, r: number, spin: number, look: PhoneLook, finger?: number, digits?: DialDigits): Pt | null {
   const lw = look.lw ?? Math.max(1.4, r * 0.035);
   const holeR = r * 0.16;
   const ringR = r * 0.68;
@@ -156,19 +167,30 @@ export function dial(c: Ctx, x: number, y: number, r: number, spin: number, look
   c.lineJoin = 'round';
   c.lineWidth = lw;
   c.strokeStyle = look.ink;
-  // 바탕 숫자판(구멍 밑에 보이는 숫자 자리 — 작은 점)
+  // 바탕 숫자판(구멍 밑에 보이는 숫자 자리 — 작은 점, 클로즈업이면 숫자)
   c.beginPath();
   c.arc(0, 0, r * 1.06, 0, TAU);
-  if (look.mode === 'print') {
-    c.fillStyle = look.light;
+  if (look.mode === 'print' || digits) {
+    c.fillStyle = digits ? digits.plate : look.light;
     c.fill();
   }
   c.stroke();
-  c.fillStyle = look.ink;
+  c.fillStyle = digits ? digits.color : look.ink;
+  if (digits) {
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `600 ${Math.round(holeR * 0.95)}px ${digits.font}`;
+  }
   for (let d = 0; d < 10; d++) {
     const a = holeAngle(d);
+    const px = Math.cos(a) * ringR;
+    const py = Math.sin(a) * ringR;
+    if (digits) {
+      c.fillText(String(d), px, py + holeR * 0.04);
+      continue;
+    }
     c.beginPath();
-    c.arc(Math.cos(a) * ringR, Math.sin(a) * ringR, holeR * 0.22, 0, TAU);
+    c.arc(px, py, holeR * 0.22, 0, TAU);
     c.fill();
   }
   // 도는 판 — 구멍 열 개를 뚫은 고리(evenodd)
@@ -183,11 +205,24 @@ export function dial(c: Ctx, x: number, y: number, r: number, spin: number, look
   }
   c.moveTo(r * 0.36, 0);
   c.arc(0, 0, r * 0.36, 0, TAU);
-  if (look.mode === 'print') {
-    c.fillStyle = look.body;
+  if (look.mode === 'print' || digits) {
+    c.fillStyle = digits ? digits.wheel : look.body;
     c.fill('evenodd');
   }
   c.stroke();
+  if (digits) {
+    // 구멍 안쪽 테(판 두께) — 구멍마다 아래쪽에 얇은 그늘
+    c.save();
+    c.globalAlpha = 0.35;
+    c.lineWidth = lw * 1.6;
+    for (let d = 0; d < 10; d++) {
+      const a = holeAngle(d);
+      c.beginPath();
+      c.arc(Math.cos(a) * ringR, Math.sin(a) * ringR, holeR - lw * 1.2, 0.2 - spin, Math.PI - 0.2 - spin);
+      c.stroke();
+    }
+    c.restore();
+  }
   c.restore();
   // 가운데 딱지
   c.beginPath();
@@ -197,13 +232,16 @@ export function dial(c: Ctx, x: number, y: number, r: number, spin: number, look
     c.fill();
   }
   c.stroke();
-  c.beginPath();
-  c.moveTo(-r * 0.16, -r * 0.04);
-  c.lineTo(r * 0.16, -r * 0.04);
-  c.moveTo(-r * 0.12, r * 0.06);
-  c.lineTo(r * 0.12, r * 0.06);
-  c.lineWidth = lw * 0.7;
-  c.stroke();
+  // 딱지 글자 줄(클로즈업은 부르는 쪽이 글자를 쓴다)
+  if (!digits) {
+    c.beginPath();
+    c.moveTo(-r * 0.16, -r * 0.04);
+    c.lineTo(r * 0.16, -r * 0.04);
+    c.moveTo(-r * 0.12, r * 0.06);
+    c.lineTo(r * 0.12, r * 0.06);
+    c.lineWidth = lw * 0.7;
+    c.stroke();
+  }
   // 멈춤쇠 — 판 바깥 오른쪽 아래의 작은 갈고리
   c.beginPath();
   c.moveTo(Math.cos(STOP) * r * 0.86, Math.sin(STOP) * r * 0.86);

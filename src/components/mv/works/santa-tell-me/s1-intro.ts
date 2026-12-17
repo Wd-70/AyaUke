@@ -4,8 +4,10 @@
 import { TAU, clamp, lerp } from '../../engine';
 import { AYA_CARD, P, drawAya, jointAt, reach, toBody, washPal } from './aya';
 import { CORD, type CordStyle, drawCord, drawWire, line, morph, pointAt, resample, runningExtreme, sag, smoothAt, through } from './cord';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, paper, snow, zoomAt } from './kit';
-import { type PhoneLook, dial, dialSpin, handset, handsetPoints, phonePoints, rotaryPhone } from './phone';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, easeInOut, paper, snow, zoomAt } from './kit';
+import { drawHand, indexTipLocal } from './hand';
+import { mixHex } from '../../paint';
+import { type PhoneLook, dial, dialSpin, dialTurn, handset, handsetPoints, holeAngle, phonePoints, rotaryPhone } from './phone';
 import { bulb, cloud, fingers, glow, house, stars, table, vignette, windowFrame } from './props';
 
 /** 밤 선화 — 크림 선 */
@@ -218,46 +220,90 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
       vignette(c, COL.nightDeep, 0.5);
       return;
     }
-    // 다이얼 클로즈업 — 2, 5(크리스마스 25일)를 건다
+    // 다이얼 클로즈업 — 2, 5(크리스마스 25일)를 건다. 오른손 검지가 구멍에 들어가 멈춤쇠까지 돌리고, 손을 떼면 다이얼이 돌아온다.
+    // 손은 화면 오른쪽 아래(팔이 오는 쪽)를 축으로 돌아 검지 끝이 구멍을 따라간다. 숫자 사이엔 손을 들어(조금 커지고 그림자가 멀어짐) 다음 구멍으로.
     paper(c, COL.night, COL.cream, 0.05);
     const b = nb(t) - nb(cut);
     const end = f.span.end;
     const zoomK = clamp((t - (end - 0.6)) / 0.6);
+    // 손이 빠진 뒤부터 가운데 딱지가 밝아지기 시작한다(다이얼이 돌아온 뒤 멈춰 있지 않게)
+    const glowK = clamp((t - (end - 1.0)) / 1.0);
     const zIn = 1 + 9 * zoomK * zoomK * zoomK;
     const D: Pt = [640, 380];
     const R = 250;
+    const ringR = R * 0.68;
     const digit = b < 1.6 ? 2 : 5;
     const k = b < 1.6 ? b / 1.6 : (b - 1.6) / 1.8;
     const spin = dialSpin(digit, k);
-    zoomAt(c, zIn * (1 + 0.025 * (t - cut)), D[0], D[1], () => {
-      glow(c, D[0], D[1], 520, COL.amber, 0.35);
+    const holeAt = (d: number, sp: number): Pt => [D[0] + Math.cos(holeAngle(d) + sp) * ringR, D[1] + Math.sin(holeAngle(d) + sp) * ringR];
+    const stopAt = (d: number) => holeAt(d, dialTurn(d));
+    // 손끝 자리와 들린 정도(0 구멍 안 ~ 1 들림)
+    let tip: Pt;
+    let lift = 0;
+    let out = 0;
+    // 멈춤쇠에 닿으면(k 0.45) 곧 손을 떼기 시작한다 — 다이얼이 멈춰 있는 동안에도 손은 움직인다
+    if (b < 0.8) tip = holeAt(2, spin);
+    else if (b < 1.6) {
+      const u = (b - 0.8) / 0.8;
+      const m = easeInOut(u);
+      const a = stopAt(2);
+      const z = holeAt(5, 0);
+      lift = Math.sin(Math.PI * u);
+      tip = [lerp(a[0], z[0], m), lerp(a[1], z[1], m) - 40 * lift];
+    } else if (b < 2.5) tip = holeAt(5, spin);
+    else {
+      const u = clamp((b - 2.5) / 0.85);
+      lift = clamp(u * 2.5);
+      out = u ** 1.6;
+      const a = stopAt(5);
+      tip = [a[0] + 520 * out, a[1] + 640 * out - 30 * lift];
+    }
+    const ARM: Pt = [1250, 1180];
+    const rot = Math.atan2(tip[1] - ARM[1], tip[0] - ARM[0]);
+    const HAND = { curls: [0.06, 0.9, 0.96, 1] as [number, number, number, number], thumb: 0.55, tilt: 0, mirror: true, ink: DARK_LINE, lw: 3, shade: 0.08 };
+    const hs = 500 * (1 + 0.07 * lift);
+    const tl = indexTipLocal(HAND);
+    const lx = tl[0] * hs;
+    const ly = -tl[1] * hs;
+    const wrist: Pt = [tip[0] - (lx * Math.cos(rot) - ly * Math.sin(rot)), tip[1] - (lx * Math.sin(rot) + ly * Math.cos(rot))];
+    zoomAt(c, zIn * (1 + 0.025 * (t - cut) + 0.04 * glowK * glowK), D[0], D[1], () => {
+      glow(c, D[0], D[1], 520, COL.amber, 0.35 + 0.3 * glowK);
       // 가운데 딱지 안이 먼저 밝아진다 — 다음 컷의 둥근 창
       c.save();
       c.beginPath();
       c.arc(D[0], D[1], R * 0.3, 0, TAU);
       c.fillStyle = COL.lamp;
-      c.globalAlpha = 0.25 + 0.75 * zoomK;
+      c.globalAlpha = 0.25 + 0.75 * Math.max(zoomK, glowK * glowK);
       c.fill();
       c.restore();
-      const fp = dial(c, D[0], D[1], R, spin, { ...NIGHT_LINE, lw: 3 }, digit);
-      // 손가락 — 돌리는 동안 구멍에, 뗀 뒤엔 물러남
-      if (fp && k < 0.62) {
-        const away = clamp((k - 0.5) / 0.12);
-        const ang = Math.atan2(fp[1] - D[1], fp[0] - D[0]);
-        const tip: Pt = [fp[0] + Math.cos(ang) * away * 60, fp[1] + Math.sin(ang) * away * 60];
-        const base: Pt = [tip[0] + Math.cos(ang + 0.5) * 260, tip[1] + Math.sin(ang + 0.5) * 260];
+      dial(c, D[0], D[1], R, spin, { ...NIGHT_LINE, lw: 3 }, undefined, { font: K.fonts.cap, color: COL.cream, plate: '#18213d', wheel: '#2a3660' });
+      // 딱지 글자 — 북극의 산타(밝아지는 창에 묻혀 사라진다)
+      c.save();
+      c.globalAlpha = 1 - Math.max(zoomK, glowK * 0.6);
+      c.fillStyle = COL.cream;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.font = `600 13px ${K.fonts.cap}`;
+      c.letterSpacing = '2px';
+      c.fillText('NORTH POLE', D[0] + 1, D[1] - 22);
+      c.letterSpacing = '0px';
+      c.font = `40px ${K.fonts.script}`;
+      c.fillText('Santa', D[0], D[1] + 22);
+      c.strokeStyle = COL.cream;
+      c.lineWidth = 1.5;
+      c.globalAlpha *= 0.6;
+      c.beginPath();
+      c.moveTo(D[0] - 46, D[1] + 34);
+      c.lineTo(D[0] + 46, D[1] + 34);
+      c.stroke();
+      c.restore();
+      if (out < 1) {
+        // 손 그림자(다이얼 판 위) — 들수록 멀어지고 옅어진다
         c.save();
-        c.lineCap = 'round';
-        c.strokeStyle = '#0d1226';
-        c.lineWidth = 52;
-        c.beginPath();
-        c.moveTo(base[0], base[1]);
-        c.lineTo(tip[0], tip[1]);
-        c.stroke();
-        c.strokeStyle = AYA_CARD.skin;
-        c.lineWidth = 46;
-        c.stroke();
+        c.globalAlpha = 0.34 * (1 - 0.45 * lift);
+        drawHand(c, wrist[0] + 10 + 26 * lift, wrist[1] + 14 + 30 * lift, hs, rot, { ...HAND, silhouette: '#080c1c' });
         c.restore();
+        drawHand(c, wrist[0], wrist[1], hs, rot, { ...HAND, skin: mixHex(AYA_CARD.skin, COL.lamp, 0.12) });
       }
     });
     vignette(c, COL.nightDeep, 0.5 * (1 - zoomK));

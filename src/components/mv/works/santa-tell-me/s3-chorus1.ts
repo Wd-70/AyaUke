@@ -147,8 +147,9 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     const b1 = nb(f.span.end);
     const u = clamp((beatFlow(nb(t) - b0, 0.4) + 0.2) / (b1 - b0 + 0.4));
     // 가운데에서 스칠 때 조금 느려지는 대신 위아래로 비껴 감(멈추지 않는다)
-    const xL = lerp(-260, 1540, u);
-    const xR = lerp(1540, -260, u);
+    // 첫 프레임부터 양쪽 끝에 반쯤 걸쳐 들어온다(빈 빨강 판으로 시작하지 않게)
+    const xL = lerp(-70, 1350, u);
+    const xR = lerp(1350, -70, u);
     const yL = 290 + 30 * Math.sin(u * Math.PI * 2);
     const yR = 430 - 30 * Math.sin(u * Math.PI * 2);
     const s = 300;

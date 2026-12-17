@@ -2,8 +2,10 @@
 // 8 판이 찍히며 파티룸, 아야는 벽에 기대 팔짱(태연한 척) → 9 그 사람이 방을 가로지르고 고개가 따라감 → 10 라디오에서 LET IT SNOW, 귀 막기
 // → 11 천장의 겨우살이가 따라오고 피해 다님 → 12 겨우살이 줄기가 전화선으로 → 13 선이 손목에 한 번 감기고 판이 빨강으로.
 import { TAU, clamp, hash, lerp } from '../../engine';
+import { mixHex } from '../../paint';
 import { drawPedestrian } from '../../people';
-import { P, type Pose, drawAya, drawHand, jointAt, nod, reachOut, toBody, walkAt, washPal } from './aya';
+import { P, type Pose, drawAya, jointAt, nod, reachOut, toBody, walkAt, washPal } from './aya';
+import { drawHand } from './hand';
 import { type CordStyle, drawCord, drawWire, line, pointAt, sag, through } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, shake, span01, zoomAt } from './kit';
 import { bulb, mistletoe, radio, xmasTree } from './props';
@@ -73,59 +75,106 @@ function garland(c: Ctx, nb: number, scroll = 0) {
   }
 }
 
-/** 뒤쪽 손님들 — 머리·어깨(크림 채움 + 체리 선, 머리 모양 몇 가지), 박마다 고개를 까딱 */
-function guests(c: Ctx, nb: number, xs: number[], base: number, h: number, alpha = 0.55) {
+/**
+ * 뒤쪽 손님들 — 판화의 둘째 잉크처럼 옅은 체리 한 색으로 평평하게. 사람마다 종이색 테를 둘러 겹쳐도 한 덩어리가 되지 않게.
+ * 머리 모양·모자가 저마다 다르고(올림머리·단발·긴 머리·산타 모자·고깔모자), 몇은 잔을 든 손을 들고 있다. 박마다 고개를 까딱.
+ * 예전엔 옅은 동그라미 윤곽이라 유령처럼 보였다. strength: 바탕에 섞는 정도(0~1, 클수록 진함)
+ */
+function guests(c: Ctx, nb: number, xs: number[], base: number, h: number, strength = 0.55) {
+  const ink = mixHex(PAPER, INK, 0.12 + 0.22 * strength);
   c.save();
-  c.globalAlpha = alpha;
+  c.lineCap = 'round';
   c.lineJoin = 'round';
-  c.lineWidth = 2.4;
-  c.strokeStyle = INK;
   xs.forEach((x, i) => {
     const bob = 6 * tick(nb + i * 0.37, 6);
     const hh = h * (0.9 + 0.2 * hash(i * 7));
     const y = base - bob;
     const tilt = 0.08 * Math.sin(nb * Math.PI + i);
+    const kind = ((i * 3 + 1) % 5 + 5) % 5;
+    const side = i % 4 === 0 ? 1 : -1;
+    const cup = i % 2 === 0;
+    const r = hh * 0.13;
+    const body = () => {
+      c.moveTo(-hh * 0.31, 0);
+      c.bezierCurveTo(-hh * 0.31, -hh * 0.4, -hh * 0.2, -hh * 0.54, -hh * 0.06, -hh * 0.56);
+      c.lineTo(hh * 0.06, -hh * 0.56);
+      c.bezierCurveTo(hh * 0.2, -hh * 0.54, hh * 0.31, -hh * 0.4, hh * 0.31, 0);
+      c.closePath();
+      c.rect(-hh * 0.045, -hh * 0.66, hh * 0.09, hh * 0.12);
+    };
+    const arm = () => {
+      c.moveTo(side * hh * 0.24, -hh * 0.42);
+      c.lineTo(side * hh * 0.3, -hh * 0.2);
+      c.lineTo(side * hh * 0.17, -hh * 0.36);
+    };
+    const glass = () => {
+      c.save();
+      c.translate(side * hh * 0.16, -hh * 0.4);
+      c.rotate(side * 0.12 * tick(nb + i * 0.37, 4));
+      c.moveTo(-hh * 0.045, -hh * 0.1);
+      c.lineTo(hh * 0.045, -hh * 0.1);
+      c.lineTo(hh * 0.012, -hh * 0.03);
+      c.lineTo(hh * 0.012, hh * 0.02);
+      c.lineTo(hh * 0.035, hh * 0.03);
+      c.lineTo(-hh * 0.035, hh * 0.03);
+      c.lineTo(-hh * 0.012, hh * 0.02);
+      c.lineTo(-hh * 0.012, -hh * 0.03);
+      c.closePath();
+      c.restore();
+    };
+    const head = () => {
+      c.save();
+      c.translate(0, -hh * 0.76);
+      c.rotate(tilt);
+      c.moveTo(r, 0);
+      c.arc(0, 0, r, 0, TAU);
+      if (kind === 0) {
+        // 올림머리
+        c.moveTo(r * 0.55, -r * 1.2);
+        c.arc(0, -r * 1.2, r * 0.55, 0, TAU);
+      } else if (kind === 1) {
+        // 단발
+        c.roundRect(-r * 1.18, -r * 1.12, r * 2.36, r * 2.15, [r * 1.1, r * 1.1, r * 0.3, r * 0.3]);
+      } else if (kind === 2) {
+        // 긴 머리
+        c.roundRect(-r * 1.2, -r * 1.1, r * 2.4, r * 3.4, [r * 1.15, r * 1.15, r * 0.4, r * 0.4]);
+      } else if (kind === 3) {
+        // 산타 모자 — 끝이 한쪽으로 늘어지고 방울
+        c.moveTo(-r * 1.15, -r * 0.55);
+        c.quadraticCurveTo(-r * 0.2, -r * 2.6, r * 1.5, -r * 1.6);
+        c.lineTo(r * 1.15, -r * 0.55);
+        c.closePath();
+        c.moveTo(r * 1.82, -r * 1.55);
+        c.arc(r * 1.5, -r * 1.55, r * 0.32, 0, TAU);
+      } else {
+        // 고깔모자
+        c.moveTo(-r * 0.7, -r * 0.7);
+        c.lineTo(r * 0.15, -r * 2.5);
+        c.lineTo(r * 0.85, -r * 0.6);
+        c.closePath();
+      }
+      c.restore();
+    };
     c.save();
     c.translate(x, y);
     c.rotate(tilt * 0.3);
-    // 어깨
-    c.beginPath();
-    c.moveTo(-hh * 0.3, 0);
-    c.bezierCurveTo(-hh * 0.3, -hh * 0.42, -hh * 0.16, -hh * 0.55, 0, -hh * 0.55);
-    c.bezierCurveTo(hh * 0.16, -hh * 0.55, hh * 0.3, -hh * 0.42, hh * 0.3, 0);
-    c.fillStyle = PAPER;
-    c.fill();
-    c.stroke();
-    // 머리 + 머리카락(번·단발·긴 머리)
-    c.save();
-    c.translate(0, -hh * 0.76);
-    c.rotate(tilt);
-    const r = hh * 0.13;
-    const kind = i % 3;
-    c.fillStyle = INK;
-    c.beginPath();
-    if (kind === 0) c.arc(0, -r * 1.1, r * 0.5, 0, TAU);
-    else if (kind === 2) c.roundRect(-r * 1.15, -r * 1.05, r * 2.3, r * 2.6, r);
-    c.fill();
-    c.beginPath();
-    c.arc(0, 0, r, 0, TAU);
-    c.fillStyle = PAPER;
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.arc(0, 0, r, Math.PI * 1.05, Math.PI * 1.95);
-    c.lineTo(0, -r * 0.35);
-    c.closePath();
-    c.fillStyle = INK;
-    c.fill();
-    c.restore();
-    // 잔 든 손(몇 명만)
-    if (i % 2 === 0) {
-      c.beginPath();
-      c.rect(hh * 0.2, -hh * 0.5 - bob * 0.5, hh * 0.08, hh * 0.13);
-      c.fillStyle = PAPER;
-      c.fill();
-      c.stroke();
+    // 종이색 테 → 한 색 채움
+    for (const halo of [true, false]) {
+      c.fillStyle = ink;
+      c.strokeStyle = halo ? PAPER : ink;
+      c.lineWidth = 6;
+      for (const part of cup ? [body, glass, head] : [body, head]) {
+        c.beginPath();
+        part();
+        if (halo) c.stroke();
+        else c.fill();
+      }
+      if (cup) {
+        c.lineWidth = hh * 0.075 + (halo ? 6 : 0);
+        c.beginPath();
+        arm();
+        c.stroke();
+      }
     }
     c.restore();
   });

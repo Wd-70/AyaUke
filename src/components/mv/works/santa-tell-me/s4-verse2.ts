@@ -2,9 +2,8 @@
 // 18 위에서 본 눈길, 발자국 두 줄 → 한 줄 → 19 새해 아침 창빛, 빈 베개와 끊어진 전화선 → 20 꺼진 성냥에 불씨 하나
 // → 21 불씨가 둘로 갈라졌다 하나로(여백) → 22 새벽 창가의 아야 실루엣 → 23 원본 ② 회청을 가르는 세로 띠, 고음에서 벌어지고 세 칸으로.
 import { TAU, clamp, hash, lerp } from '../../engine';
-import { P, drawAya } from './aya';
 import { drawCord, line, through } from './cord';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeOut, edgeDots, paper, snow, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeInOut, easeOut, edgeDots, paper, snow, span01, zoomAt } from './kit';
 import { rotaryPhone } from './phone';
 import { glow, windowFrame } from './props';
 
@@ -34,6 +33,107 @@ function ember(c: Ctx, x: number, y: number, r: number, k = 1) {
   c.arc(x - r * 0.25, y - r * 0.25, r * 0.4, 0, TAU);
   c.fill();
   c.restore();
+}
+
+/** 점들을 지나는 매끈한 닫힌 선(중점 2차 곡선) — 단위 좌표 */
+function smoothShape(p: Path2D, pts: Pt[]) {
+  const n = pts.length;
+  const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const m0 = mid(pts[n - 1], pts[0]);
+  p.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const m = mid(a, pts[(i + 1) % n]);
+    p.quadraticCurveTo(a[0], a[1], m[0], m[1]);
+  }
+  p.closePath();
+}
+
+/**
+ * 창가의 아야 옆모습 실루엣(오른쪽을 본다) — 이 컷 전용. 공용 인물을 크게 키우면 베레모가 버섯처럼 덮고 옆얼굴이 안 읽혔다.
+ * 단위: 머리 높이 ≈ 100(정수리 −55 ~ 턱 +45), 원점은 귀 자리. 이마·코·입술·턱 윤곽, 기울여 쓴 베레모, 앞머리 한 다발,
+ * 귀 앞으로 내려와 턱 밑에서 목과 틈을 두는 옆머리, 등 뒤로 곧게 떨어지는 긴 머리와 역광에 갈라진 머리카락 몇 올.
+ * 역광 실루엣이라 옷·머리 색을 넣지 않는다(창 쪽 가장자리에만 빛 테).
+ */
+let profileCache: Record<'face' | 'beret' | 'bangs' | 'lock' | 'body' | 'hair', Path2D> | null = null;
+/** Path2D는 브라우저에서만 — 처음 그릴 때 만든다(서버 렌더에서 모듈을 읽어도 터지지 않게) */
+const profilePaths = () => (profileCache ??= makeProfile());
+function makeProfile() {
+  const face = new Path2D();
+  smoothShape(face, [
+    [22, -50], [33, -36], [37, -20], [39, -8], [37.5, 1], [43, 9], [49.5, 16.5], [46, 19.5], [41, 21], [43.5, 25], [41.5, 28.5],
+    [40, 29.6], [42.5, 32], [40, 35.5], [37, 37.5], [38.5, 41], [38.5, 44.5], [34, 48.5], [24, 50], [14, 52], [11, 62], [12, 74],
+    [-4, 74], [-22, 60], [-40, 38], [-48, 10], [-49, -20], [-41, -42], [-22, -54], [2, -57],
+  ]);
+  const beret = new Path2D();
+  beret.ellipse(-8, -52, 57, 16, -0.2, 0, TAU);
+  beret.moveTo(-6 + 44, -60);
+  beret.ellipse(-6, -60, 44, 13, -0.2, 0, TAU);
+  beret.moveTo(-9 + 4, -75);
+  beret.arc(-9, -75, 4, 0, TAU);
+  const bangs = new Path2D();
+  smoothShape(bangs, [[14, -50], [30, -47], [39, -37], [40.5, -25], [37.5, -14.5], [35, -21], [33, -15.5], [31, -24], [26, -33], [17, -40]]);
+  const lock = new Path2D();
+  smoothShape(lock, [[4, -40], [14, -26], [20, 0], [24.5, 26], [27.5, 50], [29.5, 72], [28.5, 94], [24, 114], [22, 96], [22.5, 72], [20, 52], [15.5, 30], [10, 6], [1, -24]]);
+  const body = new Path2D();
+  smoothShape(body, [
+    [2, 42], [12, 50], [13, 64], [17, 79], [29, 89], [39, 104], [45, 130], [49, 175], [52, 270], [-80, 270], [-74, 170], [-64, 116],
+    [-46, 98], [-24, 90], [-8, 80], [-4, 60],
+  ]);
+  const hair = new Path2D();
+  smoothShape(hair, [
+    [-16, -52], [-42, -40], [-53, -12], [-57, 28], [-61, 88], [-65, 160], [-70, 270], [-30, 270], [-28, 160], [-28, 100], [-22, 60],
+    [-10, 24], [-2, -20], [-4, -44],
+  ]);
+  return { face, beret, bangs, lock, body, hair };
+}
+
+function profileSilhouette(c: Ctx, x: number, y: number, s: number, o: { nod: number; t: number; ink: string; rim: string }) {
+  const PROFILE = profilePaths();
+  const pivot: Pt = [6, 46];
+  const breathe = Math.sin(o.t * 1.55) * 0.9;
+  const draw = (color: string, dx: number, dy: number, wisps: boolean) => {
+    c.save();
+    c.translate(x + dx, y + dy);
+    c.scale(s, s);
+    c.fillStyle = color;
+    // 몸·등 뒤 머리(숨에 따라 아주 조금 오르내림)
+    c.save();
+    c.translate(0, -breathe * 0.6);
+    c.fill(PROFILE.hair);
+    c.fill(PROFILE.body);
+    c.restore();
+    // 머리(목을 축으로 숙임) — 얼굴·베레모·앞머리·옆머리
+    c.save();
+    c.translate(pivot[0], pivot[1] - breathe * 0.4);
+    c.rotate(o.nod);
+    c.translate(-pivot[0], -pivot[1]);
+    c.fill(PROFILE.face);
+    c.fill(PROFILE.beret);
+    c.fill(PROFILE.bangs);
+    c.fill(PROFILE.lock);
+    c.restore();
+    // 등 뒤 머리카락 몇 올 — 덩어리에서 조금 떨어져 역광에 갈라져 보인다(빛 테는 창 쪽에만이라 여기엔 없음)
+    if (!wisps) {
+      c.restore();
+      return;
+    }
+    c.strokeStyle = color;
+    c.lineCap = 'round';
+    c.lineWidth = 1.6 / s;
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const sway = Math.sin(o.t * 0.9 + i * 1.7) * 1.4;
+      const x0 = -54 - i * 1.2;
+      c.moveTo(x0, -6 + i * 6);
+      c.bezierCurveTo(x0 - 6 - i, 50, x0 - 7 - i + sway, 120, x0 - 10 - i * 1.5 + sway * 1.5, 190 + i * 14);
+    }
+    c.stroke();
+    c.restore();
+  };
+  // 창 쪽(오른쪽) 가장자리 빛 테 — 밝은 색을 오른쪽으로 비켜 먼저 찍고 그 위에 실루엣
+  draw(o.rim, 3, -1, false);
+  draw(o.ink, 0, 0, true);
 }
 
 export function scenesVerse2(K: Kit): Record<string, SceneFn> {
@@ -139,53 +239,149 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
       c.font = `86px ${K.fonts.display}`;
       c.fillText('1', 1060, 238);
       c.restore();
-      // 침대(옆에서) — 머리판·매트리스·이불, 베개 두 개(하나만 눌렸다 → 둘 다 비었다)
+      // 창빛 속 먼지 — 아주 천천히 떠다니는 점(새해 아침의 고요)
+      c.save();
+      c.beginPath();
+      c.moveTo(260, 0);
+      c.lineTo(470, 0);
+      c.lineTo(780, 720);
+      c.lineTo(520, 720);
+      c.closePath();
+      c.moveTo(520, 0);
+      c.lineTo(640, 0);
+      c.lineTo(960, 720);
+      c.lineTo(820, 720);
+      c.closePath();
+      c.clip();
+      c.fillStyle = '#ffffff';
+      for (let i = 0; i < 34; i++) {
+        const yy = (hash(i * 5 + 1) * 760 - t * (6 + 6 * hash(i * 3 + 2))) % 760;
+        const y = yy < 0 ? yy + 760 : yy;
+        const x = 260 + hash(i * 11 + 4) * 700 + 10 * Math.sin(t * 0.5 + i);
+        c.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.3 + i * 2.1) ** 2;
+        c.beginPath();
+        c.arc(x, y, 1.4 + 1.2 * hash(i * 7 + 3), 0, TAU);
+        c.fill();
+      }
+      c.restore();
+      // 침대(옆에서) — 머리판·틀·다리·매트리스, 반쯤 젖혀진 이불(접힌 단·주름), 베개 두 개(하나엔 머리 눌린 자국 — 누가 자고 간 자리)
       c.save();
       c.strokeStyle = INK;
       c.lineWidth = 3;
       c.lineJoin = 'round';
+      c.lineCap = 'round';
+      // 다리·틀
+      c.fillStyle = '#c9d4de';
+      c.beginPath();
+      c.rect(318, 606, 20, 30);
+      c.rect(1030, 606, 20, 30);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.rect(300, 588, 768, 24);
+      c.fill();
+      c.stroke();
+      // 머리판 — 위가 둥근 판, 가운데 홈
       c.fillStyle = '#dfe7ee';
       c.beginPath();
-      c.roundRect(260, 380, 60, 240, 14);
+      c.roundRect(256, 368, 66, 270, [30, 30, 6, 6]);
       c.fill();
       c.stroke();
+      c.save();
+      c.globalAlpha = 0.35;
+      c.lineWidth = 2;
       c.beginPath();
-      c.roundRect(300, 520, 760, 90, 18);
+      c.roundRect(271, 390, 36, 150, 16);
+      c.stroke();
+      c.restore();
+      // 매트리스
+      c.fillStyle = '#eef3f7';
+      c.beginPath();
+      c.roundRect(318, 524, 744, 66, 16);
       c.fill();
       c.stroke();
-      // 이불 — 반쯤 젖혀짐
+      // 베개 — 네 귀가 살짝 뾰족하고 가운데가 볼록
+      const pillow = (cx: number, cy: number, w: number, h: number, dent: boolean) => {
+        c.beginPath();
+        c.moveTo(cx - w / 2, cy - h * 0.3);
+        c.quadraticCurveTo(cx - w * 0.25, cy - h * 0.66, cx, cy - h * 0.56);
+        c.quadraticCurveTo(cx + w * 0.25, cy - h * 0.66, cx + w / 2, cy - h * 0.3);
+        c.quadraticCurveTo(cx + w * 0.57, cy, cx + w / 2, cy + h * 0.34);
+        c.quadraticCurveTo(cx + w * 0.25, cy + h * 0.62, cx, cy + h * 0.55);
+        c.quadraticCurveTo(cx - w * 0.25, cy + h * 0.62, cx - w / 2, cy + h * 0.34);
+        c.quadraticCurveTo(cx - w * 0.57, cy, cx - w / 2, cy - h * 0.3);
+        c.fillStyle = '#f4f7fa';
+        c.fill();
+        c.stroke();
+        c.save();
+        c.globalAlpha = 0.3;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(cx - w * 0.36, cy + h * 0.2);
+        c.quadraticCurveTo(cx, cy + h * 0.34, cx + w * 0.36, cy + h * 0.2);
+        c.stroke();
+        if (dent) {
+          // 머리 눌린 자국 — 오목한 그늘(빗금)과 주름 두 줄
+          c.globalAlpha = 0.45;
+          c.beginPath();
+          c.ellipse(cx + 6, cy - h * 0.12, w * 0.24, h * 0.2, -0.05, 0, TAU);
+          c.save();
+          c.clip();
+          c.beginPath();
+          for (let k = -w * 0.3; k < w * 0.3; k += 7) {
+            c.moveTo(cx + k, cy - h * 0.4);
+            c.lineTo(cx + k + 12, cy + h * 0.1);
+          }
+          c.stroke();
+          c.restore();
+          c.beginPath();
+          c.moveTo(cx - w * 0.28, cy - h * 0.18);
+          c.quadraticCurveTo(cx - w * 0.2, cy - h * 0.02, cx - w * 0.1, cy + h * 0.02);
+          c.moveTo(cx + w * 0.3, cy - h * 0.2);
+          c.quadraticCurveTo(cx + w * 0.24, cy - h * 0.02, cx + w * 0.14, cy + h * 0.04);
+          c.stroke();
+        }
+        c.restore();
+      };
+      pillow(404, 500, 150, 58, false);
+      pillow(546, 494, 152, 60, true);
+      // 이불 — 반쯤 젖혀져 접힌 단(안감이 보인다), 매트리스 옆으로 늘어진 자락, 주름
       c.beginPath();
-      c.moveTo(620, 520);
-      c.bezierCurveTo(700, 470, 820, 470, 1060, 500);
-      c.lineTo(1060, 600);
-      c.lineTo(640, 600);
+      c.moveTo(640, 516);
+      c.bezierCurveTo(720, 470, 840, 468, 1074, 492);
+      c.bezierCurveTo(1086, 540, 1082, 590, 1074, 632);
+      c.quadraticCurveTo(1010, 640, 960, 630);
+      c.quadraticCurveTo(900, 644, 840, 632);
+      c.quadraticCurveTo(770, 642, 700, 628);
+      c.lineTo(690, 560);
       c.closePath();
       c.fillStyle = PALE;
       c.fill();
       c.stroke();
-      // 이불 무늬(빗금 몇 줄)
-      c.globalAlpha = 0.3;
+      // 접힌 단(안감)
       c.beginPath();
-      for (let x = 680; x < 1060; x += 34) {
-        c.moveTo(x, 510);
-        c.lineTo(x - 30, 596);
-      }
+      c.moveTo(640, 516);
+      c.quadraticCurveTo(690, 500, 724, 508);
+      c.quadraticCurveTo(716, 552, 690, 560);
+      c.quadraticCurveTo(660, 548, 640, 516);
+      c.fillStyle = '#f1f5f8';
+      c.fill();
       c.stroke();
-      c.globalAlpha = 1;
-      for (const [px, dent] of [[400, 0], [530, 1]] as const) {
-        c.beginPath();
-        c.ellipse(px, 500, 70, 30, 0, 0, TAU);
-        c.fillStyle = '#eef3f7';
-        c.fill();
-        c.stroke();
-        if (dent) {
-          c.beginPath();
-          c.ellipse(px + 4, 494, 34, 10, 0, 0, TAU);
-          c.globalAlpha = 0.35;
-          c.stroke();
-          c.globalAlpha = 1;
-        }
-      }
+      // 주름
+      c.save();
+      c.globalAlpha = 0.35;
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(760, 500);
+      c.quadraticCurveTo(800, 540, 790, 600);
+      c.moveTo(880, 494);
+      c.quadraticCurveTo(900, 520, 930, 530);
+      c.moveTo(960, 560);
+      c.quadraticCurveTo(1000, 580, 1010, 620);
+      c.moveTo(1040, 500);
+      c.quadraticCurveTo(1050, 540, 1046, 580);
+      c.stroke();
+      c.restore();
       c.restore();
       // 머리맡 탁자 위 전화기 — 선이 끊겨 바닥 쪽으로 늘어져 있다
       c.save();
@@ -317,6 +513,12 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
   const s22: SceneFn = (c, f) => {
     const t = f.t;
     dawnPaper(c);
+    // 천천히 다가간다(창턱 높이를 축으로 — 창턱과 그 위 자막은 제자리)
+    const zz = 1 + 0.012 * f.age;
+    c.save();
+    c.translate(520, 604);
+    c.scale(zz, zz);
+    c.translate(-520, -604);
     // 큰 창 — 밖은 더 밝은 새벽, 눈
     const WX = 600;
     const WY = 70;
@@ -345,10 +547,31 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
     snow(c, t, { n: 70, color: '#ffffff', speed: 30, size: 2.2, seed: 71 });
     c.restore();
     windowFrame(c, WX, WY, WW, WH, INK, 6);
-    // 아야 실루엣(옆모습, 창을 본다) — 숨 쉬듯 조금, 「So next Christmas」에서 고개를 숙인다
-    const down = span01(t, K.chunk(18, 0) - 0.2, K.chunk(18, 0) + 1);
-    const pose = P({ face: 0.95, head: lerp(-0.04, 0.16, down) + 0.015 * Math.sin(t * 1.7), lean: 0.02, la: [-0.1, -0.05], ra: [0.12, 0.6] });
-    drawAya(c, 360, 1260, 1080, pose, t, { silhouette: INK, wind: 0.05 * Math.sin(t * 0.7) });
+    // 창 빛이 왼쪽 벽으로 번진다
+    glow(c, WX + 20, WY + WH * 0.45, 520, '#ffffff', 0.35);
+    // 아야 옆모습 실루엣(창을 본다) — 숨 쉬듯 조금, 「So next Christmas」에서 고개를 숙인다
+    const down = easeInOut(span01(t, K.chunk(18, 0) - 0.2, K.chunk(18, 0) + 1));
+    const HX = 410;
+    const HY = 300;
+    const HS = 2.6;
+    profileSilhouette(c, HX, HY, HS, { nod: lerp(-0.03, 0.13, down) + 0.012 * Math.sin(t * 1.3), t, ink: INK, rim: '#eef3f7' });
+    // 유리에 맺히는 입김 — 숨을 내쉴 때마다 희게 번졌다 사라진다(고개를 숙이면 조금 아래)
+    const mouth: Pt = [WX + 22, HY + 30 * HS + 40 * down];
+    const breath = Math.max(0, Math.sin(((t - f.span.start) / 3.1) * TAU - 0.6)) ** 2;
+    if (breath > 0.01) {
+      c.save();
+      c.beginPath();
+      c.rect(WX + 6, WY, WW, WH);
+      c.clip();
+      const g2 = c.createRadialGradient(mouth[0], mouth[1], 0, mouth[0], mouth[1], 46);
+      g2.addColorStop(0, `rgba(255,255,255,${0.55 * breath})`);
+      g2.addColorStop(0.6, `rgba(255,255,255,${0.22 * breath})`);
+      g2.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g2;
+      c.fillRect(mouth[0] - 50, mouth[1] - 50, 100, 100);
+      c.restore();
+    }
+    c.restore();
     // 앞쪽 창턱 — 실루엣 아랫부분을 가리고 자막이 그 위에 놓인다(남색 자막이 남색 실루엣에 묻히지 않게)
     c.save();
     c.fillStyle = PALE;

@@ -4,7 +4,7 @@
 // → 35 전구가 하나씩 꺼지며 줄이 다시 전화선으로 감기고, 판이 크림 종이로.
 import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
-import { type Pose, drawAya, walkAt, washPal } from './aya';
+import { AYA_CARD, BERET, type Pose, drawAya, walkAt, washPal } from './aya';
 import { CORD, type CordStyle, drawCord, drawWire, heartPts, line, pointAt, sag } from './cord';
 import { DANCE_BASE, HOOK_BIG, hookAt } from './dance';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, snow, span01, zoomAt } from './kit';
@@ -81,6 +81,177 @@ function koLine(c: Ctx, K: Kit, text: string | undefined, color: string) {
   c.font = `700 20px ${K.fonts.ko}`;
   c.fillStyle = color;
   c.fillText(text, W / 2, H - 38);
+  c.restore();
+}
+
+/**
+ * 아주 작은 뒷모습 아야(지붕 위에서 내려다본 거리) — (x, ground) 발, h 키. 긴 라벤더 머리가 등을 덮고, 기울여 쓴 검은 베레모,
+ * 머리 양옆으로 흰 원피스 치맛자락과 노란 단, 걸을 때 다리와 소매가 번갈아. 앞 컷(32)에서 걷던 아야를 위에서 본다.
+ */
+function ayaBack(c: Ctx, x: number, ground: number, h: number, nb: number) {
+  const ph = nb * Math.PI;
+  const lw = Math.max(1, h * 0.018);
+  c.save();
+  c.translate(x, ground - Math.abs(Math.sin(ph)) * h * 0.012);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.strokeStyle = INK;
+  c.lineWidth = lw;
+  // 그림자
+  c.fillStyle = 'rgba(31,42,68,0.18)';
+  c.beginPath();
+  c.ellipse(0, 0, h * 0.16, h * 0.035, 0, 0, TAU);
+  c.fill();
+  // 다리 — 번갈아 한쪽 발이 조금 들린다
+  for (const side of [-1, 1]) {
+    const up = Math.max(0, Math.sin(ph) * side) * h * 0.035;
+    c.strokeStyle = INK;
+    c.lineWidth = h * 0.056 + lw;
+    c.beginPath();
+    c.moveTo(side * h * 0.045, -h * 0.4);
+    c.lineTo(side * h * 0.05, -up - h * 0.02);
+    c.stroke();
+    c.strokeStyle = AYA_CARD.skin;
+    c.lineWidth = h * 0.056 - lw * 0.4;
+    c.stroke();
+    c.fillStyle = GOLD;
+    c.beginPath();
+    c.ellipse(side * h * 0.05, -up - h * 0.012, h * 0.034, h * 0.02, 0, 0, TAU);
+    c.fill();
+    c.lineWidth = lw * 0.8;
+    c.strokeStyle = INK;
+    c.stroke();
+  }
+  // 소매(팔) — 걸음과 반대로 흔들림
+  for (const side of [-1, 1]) {
+    const sw = Math.sin(ph) * side * h * 0.03;
+    c.fillStyle = AYA_CARD.dress;
+    c.strokeStyle = INK;
+    c.lineWidth = lw;
+    c.beginPath();
+    c.moveTo(side * h * 0.1, -h * 0.76);
+    c.lineTo(side * h * 0.17 + sw * 0.4, -h * 0.56);
+    c.lineTo(side * h * 0.12 + sw, -h * 0.53);
+    c.lineTo(side * h * 0.08, -h * 0.68);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  // 원피스(치마가 퍼진다) + 노란 단
+  c.fillStyle = AYA_CARD.dress;
+  c.beginPath();
+  c.moveTo(-h * 0.1, -h * 0.78);
+  c.lineTo(h * 0.1, -h * 0.78);
+  c.lineTo(h * 0.17, -h * 0.38);
+  c.lineTo(-h * 0.17, -h * 0.38);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = GOLD;
+  c.fillRect(-h * 0.168, -h * 0.415, h * 0.336, h * 0.03);
+  // 긴 머리 — 등을 덮어 허벅지까지
+  c.fillStyle = AYA_CARD.hair;
+  c.beginPath();
+  c.moveTo(-h * 0.075, -h * 0.9);
+  c.quadraticCurveTo(-h * 0.11, -h * 0.66, -h * 0.125, -h * 0.44);
+  c.quadraticCurveTo(0, -h * 0.4 + Math.sin(ph) * h * 0.006, h * 0.125, -h * 0.44);
+  c.quadraticCurveTo(h * 0.11, -h * 0.66, h * 0.075, -h * 0.9);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // 머리 끝 가닥 사이
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  c.moveTo(-h * 0.03, -h * 0.6);
+  c.lineTo(-h * 0.04, -h * 0.43);
+  c.moveTo(h * 0.035, -h * 0.62);
+  c.lineTo(h * 0.045, -h * 0.43);
+  c.stroke();
+  c.globalAlpha = 1;
+  // 뒷머리(둥근 머리) + 기울여 쓴 베레모
+  c.beginPath();
+  c.arc(0, -h * 0.87, h * 0.075, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.fillStyle = BERET.color;
+  c.beginPath();
+  c.ellipse(h * 0.018, -h * 0.935, h * 0.1, h * 0.04, -0.22, 0, TAU);
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+
+/**
+ * 내려다보는 자리 — 화면 아래를 가로지르는 가까운 지붕 마루(눈이 덮여 크림색, 아래 끝에 빨간 기와가 조금)와 왼쪽 굴뚝.
+ * 자막이 눈 덮인 마루 위에 놓인다(빨간 기와 위에 남색 자막이 걸리면 안 읽혔다).
+ */
+function nearRoof(c: Ctx) {
+  c.save();
+  c.lineJoin = 'round';
+  const ridge = (x: number) => 600 + 8 * Math.sin(x * 0.004 + 0.6);
+  // 기와(마루 아래로 조금 보인다)
+  c.fillStyle = RED;
+  c.fillRect(-10, 700, W + 20, 40);
+  c.strokeStyle = COL.cherryDeep;
+  c.lineWidth = 3;
+  c.beginPath();
+  for (let x = -10; x < W + 20; x += 44) {
+    c.moveTo(x, 709);
+    c.quadraticCurveTo(x + 22, 722, x + 44, 709);
+  }
+  c.stroke();
+  // 굴뚝(왼쪽 끝 — 화면 밖으로 조금 잘린다)
+  const cx = -14;
+  const top = 446;
+  c.fillStyle = '#b94a3e';
+  c.strokeStyle = INK;
+  c.lineWidth = 3;
+  c.beginPath();
+  c.rect(cx, top, 78, ridge(30) - top + 10);
+  c.fill();
+  c.stroke();
+  c.lineWidth = 1.6;
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  for (let y = top + 18, k = 0; y < ridge(30); y += 18, k++) {
+    c.moveTo(cx, y);
+    c.lineTo(cx + 78, y);
+    const off = k % 2 ? 20 : 44;
+    c.moveTo(cx + off, y - 18);
+    c.lineTo(cx + off, y);
+  }
+  c.stroke();
+  c.globalAlpha = 1;
+  c.fillStyle = CREAM;
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(cx - 8, top + 6);
+  c.quadraticCurveTo(cx + 39, top - 22, cx + 86, top + 6);
+  c.quadraticCurveTo(cx + 62, top + 14, cx + 42, top + 8);
+  c.quadraticCurveTo(cx + 16, top + 16, cx - 8, top + 6);
+  c.fill();
+  c.stroke();
+  // 눈 덮인 마루 — 위는 둥글게 쌓이고 아래 끝은 처마에서 물결
+  c.beginPath();
+  c.moveTo(-10, ridge(-10));
+  for (let x = -10; x <= W + 10; x += 16) c.lineTo(x, ridge(x) - 3 * Math.sin(x * 0.05));
+  c.lineTo(W + 10, 700);
+  for (let x = W + 10; x >= -10; x -= 22) c.lineTo(x, 700 + 4 * Math.sin(x * 0.13));
+  c.closePath();
+  c.fillStyle = CREAM;
+  c.fill();
+  c.strokeStyle = INK;
+  c.lineWidth = 3;
+  c.stroke();
+  // 눈 위 결(옅은 선 두 줄)
+  c.globalAlpha = 0.25;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(60, 612);
+  c.quadraticCurveTo(300, 606, 520, 614);
+  c.moveTo(820, 616);
+  c.quadraticCurveTo(1020, 610, 1240, 620);
+  c.stroke();
   c.restore();
 }
 
@@ -348,7 +519,13 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
         c.fill();
       }
     }
+    // 그 거리를 걷는 아야(앞 컷의 걸음) — 카메라가 같은 빠르기로 위에서 따라간다
+    const AZ = 0.16;
+    ayaBack(c, VP[0] + 6, depthY(AZ), 190 * depthS(AZ), nb(t));
     snow(c, t, { n: 110, color: INK, speed: 34, size: 2.2, alpha: 0.55, seed: 87 });
+    // 내려다보는 자리 — 가까운 지붕 끝, 그 앞을 지나는 큰 눈송이
+    nearRoof(c);
+    snow(c, t, { n: 24, color: INK, speed: 76, size: 4.6, alpha: 0.42, seed: 91 });
   };
 
   // ── 34 가장 큰 춤(후렴 훅을 두 팔로) — 정면, 금박 별 ─────────────────────────────
