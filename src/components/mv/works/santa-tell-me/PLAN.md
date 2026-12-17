@@ -31,7 +31,9 @@ DB `lyrics`(영어 원문 + 한국어 번역)를 가사 사이트와 대조했�
 | 1절 | I'm **trying** to play it cool | I'm **tryna** play it cool | 표기 차이 — 두기 |
 | 브릿지 | like **ooh** / **25th** | like **oh-oh-oh** / **twenty-fifth** | 표기 차이 — 두기 |
 
-- 두 번째 출처로 한 번 더 확인한 뒤 DB를 고친다(`scripts/db/fix-lyrics.mjs`, 운영 DB 쓰기라 **사용자 확인 뒤**).
+- 두 번째 출처 [LyricsTranslate](https://lyricstranslate.com/en/ariana-grande-santa-tell-me-lyrics.html)(Musixmatch 제공)도 '고칠 후보' 4곳이 KaraFun과 같다 →
+  **2026-12-17 사용자 확인 뒤 DB를 고쳤다**(`fix-lyrics.mjs --apply` 4회, 이전 가사는 `D:\cache\ayauke-mv\lyrics-backup\68610d1f…-2026-12-17T01-35-*.txt`).
+- 「Let it snow is blasting **now**」는 출처가 갈린다(KaraFun now / LyricsTranslate out) → DB 그대로 now.
 - 화면 가사는 고친 공식 가사. 한국어 줄은 DB 번역을 다듬어 쓴다(지금 초안은 작업 폴더 `lyrics.txt`).
 - 정렬용 `lyrics.txt`(34줄, 덩어리 ` | `, 탭 뒤 한국어)와 정렬 결과 `lyrics.aligned.json`은 작업 폴더에 있다.
 
@@ -209,4 +211,7 @@ DB `lyrics`(영어 원문 + 한국어 번역)를 가사 사이트와 대조했�
 ## 진행 상황
 
 - [x] 0 곡 조사 · 0-1 가사 대조(한 출처) · 1 클립 확정(12/14) · 2 오디오·분리·분석 · 3 큰 박 · 4 인물 자료(화면)
-- [ ] 5 연출 참고 보드 · 6 사용자 확인 → 뼈대 → 편집기 탭 → 제작 → 내 검수 → 사용자 검수 → 내보내기·마스터링·업로드
+- [x] 6 사용자 확인(2026-12-17): A안 전화선(하니하트 실전화와 겹치는 점을 알리고도 그대로), 사이트 MV, DB 가사 4곳 고침
+- [x] 뼈대: `timeline.ts` 40컷(가사 덩어리에 붙임), `index.ts` 콘티 화면, `lyrics.json`(후렴2·마지막 후렴 일부·드롭은 후렴1 틀로 채운 초안), draft 등록
+- [ ] **편집기 탭**(`/mv/OL9zru8t9zzD/edit`) — 특히 후렴2(112.9~), 26줄 「Oh, baby / Santa, tell me ×3」(149.6~162.9), 박 보정
+- [ ] 5 연출 참고 보드 · 제작 → 내 검수 → 사용자 검수 → 내보내기·마스터링·업로드
