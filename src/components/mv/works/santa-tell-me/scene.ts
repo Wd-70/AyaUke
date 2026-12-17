@@ -13,6 +13,7 @@ import { scenesChorus2 } from './s5-chorus2';
 import { scenesBridge } from './s6-bridge';
 import { scenesDrop } from './s7-drop';
 import { scenesClaps } from './s8-claps';
+import { drawThumb } from './thumb';
 import { BAR, BEAT_PERIOD, BEAT_PHASE, CUES, DURATION, LYRICS, SCENES, barTime, scenesOf } from './timeline';
 
 export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRenderer {
@@ -186,6 +187,14 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
       derive();
     },
     scenes: () => spans.map(({ id, start, end }) => ({ id, start, end })),
+    thumbnail(main, portrait) {
+      const s = main.canvas.width / W;
+      main.setTransform(s, 0, 0, s, 0, 0);
+      main.globalAlpha = 1;
+      main.globalCompositeOperation = 'source-over';
+      main.filter = 'none';
+      drawThumb(main, fonts, portrait);
+    },
     render(main, frame) {
       const s = main.canvas.width / W;
       const reset = (c: CanvasRenderingContext2D) => {

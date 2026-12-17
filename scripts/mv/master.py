@@ -6,8 +6,10 @@
   3) 점검: 목표 ±0.5 LU, 트루 피크 ≤ 천장, 클리핑 없음, 모노 합침에서 6dB 넘게 빠지는 대역 없음(mastering-engineer 스킬의 점검 목록에서 가져옴)
   4) 미리 듣기: 같은 구간을 AAC 128k로 — 처리 전 / 처리 전을 유튜브처럼 목표 크기로 맞춘 것 / 처리 후
 
-사용: python scripts/mv/master.py --song kawaikute [--target -13] [--ceiling -1.0] [--hpf 35] [--preview 44,30]
+사용: python scripts/mv/master.py --song kawaikute [--target -13] [--ceiling -1.0] [--hpf 35] [--preview 44,30] [--input source-clean.wav]
       (--preview는 MV 시각 시작,길이 — 클립 시각 = MV 시각인 기준 클립 기준)
+      --input: 작업 폴더 안의 다른 원본(source.wav와 같은 시간축) — 노래 앞 말소리를 분리해 지운 판 등.
+      source.wav가 아니면 보고서에 input으로 남고, export.mjs는 작품의 mute(말소리 구간 음소거)를 건너뛴다(이미 지웠으므로).
 결과: D:/cache/ayauke-mv/work/<곡>/mastered.wav · master-report.json · master-preview/*.m4a
 """
 import argparse
@@ -124,11 +126,12 @@ def main():
     # 기본 B(−12dB) — 2026-12-09 사용자가 비교해 듣고 여섯 곡 모두 B로 정함(C −5는 과한 부분이 있었다). 끄려면 --parallel off
     p.add_argument("--parallel", default="-12", help="병렬 압축 복사본을 섞는 양(dB). off = 안 함")
     p.add_argument("--out", default=None, help="결과 wav(기본 work/<곡>/mastered.wav)")
+    p.add_argument("--input", default="source.wav", help="작업 폴더 안의 원본 wav(source.wav와 같은 시간축)")
     o = p.parse_args()
 
     work = WORK / o.song
     src = json.loads((work / "source.json").read_text(encoding="utf-8"))
-    x, sr = sf.read(work / "source.wav", dtype="float32", always_2d=True)
+    x, sr = sf.read(work / o.input, dtype="float32", always_2d=True)
     if x.shape[1] == 1:
         x = np.repeat(x, 2, axis=1)
     off = float(src.get("offset", 0))
@@ -166,7 +169,7 @@ def main():
         "mono_fold": "PASS" if min(after["mono_fold_db"].values()) > -6 else "FAIL",
         "phase": "PASS" if after["lr_correlation"] > 0 else "WARN",
     }
-    report = {"song": o.song, "target_lufs": o.target, "ceiling_dbtp": o.ceiling, "steps": steps, "before": before, "after": after, "checks": checks}
+    report = {"song": o.song, "input": o.input, "target_lufs": o.target, "ceiling_dbtp": o.ceiling, "steps": steps, "before": before, "after": after, "checks": checks}
     (out.with_suffix(".json") if o.out else work / "master-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
     if o.preview:
@@ -174,8 +177,8 @@ def main():
         pv = work / "master-preview"
         pv.mkdir(exist_ok=True)
         s = off + start
-        aac(work / "source.wav", pv / f"{o.song}-1-before.m4a", s, length)
-        aac(work / "source.wav", pv / f"{o.song}-2-before-at-target.m4a", s, length, o.target - before["lufs"])
+        aac(work / o.input, pv / f"{o.song}-1-before.m4a", s, length)
+        aac(work / o.input, pv / f"{o.song}-2-before-at-target.m4a", s, length, o.target - before["lufs"])
         aac(out, pv / f"{o.song}-3-after.m4a", s, length)
 
     print(json.dumps({"steps": steps, "before": {k: before[k] for k in ("lufs", "true_peak_db", "clipped_samples", "lr_correlation")},

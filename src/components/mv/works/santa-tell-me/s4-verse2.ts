@@ -417,19 +417,77 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
     const fire = span01(t, K.chunk(16, 1) - 0.1, K.chunk(16, 1) + 0.7);
     const tip: Pt = [760, 300];
     zoomAt(c, 1 + 0.05 * f.age, tip[0], tip[1], () => {
-      // 성냥갑
+      // 성냥갑(비스듬히 위에서) — 뚜껑 무늬, 옆면 긁는 띠(사포 점·긁힌 자국), 왼쪽으로 조금 빼낸 서랍 속 성냥 머리들
       c.save();
       c.strokeStyle = INK;
       c.lineWidth = 3;
-      c.fillStyle = PALE;
+      c.lineJoin = 'round';
+      const quad = (pts: Pt[], fill: string) => {
+        c.beginPath();
+        pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+        c.closePath();
+        c.fillStyle = fill;
+        c.fill();
+        c.stroke();
+      };
+      // 서랍(왼쪽으로 빠져나옴) — 안쪽 바닥, 성냥 머리, 앞면
+      quad([[118, 566], [164, 524], [232, 524], [186, 566]], '#c3cfda');
+      c.fillStyle = '#3a3f4f';
+      for (let i = 0; i < 6; i++) {
+        const u = (i + 0.5) / 6;
+        c.beginPath();
+        c.ellipse(lerp(130, 172, u) + 6, lerp(560, 530, u), 7, 5.5, -0.5, 0, TAU);
+        c.fill();
+      }
+      quad([[118, 566], [186, 566], [186, 636], [118, 636]], '#dfe7ee');
+      // 상자 — 옆면(긁는 띠) · 앞면 · 뚜껑
+      quad([[470, 566], [516, 524], [516, 608], [470, 650]], '#5a6273');
+      c.save();
       c.beginPath();
-      c.roundRect(180, 500, 280, 150, 10);
-      c.fill();
+      c.moveTo(470, 566);
+      c.lineTo(516, 524);
+      c.lineTo(516, 608);
+      c.lineTo(470, 650);
+      c.closePath();
+      c.clip();
+      c.fillStyle = '#8f97a6';
+      for (let i = 0; i < 70; i++) {
+        c.beginPath();
+        c.arc(468 + hash(i * 3 + 1) * 50, 520 + hash(i * 5 + 2) * 132, 1.1, 0, TAU);
+        c.fill();
+      }
+      c.strokeStyle = '#c3cfda';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(478, 585);
+      c.lineTo(508, 572);
+      c.moveTo(480, 604);
+      c.lineTo(504, 596);
       c.stroke();
+      c.restore();
+      quad([[186, 566], [470, 566], [470, 650], [186, 650]], PALE);
+      quad([[186, 566], [232, 524], [516, 524], [470, 566]], '#e8eef3');
+      // 뚜껑 무늬 — 안쪽 테두리와 작은 별 하나
+      c.save();
+      c.lineWidth = 2;
+      c.globalAlpha = 0.6;
+      quad([[214, 560], [244, 532], [494, 532], [464, 560]], 'rgba(0,0,0,0)');
+      c.globalAlpha = 1;
+      c.fillStyle = INK;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 ? 4.5 : 10;
+        c.lineTo(355 + Math.cos(a) * rr * 1.3, 546 + Math.sin(a) * rr * 0.75);
+      }
+      c.closePath();
+      c.fill();
+      c.restore();
+      // 앞면 띠
       c.globalAlpha = 0.3;
       c.fillStyle = INK;
-      c.fillRect(180, 500, 280, 26);
-      c.fillRect(180, 624, 280, 26);
+      c.fillRect(186, 566, 284, 16);
+      c.fillRect(186, 634, 284, 16);
       c.restore();
       // 성냥개비(비스듬히) — 탄 머리
       c.save();
@@ -437,14 +495,35 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
       c.rotate(-0.62);
       c.strokeStyle = INK;
       c.lineWidth = 3;
-      c.fillStyle = '#e6dccb';
+      // 머리 쪽이 그을린 나뭇개비(나뭇결 두 줄) + 숯이 된 머리(울퉁불퉁)
+      const stick = c.createLinearGradient(-430, 0, 0, 0);
+      stick.addColorStop(0, '#e6dccb');
+      stick.addColorStop(0.78, '#e2d6c2');
+      stick.addColorStop(0.92, '#8d8578');
+      stick.addColorStop(1, '#4a4a52');
+      c.fillStyle = stick;
       c.beginPath();
       c.roundRect(-430, -9, 420, 18, 4);
       c.fill();
       c.stroke();
+      c.save();
+      c.globalAlpha = 0.25;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(-410, -3);
+      c.lineTo(-120, -2);
+      c.moveTo(-380, 3);
+      c.lineTo(-180, 4);
+      c.stroke();
+      c.restore();
       c.fillStyle = '#3a3f4f';
       c.beginPath();
-      c.ellipse(4, 0, 22, 16, 0, 0, TAU);
+      for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * TAU;
+        const rr = 1 + 0.12 * Math.sin(i * 2.7 + 1);
+        c.lineTo(4 + Math.cos(a) * 22 * rr, Math.sin(a) * 16 * rr);
+      }
+      c.closePath();
       c.fill();
       c.stroke();
       c.restore();

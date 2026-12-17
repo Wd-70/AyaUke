@@ -73,7 +73,13 @@ async function ensureFootage(dir, src) {
   // 마스터링한 소리(master.py → mastered.wav)가 있으면 그것을 쓴다 — 같은 시간축. --raw-audio면 원본 그대로
   const mastered = path.join(work, 'mastered.wav');
   const audio = !o['raw-audio'] && fs.existsSync(mastered) ? mastered : path.join(work, 'source.wav');
-  console.log(`소리: ${path.basename(audio)}`);
+  // 마스터링 원본이 source.wav가 아니면(노래 앞 말소리를 분리해 지운 판 등 — master.py --input) 작품의 mute 구간은 이미 처리된 것
+  let cleaned = null;
+  if (audio === mastered && fs.existsSync(path.join(work, 'master-report.json'))) {
+    const input = JSON.parse(fs.readFileSync(path.join(work, 'master-report.json'), 'utf8')).input;
+    if (input && input !== 'source.wav') cleaned = input;
+  }
+  console.log(`소리: ${path.basename(audio)}${cleaned ? ` (원본 ${cleaned} — 말소리를 지운 판이라 mute 구간 음소거는 건너뜀)` : ''}`);
   const footDir = path.join(work, 'export', `footage${FOOTAGE_FPS}`);
   if (!o['no-footage']) await ensureFootage(footDir, src);
 
@@ -90,7 +96,7 @@ async function ensureFootage(dir, src) {
   await page.waitForFunction(() => typeof window.__mvExport?.render === 'function', null, { timeout: 180000 });
   const duration = await page.evaluate(() => window.__mvExport.duration);
   // 작품이 끈 구간(노래 앞 말소리 등, 클립 시각) — 사이트에서 플레이어를 잠깐 음소거하는 것과 같은 구간을 0으로
-  const mute = await page.evaluate(() => window.__mvExport.mute ?? []);
+  const mute = cleaned ? [] : await page.evaluate(() => window.__mvExport.mute ?? []);
 
   const from = Number(o.from ?? 0);
   const to = Math.min(Number(o.to ?? duration), duration);
