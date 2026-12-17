@@ -1,83 +1,28 @@
-import { beatGrid, decodeEnvelope, lineAt, sectionAt } from '../../engine';
-import type { MvRenderer, MvWork } from '../../types';
-import { ENVELOPE } from './envelope';
-import { BEAT_PERIOD, BEAT_PHASE, CUES, CUE_LIST, DURATION, LYRICS, SCENES, scenesOf } from './timeline';
+import { Dela_Gothic_One, Fraunces, Gowun_Batang, Shrikhand, Yellowtail } from 'next/font/google';
+import { CHANNEL_TAG } from '../../thumb-portrait';
+import type { MvWork } from '../../types';
+import { createSantaRenderer } from './scene';
+import { BEAT_PERIOD, BEAT_PHASE, CUE_LIST, DURATION, LYRICS } from './timeline';
 
-const envelope = decodeEnvelope(ENVELOPE);
-const grid = (offset: number) => beatGrid(BEAT_PERIOD, BEAT_PHASE + offset);
+// 캔버스 전용 폰트 — preload 없이 렌더 전에 document.fonts.load로 받는다(PLAN.md '글꼴 짝')
+const display = Shrikhand({ weight: '400', subsets: ['latin'], preload: false });
+const script = Yellowtail({ weight: '400', subsets: ['latin'], preload: false });
+const cap = Fraunces({ weight: '600', subsets: ['latin'], preload: false });
+const ko = Gowun_Batang({ weight: '700', subsets: ['latin'], preload: false });
+// 썸네일 채널 꼬리표 전용(MV 화면엔 안 쓴다) — 다른 작품 썸네일과 같은 글꼴
+const tag = Dela_Gothic_One({ weight: '400', subsets: ['latin'], preload: false });
 
-// 편집용 콘티(뼈대). 컷 설명·지금 가사 덩어리·박을 보여 준다 — 장면은 탭 뒤에 그린다.
-function createRenderer(): MvRenderer {
-  let lines = LYRICS;
-  let offset = CUES.beatOffset;
-  let spans = scenesOf(lines, offset);
-  let beat = grid(offset);
-
-  return {
-    setLyrics(next) {
-      lines = next;
-      spans = scenesOf(lines, offset);
-    },
-    setCues({ beatOffset = CUES.beatOffset }) {
-      offset = beatOffset;
-      beat = grid(offset);
-      spans = scenesOf(lines, offset);
-    },
-    scenes: () => spans,
-    render(c, frame) {
-      const t = frame.t ?? 0;
-      const span = sectionAt(spans, t);
-      const index = spans.indexOf(span);
-      const cut = SCENES[index];
-      const line = lineAt(lines, t);
-      const count = ((beat.index(t) % 4) + 4) % 4;
-      c.save();
-      c.setTransform(c.canvas.width / 1280, 0, 0, c.canvas.height / 720, 0, 0);
-      c.fillStyle = '#1d2238';
-      c.fillRect(0, 0, 1280, 720);
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      const label = (text: string, y: number, size: number, color: string) => {
-        c.font = `600 ${size}px system-ui, sans-serif`;
-        c.fillStyle = color;
-        c.fillText(text, 640, y, 1170);
-      };
-      label(`Santa Tell Me    /    콘티 ${index + 1} / ${SCENES.length}    /    ${cut.part}`, 78, 32, '#ff8a8a');
-      label(cut.what, 211, 42, '#fff4e6');
-      label(cut.tech, 291, 30, '#b9c2dc');
-      label(`${span.start.toFixed(2)} – ${span.end.toFixed(2)}초`, 355, 25, '#b9c2dc');
-
-      if (line) {
-        c.font = '700 46px system-ui, sans-serif';
-        c.textAlign = 'left';
-        const texts = line.ja.map((chunk) => chunk.text.replace(/　/g, ' '));
-        const widths = texts.map((s) => c.measureText(s).width);
-        const total = widths.reduce((sum, w) => sum + w, 0);
-        c.save();
-        c.translate(640, 470);
-        c.scale(Math.min(1, 1170 / total), 1);
-        let x = -total / 2;
-        line.ja.forEach((chunk, j) => {
-          c.fillStyle = chunk.t > t ? '#7f88a6' : line.ja[j + 1]?.t <= t ? '#fff4e6' : '#8ee6cf';
-          c.fillText(texts[j], x, 0);
-          x += widths[j];
-        });
-        c.restore();
-        c.textAlign = 'center';
-        if (line.ko) label(line.ko, 530, 26, '#b9c2dc');
-      }
-      c.textAlign = 'center';
-      label(`${t.toFixed(2)}초    ·    96 BPM    ·    ${count + 1}박`, 600, 26, '#fff4e6');
-      for (let i = 0; i < 4; i++) {
-        c.fillStyle = i === count ? (i === 0 ? '#ff8a8a' : '#8ee6cf') : '#3c4462';
-        c.fillRect(464 + i * 92, 650, 76, i === count ? 8 + 13 * beat.pulse(t) : 8);
-      }
-      c.fillStyle = '#ff8a8a';
-      c.fillRect(0, 714, 1280 * envelope('low', t), 6);
-      c.restore();
-    },
-  };
-}
+const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?.,:;\'’"-–—()&/ ';
+const koText = LYRICS.map((l) => l.ko ?? '').join('');
+/** 장면·콘티에 쓰는 한국어(가사 밖) — 장면 파일의 글자에서 모았다 */
+const extraKo =
+  '아야원본래플레이어에서재생하면가시작됩니다앞전주훅절후렴브릿지정지드롭마지막손뼉끝남색밤불켜진창하나아주멀리안탁자위수화기꼬인선바닥까지늘어져있다' +
+  '뒷옆모습든다이얼돌아간밝은진짜밖은하늘꼬불길을그린굴뚝올라산타집쪽가랜드전구줄로바뀌며씩크림종이파티룸벽기대태연한척그사람의실루엣방을가로지르고' +
+  '고개따라라디오글자튀어나오귀막는천장겨우살이피줄기이어진다손목에번감긴빨강바탕단어그림두개서로비켜간전신들고바퀴선물상자리본풀려눈덮인발자국' +
+  '새해아침빈베개끊어꺼진성냥작은불씨주황점둘갈라졌새벽회청화면가르는세로띠민트분할칸마다각도잇는합쳐지춤짙은난로의자윤곽일어나젓는반주검정떨린' +
+  '하트활짝웃는체리판바뀌걸린거리걷지붕내려다봄가장큰동작금박꺼지다시도장귀에대고창가앉내려놓망점색인쇄첫제목원곡자계속물러남와이드검정에서천천히' +
+  '다가감미디엄원정면그려지는팬클로즈업찍힘옆으로트래킹키네틱박튐위에서걸음꽉찬가장자리잘림좌우대칭투영비스듬바램만느린이동여백역광벌어짐' +
+  '연기낮은훅꺼짐빈하나만감김한마디얼굴운데';
 
 const work: MvWork = {
   title: 'Santa Tell Me',
@@ -86,8 +31,23 @@ const work: MvWork = {
   lyrics: LYRICS,
   cues: CUE_LIST,
   beat: { period: BEAT_PERIOD, phase: BEAT_PHASE },
-  fonts: [],
-  createRenderer,
+  fonts: [
+    { family: display.style.fontFamily, text: `${latin}` },
+    { family: script.style.fontFamily, text: latin },
+    { family: cap.style.fontFamily, text: latin },
+    { family: ko.style.fontFamily, text: `${koText}${extraKo}${latin}·` },
+    { family: tag.style.fontFamily, text: CHANNEL_TAG },
+  ],
+  // 노래 앞 4.5~5.4초 "이걸로 갈게요"(반주 위 말소리) — 사이트는 그동안 음소거, 영상판은 말소리를 지운 음원을 쓴다(PLAN.md)
+  mute: [[4.45, 5.45]],
+  createRenderer: (clip) =>
+    createSantaRenderer(clip, {
+      display: display.style.fontFamily,
+      script: script.style.fontFamily,
+      cap: cap.style.fontFamily,
+      ko: ko.style.fontFamily,
+      tag: tag.style.fontFamily,
+    }),
 };
 
 export default work;

@@ -56,6 +56,19 @@ export interface AyaOpts {
    * 내려오고, 묶은 자리에 검은 리본, 정수리에 검은 베레모, 머리카락에 작은 하트·별 핀. 등나무 꽃 장식은 없다.
    */
   twin?: TwinHair;
+  /**
+   * 긴 생머리 + 베레모(Santa Tell Me 클립 2026.11.07의 머리) — 크게 기울여 쓴 베레모(보는 쪽 오른쪽이 내려오고 머리 밖으로 부풂),
+   * 보는 쪽 오른쪽 위에 네모 배지. 꽃 머리핀은 모자 테 아래 관자놀이로 내려온다. 바보털은 모자에 가려진다(트윈테일 베레모와 같은 규칙).
+   */
+  hat?: Hat;
+}
+
+export interface Hat {
+  color: string;
+  /** 네모 배지 바탕색(없으면 배지 없음) */
+  badge?: string;
+  /** 배지의 'A' 글자 색 */
+  mark?: string;
 }
 
 export interface TwinHair {
@@ -368,9 +381,49 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     }
     shape(c, [...lft, ...rgt.reverse()], false);
   };
-  // 등나무 꽃 머리 장식 — 오른쪽 위(보는 쪽에서)
-  const flowerAt: Pt = [hx + 0.074 * sideK, hy - 0.05];
-  const flowerAt2: Pt = [hx + 0.088 * sideK, hy - 0.012];
+  // 등나무 꽃 머리 장식 — 오른쪽 위(보는 쪽에서). 베레모를 쓰면 모자 테 아래 관자놀이로
+  // 옆모습이면 핀은 얼굴이 아니라 관자놀이(머리 가운데쯤)에 온다
+  const flowerAt: Pt = o.hat ? [hx + lerp(0.084 * sideK, -0.004, face), hy - 0.026] : [hx + 0.074 * sideK, hy - 0.05];
+  const flowerAt2: Pt = o.hat ? [hx + lerp(0.094 * sideK, 0.008, face), hy + 0.01] : [hx + 0.088 * sideK, hy - 0.012];
+  /** 긴 생머리 위 베레모 — 테는 이마 위 머리선에, 위는 불룩하게 부풀어 보는 쪽 오른쪽 밖으로 넘친다. 옆모습이면 뒤로 밀린다 */
+  const hatC: Pt = [hx + 0.016 * sideK - face * 0.02, hy - 0.07];
+  const hatRot = 0.14 - face * 0.06;
+  const hatAt = (x: number, y: number): Pt => [hatC[0] + x * Math.cos(hatRot) - y * Math.sin(hatRot), hatC[1] + x * Math.sin(hatRot) + y * Math.cos(hatRot)];
+  const hatShape = () => {
+    const pts: Pt[] = [];
+    const rx = 0.138 * lerp(1, 0.86, face);
+    for (let i = 0; i <= 20; i++) {
+      // 위 반원(불룩) — 오른쪽 끝이 조금 더 길게 늘어진다
+      const a = Math.PI + (i / 20) * Math.PI;
+      const sag = Math.max(0, Math.cos(a)) * 0.014;
+      pts.push(hatAt(Math.cos(a) * rx, Math.sin(a) * 0.084 + sag));
+    }
+    // 테(머리선을 따라 살짝 둥글게)
+    pts.push(hatAt(rx * 0.92, 0.03), hatAt(rx * 0.4, 0.034), hatAt(-rx * 0.35, 0.03), hatAt(-rx * 0.9, 0.022));
+    shape(c, pts);
+  };
+  const badgeShape = () => {
+    const m = hatAt(0.07 * lerp(1, 0.8, face), -0.05);
+    const r = 0.019;
+    const q: Pt[] = [[-r, -r], [r, -r], [r, r], [-r, r]];
+    const rot = hatRot + 0.12;
+    shape(c, q.map(([x, y]) => [m[0] + x * Math.cos(rot) - y * Math.sin(rot), m[1] + x * Math.sin(rot) + y * Math.cos(rot)] as Pt), false);
+  };
+  const badgeMark = () => {
+    const m = hatAt(0.07 * lerp(1, 0.8, face), -0.05);
+    const rot = hatRot + 0.12;
+    const p = (x: number, y: number): Pt => [m[0] + x * Math.cos(rot) - y * Math.sin(rot), m[1] + x * Math.sin(rot) + y * Math.cos(rot)];
+    const a = p(-0.009, 0.011);
+    const b = p(0, -0.011);
+    const d = p(0.009, 0.011);
+    const e = p(-0.0048, 0.0035);
+    const f = p(0.0048, 0.0035);
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.lineTo(d[0], d[1]);
+    c.moveTo(e[0], e[1]);
+    c.lineTo(f[0], f[1]);
+  };
   const flower = () => {
     for (const [at, r] of [[flowerAt, 0.017], [flowerAt2, 0.012]] as const) {
       for (let i = 0; i < 5; i++) {
@@ -572,11 +625,14 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     headNeck();
     sideLocks();
     fringe();
-    if (!twin || twin.noBeret) ahoge();
+    if ((!twin || twin.noBeret) && !o.hat) ahoge();
     if (twin) {
       ribbons();
       if (!twin.noBeret) beret();
-    } else flower();
+    } else {
+      flower();
+      if (o.hat) hatShape();
+    }
   };
   const fillPart = (color: string | CanvasGradient, part: () => void) => {
     c.fillStyle = color;
@@ -737,6 +793,26 @@ export function aya(c: Ctx, x: number, ground: number, h: number, pose: Pose, o:
     if (!twin.noBeret) fillPart(twin.beret, beret);
     // 베레모를 쓰면 바보털은 모자에 눌려 가려진다(사용자 지적) — 모자를 벗은 때만
     else fillPart(pal.accent, ahoge);
+    c.restore();
+    return;
+  }
+  if (o.hat) {
+    // 베레모 — 정수리 윤기·바보털은 모자에 가려진다. 꽃핀은 모자 테 아래에 얹는다
+    fillPart(o.hat.color, hatShape);
+    if (o.hat.badge) {
+      fillPart(o.hat.badge, badgeShape);
+      c.save();
+      c.strokeStyle = o.hat.mark ?? pal.dress;
+      c.lineWidth = 0.0036;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      badgeMark();
+      c.stroke();
+      c.restore();
+    }
+    fillPart(pal.flower, flower);
+    fillPart(pal.flowerCore, flowerCore);
     c.restore();
     return;
   }
