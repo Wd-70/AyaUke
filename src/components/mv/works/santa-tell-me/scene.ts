@@ -7,6 +7,7 @@ import { beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../en
 import { COL, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, type SceneSpan, TONE, type Tone, W, cropRect, paper, printText } from './kit';
 import { scenesIntro } from './s1-intro';
 import { scenesVerse1 } from './s2-verse1';
+import { scenesChorus1 } from './s3-chorus1';
 import { BAR, BEAT_PERIOD, BEAT_PHASE, CUES, DURATION, LYRICS, SCENES, barTime, scenesOf } from './timeline';
 
 export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRenderer {
@@ -59,6 +60,7 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
   const DRAW: Partial<Record<string, SceneFn>> = {
     ...scenesIntro(K),
     ...scenesVerse1(K),
+    ...scenesChorus1(K),
   };
 
   function drawScene(c: CanvasRenderingContext2D, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
