@@ -1,5 +1,5 @@
 // 드롭·마지막 후렴(컷 30~35) — 체리·민트·크림 판이 번갈아, 금박 한 점. 전곡에서 가장 화려하게, 눈·전구(PLAN.md 색 규칙).
-// 30 원본 ③ 전화선 하트 안 활짝 웃는 진짜 아야(D5 3초) → 31 마디마다 판 색이 바뀌며 SANTA TELL ME
+// 30 원본 ③ 전화선 하트 안 활짝 웃는 진짜 아야(D5 3초) → 31 마디마다 판 색이 바뀌며 IF HE / WON'T BE … HERE, 매달린 수화기
 // → 32 전구 줄이 걸린 거리를 아야가 걷는다 → 33 지붕 위에서 내려다본 거리, 눈 → 34 가장 큰 춤, 금박 별
 // → 35 전구가 하나씩 꺼지며 줄이 다시 전화선으로 감기고, 판이 크림 종이로.
 import { TAU, clamp, hash, lerp } from '../../engine';
@@ -8,6 +8,7 @@ import { DANCE, DANCE2, danceAt } from '../odo/pose';
 import { type Pose, drawAya, walkAt, washPal } from './aya';
 import { CORD, type CordStyle, drawCord, drawWire, heartPts, line, pointAt, sag } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, snow, span01, zoomAt } from './kit';
+import { type PhoneLook, handset } from './phone';
 import { bulb, glow, house } from './props';
 
 const RED = COL.cherry;
@@ -112,88 +113,104 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     confettiRain(c, t, K.bar(61), [CREAM, GOLD, MINT]);
   };
 
-  // ── 31 마디마다 판 색이 바뀌며 SANTA TELL ME(한 마디에 한 번) ──────────────
+  // ── 31 부르는 낱말이 그 순간에 찍힌다 — 판 색은 마디마다 한 번만 바뀐다 ─────────────
+  // 민트 「IF HE / WON'T BE,」 → 크림 「IF HE / WON'T BE / HERE」 → 체리: 길게 끄는 「HERE」와 아무도 받지 않는 수화기.
+  // 공식 가사의 "(Santa, tell me)"는 괄호 속 코러스 — 이 클립 반주에도 아야 노래에도 없어서 화면에 쓰지 않는다.
   const PLATES = [MINT, CREAM, RED];
+  const HANG: PhoneLook = { mode: 'print', body: CREAM, ink: COL.cherryDeep, light: '#ffffff' };
+  interface Word {
+    text: string;
+    at: number;
+    x: number;
+    y: number;
+    size: number;
+    rot: number;
+    color?: string;
+  }
   const s31: SceneFn = (c, f) => {
     const t = f.t;
     const b = nb(t);
-    const barN = Math.floor(b / 4);
-    const which = ((barN - 62) % 3 + 3) % 3;
+    // 컷이 시작된 마디가 민트, 다음 마디 크림, 그다음부터 체리(긴 'here'가 끝날 때까지 바꾸지 않는다)
+    const bar0 = Math.floor(nb(f.span.start) / 4);
+    const which = Math.min(2, Math.max(0, Math.floor(b / 4) - bar0));
+    const plateStart = which === 0 ? f.span.start : K.bar(bar0 + which);
+    const age = t - plateStart;
+    const pb = b - nb(plateStart);
     const bg = PLATES[which];
     const ink = bg === RED ? CREAM : bg === MINT ? RED : INK;
+    const deep = bg === RED ? COL.cherryDeep : INK;
     const shade = bg === RED ? COL.cherryDeep : bg === MINT ? COL.mintDeep : COL.creamDeep;
     paper(c, bg, INK, 0.07);
     edgeDots(c, `p${which}`, shade, 13, 0.45);
-    const inBar = b - barN * 4;
-    // 박마다 한 단어씩 놓인다(SANTA 1박, TELL 2박, ME 3박), 넷째 박엔 전화선이 감긴다
-    const words = ['SANTA', 'TELL', 'ME'];
-    const font = K.fonts.display;
-    const layouts: Record<number, { x: number; y: number; size: number; rot: number }[]> = {
-      0: [
-        { x: 330, y: 330, size: 150, rot: -0.06 },
-        { x: 770, y: 312, size: 150, rot: -0.06 },
-        { x: 1090, y: 296, size: 150, rot: -0.06 },
-      ],
-      1: [
-        { x: 640, y: 170, size: 170, rot: 0.05 },
-        { x: 640, y: 350, size: 200, rot: -0.04 },
-        { x: 640, y: 540, size: 230, rot: 0.03 },
-      ],
-      2: [
-        { x: 380, y: 230, size: 230, rot: -0.12 },
-        { x: 760, y: 380, size: 200, rot: -0.12 },
-        { x: 1040, y: 520, size: 210, rot: -0.12 },
-      ],
-    };
-    const L = layouts[which];
-    // 끝까지 움직이게 — 컷 전체가 천천히 다가가고 마디 안에서 글자 판이 조금씩 흐른다
+    // 낱말 시각 = 덩어리 시각 + 실측 음절 간격(2026-12-17 보컬 음높이: 첫 구절 won't +0.89, 둘째 구절 won't +0.52 · here +0.98)
+    const A0 = K.chunk(27, 0);
+    const A1 = K.chunk(27, 1);
+    const HERE_AT = A1 + 0.98;
+    const words: Word[] =
+      which === 0
+        ? [
+            { text: 'IF HE', at: A0 + 0.12, x: 640, y: 245, size: 170, rot: -0.05 },
+            { text: "WON'T BE,", at: A0 + 0.89, x: 640, y: 445, size: 190, rot: -0.05 },
+          ]
+        : which === 1
+          ? [
+              { text: 'IF HE', at: A1, x: 640, y: 140, size: 120, rot: 0.04 },
+              { text: "WON'T BE", at: A1 + 0.52, x: 640, y: 295, size: 150, rot: -0.03 },
+              { text: 'HERE', at: HERE_AT, x: 640, y: 500, size: 230, rot: 0.02, color: RED },
+            ]
+          : [{ text: 'HERE', at: plateStart, x: 500, y: 455, size: 280, rot: -0.06 }];
+    // 판 전체가 고르게 다가오며 옆으로 흐른다(낱말이 다 놓인 뒤에도 멈추지 않게) — 판이 바뀌는 마디 첫 박에서만 끊긴다.
+    // 체리 판은 한 마디보다 길어 조금만 흐른다(많이 흐르면 H가 화면 왼쪽 끝에 닿았다)
     c.save();
-    // 마디마다 판이 바뀌고, 마디 안에서는 판이 고르게 다가오며 옆으로 흐른다(단어가 다 놓인 뒤에도 멈추지 않게)
-    const zz = 1 + 0.012 * f.age + 0.05 * (inBar / 4);
+    const zz = 1 + 0.012 * f.age + 0.012 * pb;
     c.translate(W / 2, H / 2);
     c.scale(zz, zz);
-    c.rotate(0.012 * (inBar - 2));
-    c.translate(-W / 2 - 14 * inBar, -H / 2);
-    if (which === 0) {
-      // 한 줄 — 단어 폭을 재서 사이를 띄워 가운데 맞춤(Shrikhand는 넓어 고정 자리면 붙는다)
-      c.save();
-      c.font = `150px ${font}`;
-      const ws = words.map((w) => c.measureText(w).width);
-      c.restore();
-      const gap = 46;
-      const total = ws.reduce((a, b) => a + b, 0) + gap * 2;
-      const sc = Math.min(1, 1160 / total);
-      let x = W / 2 - (total * sc) / 2;
-      ws.forEach((w, i) => {
-        L[i] = { x: x + (w * sc) / 2, y: 330 - i * 14, size: 150 * sc, rot: -0.06 };
-        x += (w + gap) * sc;
-      });
-    }
-    words.forEach((w, i) => {
-      const k = inBar - i;
+    c.rotate(0.012 * (pb - 2));
+    c.translate(-W / 2 - (which === 2 ? 5 : 14) * pb, -H / 2);
+    const font = K.fonts.display;
+    words.forEach((w) => {
+      const k = (t - w.at) / 0.16;
       if (k < 0) return;
-      const pop = k < 0.25 ? lerp(1.35, 1, easeOut(k / 0.25)) : 1 + 0.03 * Math.exp(-(inBar - Math.floor(inBar)) * 8);
-      const p = L[i];
+      // 넓은 글꼴이라 폭을 재서 줄인다(판 밖으로 넘치지 않게 · 체리 판은 오른쪽에 수화기 자리를 남긴다)
+      c.font = `${w.size}px ${font}`;
+      const size = Math.min(w.size, (w.size * (which === 2 ? 740 : 1060)) / c.measureText(w.text).width);
+      const pop = k < 1 ? lerp(1.35, 1, easeOut(k)) : 1 + 0.03 * pulse(t, 8);
       c.save();
-      c.translate(p.x, p.y);
-      c.rotate(p.rot);
+      c.translate(w.x, w.y);
+      c.rotate(w.rot);
       c.scale(pop, pop);
-      printText(c, w, 0, 0, font, p.size, ink, bg === RED ? COL.cherryDeep : INK, 0.035);
+      printText(c, w.text, 0, 0, font, size, w.color ?? ink, deep, 0.035);
       c.restore();
     });
-    // 넷째 박 — 단어들 아래로 전화선이 한 줄 그어진다
-    const u = clamp((inBar - 3) / 0.9);
-    if (u > 0) {
-      const y = which === 1 ? 640 : which === 0 ? 470 : 620;
-      const Lc = line(sag([120, y], [1160, y + 10], 30, 50));
-      drawCord(c, Lc, { color: ink, shade: shade, ink: bg === RED ? COL.cherryDeep : INK, width: 4, radius: 9, pitch: 12, tilt: 0.45, spin: -t }, 0, u * Lc.total);
+    if (which === 1) {
+      // 'here'가 놓이면 그 아래로 전화선이 그어진다
+      const u = clamp((t - HERE_AT - 0.15) / 1.0);
+      if (u > 0) {
+        const Lc = line(sag([210, 602], [1070, 608], 20, 50));
+        drawCord(c, Lc, { color: RED, shade: COL.cherryDeep, ink: INK, width: 4, radius: 9, pitch: 12, tilt: 0.45, spin: -t }, 0, u * Lc.total);
+      }
+    }
+    if (which === 2) {
+      // 아무도 받지 않는 수화기 — 위에서 떨어져 감긴 선에 매달려 통통 튀다가 계속 흔들린다
+      // 'HERE'와 떨어진 오른쪽에 매단다(붙어 있으면 수화기가 글자 끝의 괄호처럼 읽혔다)
+      const hang: Pt = [1110, -40];
+      const len = 290 - 290 * Math.exp(-5 * age) * Math.cos(8 * age);
+      const swing = 0.26 * Math.exp(-0.6 * age) * Math.sin(age * 4.6) + 0.07 * Math.sin(t * 2.2);
+      const plug: Pt = [hang[0] + Math.sin(swing) * len, hang[1] + Math.cos(swing) * len];
+      // 선이 붙는 끝(plug)이 위를 보게 — 수화기 긴 축이 선 방향과 나란히
+      const rot = Math.atan2(-Math.cos(swing), -Math.sin(swing));
+      const s = 190;
+      const ox = 0.6 * s * Math.cos(rot) - 0.17 * s * Math.sin(rot);
+      const oy = 0.6 * s * Math.sin(rot) + 0.17 * s * Math.cos(rot);
+      drawCord(c, line([hang, plug]), { color: CREAM, shade: '#d8c7a8', shine: '#ffffff', ink: COL.cherryDeep, width: 4, radius: 9, pitch: 11, tilt: 0.45, spin: -t * 1.4 });
+      handset(c, plug[0] - ox, plug[1] - oy, s, rot, HANG);
     }
     c.restore();
     // 금박 한 점
-    const starAt: Pt[] = [[1180, 120], [1080, 110], [170, 560]];
+    const starAt: Pt[] = [[1170, 110], [1170, 575], [165, 125]];
     goldStar(c, starAt[which][0], starAt[which][1], 40 + 4 * pulse(t, 5), 0.4 * t, t);
-    confettiRain(c, t, K.bar(barN), bg === RED ? [CREAM, GOLD] : bg === MINT ? [RED, GOLD, CREAM] : [RED, GOLD, INK], 26);
-    koLine(c, K, K.lines()[25]?.ko, bg === RED ? CREAM : INK);
+    confettiRain(c, t, plateStart, bg === RED ? [CREAM, GOLD] : bg === MINT ? [RED, GOLD, CREAM] : [RED, GOLD, INK], 26);
+    koLine(c, K, K.lines()[26]?.ko, bg === RED ? CREAM : INK);
   };
 
   // ── 32 전구 줄이 걸린 거리를 아야가 걷는다(옆모습 트래킹) ────────────────

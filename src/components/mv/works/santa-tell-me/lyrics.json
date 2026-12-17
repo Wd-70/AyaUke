@@ -133,11 +133,12 @@
       {"t":144.06,"text":"But I don't want a new broken heart　"},
       {"t":147.26,"text":"this year I've got to be smart"}
     ] },
-    { "end": 161, "ko": "산타, 말해 줘요", "chunks": [
-      {"t":151.76,"text":"Oh, baby　"},
-      {"t":154.25,"text":"Santa, tell me　"},
-      {"t":156.15,"text":"Santa, tell me　"},
-      {"t":157.6,"text":"Santa, tell me"}
+    { "end": 155.95, "ko": "오, 그대", "chunks": [
+      {"t":151.76,"text":"Oh, baby"}
+    ] },
+    { "end": 161.7, "ko": "그가 없을 거라면, 그가 여기 없을 거라면", "chunks": [
+      {"t":156.15,"text":"If he won't be,　"},
+      {"t":157.45,"text":"if he won't be here"}
     ] },
     { "end": 167.02, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
       {"t":162.76,"text":"Santa, "},

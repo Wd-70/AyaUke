@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BAR, BEAT_PHASE, DURATION, LYRICS, SCENES, scenesOf } from './timeline';
 
 describe('lyrics', () => {
-  it('공식 가사 34줄, 덩어리 시각이 앞에서 뒤로 늘어난다', () => {
-    expect(LYRICS).toHaveLength(34);
+  it('공식 가사 35줄, 덩어리 시각이 앞에서 뒤로 늘어난다', () => {
+    // 26 「Oh, baby」 · 27 「If he won't be, if he won't be here」 — DB에서 빠졌던 줄(2026-12-17 탭 검수 때 확인)
+    expect(LYRICS).toHaveLength(35);
     const ts = LYRICS.flatMap((l) => l.ja.map((c) => c.t));
     ts.slice(1).forEach((t, i) => expect(t).toBeGreaterThanOrEqual(ts[i]));
     expect(ts[ts.length - 1]).toBeLessThan(DURATION);

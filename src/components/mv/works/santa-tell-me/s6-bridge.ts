@@ -5,7 +5,7 @@ import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
 import { P, type Pose, drawAya, mixPose, washPal } from './aya';
 import { drawCord, drawWire, heartPts, line, morph, resample, through } from './cord';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeInOut, paper, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeInOut, paper, span01, zoomAt } from './kit';
 import { glow } from './props';
 
 const BG = '#131828';
@@ -201,6 +201,12 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
   const s28: SceneFn = (c, f) => {
     const t = f.t;
     paper(c, BG, COL.cream, 0.04);
+    // 끝까지 움직이게 — 아주 천천히 다가간다(일어선 뒤 고개 젓기가 잦아들면 불이 꺼지기 전까지 화면이 거의 멈췄다)
+    const zz = 1 + 0.018 * f.age;
+    c.save();
+    c.translate(560, 470);
+    c.scale(zz, zz);
+    c.translate(-560, -470);
     const out = span01(t, f.span.end - 0.45, f.span.end - 0.1);
     const fire = (1 - out) * (0.9 + 0.1 * Math.sin(t * 3));
     // 불은 화면 오른쪽 밖 — 오른쪽에서 비치는 주황
@@ -257,6 +263,7 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
     c.lineTo(W, AG + 2);
     c.stroke();
     c.restore();
+    c.restore();
   };
 
   // ── 29 반주 정지 — 검정에 크림 선 하나가 떨리다 하트로 감긴다 ──────────────
@@ -266,8 +273,9 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
     const t = f.t;
     c.fillStyle = COL.black;
     c.fillRect(0, 0, W, H);
+    // 감기기는 점점 빨라지며 드롭(마디 61 첫 박)으로 그대로 들어간다 — 끝에서 느려지면 멈췄다 넘어가는 것처럼 보였다
     const curlT0 = K.bar(61) - 0.9;
-    const curl = easeInOut(span01(t, curlT0, K.bar(61)));
+    const curl = easeIn(span01(t, curlT0, K.bar(61)));
     const flat: Pt[] = [];
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1);

@@ -320,6 +320,10 @@ node scripts/mv/refs.mjs --slugs samaote-5e2fc2,zheke-38deff # 골라서
 > 대조하다 DB가 틀린 곳을 찾으면 MV만 바르게 넣고 끝내지 말고 DB도 고친다(위 '0-1. 공식 가사 확정', `scripts/db/fix-lyrics.mjs`). 노래책 화면의 가사도 같이 바로잡힌다.
 > 클립마다 가사를 따로 두지 않는다(같은 곡의 MV는 클립이 달라도 가사가 같다).
 > 겪은 일: 사무라이 하트 8월 클립은 2절 후렴 끝과 브릿지를 다르게 불렀는데, 그 노래에 맞춰 넣는 바람에 브릿지 네 줄이 빠졌다(2026-12-05 바로잡음).
+> **"다르게 부르는 것 같다"는 말이 나오면 먼저 가사 출처를 다시 대조한다** — 틀린 쪽이 DB일 수 있다. Santa Tell Me(2026-12-17): DB는 브릿지 끝을 「Oh baby / Santa tell me ×3」로 적었는데
+> 리드 줄은 「Oh, baby / If he won't be, if he won't be here」이고 "Santa, tell me"는 괄호 속 코러스였다(LyricsTranslate=Musixmatch·KaraFun). 아야는 공식 리드 줄대로 불렀다.
+> 확인 순서: 분리 보컬 짧은 구간 음성 인식(`faster-whisper` large-v3, CPU int8 — 이 PC는 cuBLAS가 없어 GPU 안 됨) + 0.02초 음높이·세기 표로 음절을 센다 → 가사 사이트 두 곳과 대조.
+> 괄호 속 코러스는 클립 반주(분리한 반주)에도 노래에도 들리지 않으면 화면에 쓰지 않는다. 노래 사이트 본문은 웹 도구가 막는 일이 많아 "그 줄이 있나·괄호인가"를 예/아니오로만 물으면 통한다.
 
 - **권장 — 줄 시작만 탭하고 나머지는 자동**: 편집기(`/mv/<id>/edit`)에서 노래를 들으며 줄마다 T로 시작만 탭(한 번 훑기) → 저장 →
   `python scripts/mv/align_lyrics.py <곡> --from-json src/components/mv/works/<곡>/lyrics.json --refine`
