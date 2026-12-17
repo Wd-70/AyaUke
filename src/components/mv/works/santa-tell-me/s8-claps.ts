@@ -93,6 +93,12 @@ export function scenesClaps(K: Kit): Record<string, SceneFn> {
     const t = f.t;
     creamPaper(c);
     const b = nb(t);
+    // 여백은 두되 멈춰 있지 않게 — 천천히 다가간다
+    c.save();
+    const zz = 1 + 0.014 * f.age;
+    c.translate(W / 2, H / 2);
+    c.scale(zz, zz);
+    c.translate(-W / 2, -H / 2);
     // 이 컷에서 지난 손뼉(2·4박)마다 도장 하나 — 자리는 미리 정한 흩어진 자리
     const first = Math.ceil(nb(f.span.start - 0.05));
     let n = 0;
@@ -105,7 +111,8 @@ export function scenesClaps(K: Kit): Record<string, SceneFn> {
       dotStamp(c, SHAPES[n % SHAPES.length], x, y, 70 + 30 * hash(n * 3), (hash(n * 5) - 0.5) * 0.6, t - at, `s${n}`);
       n++;
     }
-    snow(c, t, { n: 30, color: INK, speed: 14, size: 2, alpha: 0.35, seed: 93 });
+    c.restore();
+    snow(c, t, { n: 50, color: INK, speed: 18, size: 2.2, alpha: 0.5, seed: 93 });
   };
 
   // ── 37 창가에 앉아 수화기를 귀에 댄 아야(미디엄) ──────────────────────
@@ -176,12 +183,12 @@ export function scenesClaps(K: Kit): Record<string, SceneFn> {
     const hy = lerp(rest[1] - 230, rest[1], down);
     const hrot = lerp(-0.5, 0, down);
     const hs = PS * 0.72;
-    zoomAt(c, 1 + 0.02 * f.age, 640, 360, () => {
+    zoomAt(c, 1 + 0.035 * f.age, 640 + 30 * away, 360, () => {
       rotaryPhone(c, PH[0], PH[1], PS, LINE, {});
       const hp = handsetPoints(hx, hy, hs, hrot);
       const jack: Pt = [PH[0] + PS * 0.46, PH[1] - PS * 0.1];
       // 선 — 수화기가 내려갈수록 짧아지며 촘촘히 감긴다
-      const sagY = lerp(120, 40, down);
+      const sagY = lerp(120, 40, down) + 10 * Math.sin(t * 1.7) * down;
       const L = line(through([hp.plug, [hp.plug[0] + 40, hp.plug[1] + sagY], [jack[0] + 30, jack[1] + sagY * 0.5], jack], 14));
       drawCord(c, L, { ...cordNavy, width: 5, radius: 11, pitch: lerp(16, 9, down), spin: -t * 0.6 });
       handset(c, hx, hy, hs, hrot, PRINT);

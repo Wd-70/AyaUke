@@ -6,7 +6,7 @@ import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
 import { P, type Pose, drawAya, groove, jointAt, reach, toBody, washPal } from './aya';
 import { type CordStyle, drawCord, line, through } from './cord';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, easeOut, edgeDots, paper, printText, shake, span01 } from './kit';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, easeOut, edgeDots, paper, printText, shake, snow, span01 } from './kit';
 import { type PhoneLook, handset, handsetPoints } from './phone';
 import { fingers } from './props';
 
@@ -252,10 +252,16 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
     // 위에서 본 상자 — 천천히 돈다
     const C: Pt = [560, 380];
     const S = 300;
-    const rot = -0.12 + 0.03 * (t - f.span.start);
+    const rot = -0.12 + 0.05 * (t - f.span.start);
     // 리본 풀림 진행: 0 묶임 → 1 매듭이 풀리고 끈 끝이 들려 감긴다 → 2 선이 떠남
     const u = clamp((b - b0 - 1) / 4);
     const leave = clamp((b - b0 - 5) / 3.5);
+    // 끝까지 멈추지 않게 — 상자 쪽으로 천천히 다가가며(바랜 뒤에도) 눈이 내린다
+    c.save();
+    const zz = 1 + 0.025 * f.age;
+    c.translate(C[0], C[1]);
+    c.scale(zz, zz);
+    c.translate(-C[0], -C[1]);
     c.save();
     c.translate(C[0], C[1]);
     c.rotate(rot);
@@ -329,6 +335,8 @@ export function scenesChorus1(K: Kit): Record<string, SceneFn> {
         head,
       );
     }
+    c.restore();
+    if (fade > 0) snow(c, t, { n: 70, color: '#ffffff', speed: 24, size: 2.2, alpha: 0.8 * fade, seed: 57 });
   };
 
   return { '14': s14, '15': s15, '16': s16, '17': s17 };

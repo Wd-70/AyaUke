@@ -278,7 +278,9 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
     const split = span01(t, f.span.start + 0.4, f.span.start + 1.4);
     const merge = span01(t, K.chunk(17, 1) - 0.2, K.chunk(17, 1) + 1.4);
     const apart = split * (1 - merge);
-    const C: Pt = [640 + 30 * Math.sin(t * 0.5), 330 + 16 * Math.sin(t * 0.8)];
+    // 하나로 합쳐진 뒤엔 천천히 떠오른다(끝에서 멈추지 않게)
+    const rise = Math.max(0, t - (K.chunk(17, 1) + 1.4));
+    const C: Pt = [640 + 30 * Math.sin(t * 0.5) + 18 * rise, 330 + 16 * Math.sin(t * 0.8) - 34 * rise];
     const a = t * 1.3;
     const r = 150 * apart;
     const p1: Pt = [C[0] + Math.cos(a) * r, C[1] + Math.sin(a * 1.4) * r * 0.45];
@@ -301,7 +303,7 @@ export function scenesVerse2(K: Kit): Record<string, SceneFn> {
       ember(c, p1[0], p1[1], 9, 0.95);
       ember(c, p2[0], p2[1], 9, 0.95);
     } else ember(c, C[0], C[1], 10 + 3 * merge, 1);
-    snow(c, t, { n: 40, color: INK, speed: 16, size: 1.6, alpha: 0.25, seed: 67 });
+    snow(c, t, { n: 60, color: INK, speed: 18, size: 1.8, alpha: 0.4, seed: 67 });
   };
 
   // ── 22 새벽 창가의 아야 — 역광 실루엣 ───────────────────────────

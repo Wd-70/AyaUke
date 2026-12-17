@@ -146,6 +146,12 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
       ],
     };
     const L = layouts[which];
+    // 끝까지 움직이게 — 컷 전체가 천천히 다가가고 마디 안에서 글자 판이 조금씩 흐른다
+    c.save();
+    const zz = 1 + 0.012 * f.age;
+    c.translate(W / 2, H / 2);
+    c.scale(zz, zz);
+    c.translate(-W / 2 - 8 * inBar, -H / 2);
     if (which === 0) {
       // 한 줄 — 단어 폭을 재서 사이를 띄워 가운데 맞춤(Shrikhand는 넓어 고정 자리면 붙는다)
       c.save();
@@ -180,6 +186,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
       const Lc = line(sag([120, y], [1160, y + 10], 30, 50));
       drawCord(c, Lc, { color: ink, shade: shade, ink: bg === RED ? COL.cherryDeep : INK, width: 4, radius: 9, pitch: 12, tilt: 0.45, spin: -t }, 0, u * Lc.total);
     }
+    c.restore();
     // 금박 한 점
     const starAt: Pt[] = [[1180, 120], [1080, 110], [170, 560]];
     goldStar(c, starAt[which][0], starAt[which][1], 40 + 4 * pulse(t, 5), 0.2 * Math.sin(t), t);
