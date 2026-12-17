@@ -1,0 +1,391 @@
+// 2절(컷 18~23) — 새벽 회청 바탕 + 남색 선. 눌러 둔다 — 색이 가장 적다(주황 불씨 한 점만). 110.9초 D5 고음에서만 연다(PLAN.md 색 규칙).
+// 18 위에서 본 눈길, 발자국 두 줄 → 한 줄 → 19 새해 아침 창빛, 빈 베개와 끊어진 전화선 → 20 꺼진 성냥에 불씨 하나
+// → 21 불씨가 둘로 갈라졌다 하나로(여백) → 22 새벽 창가의 아야 실루엣 → 23 원본 ② 회청을 가르는 세로 띠, 고음에서 벌어지고 세 칸으로.
+import { TAU, clamp, hash, lerp } from '../../engine';
+import { P, drawAya } from './aya';
+import { drawCord, line, through } from './cord';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeOut, edgeDots, paper, snow, span01, zoomAt } from './kit';
+import { rotaryPhone } from './phone';
+import { glow, windowFrame } from './props';
+
+const BG = COL.dawn;
+const INK = COL.ink;
+const PALE = '#cfdae4';
+const EMBER = '#f08a3c';
+/** 분석의 고음(D5 "boy~", 1.9초) — 소리 자체의 시각이라 가사 탭과 무관 */
+const HIGH_D5 = 110.9;
+
+function dawnPaper(c: Ctx) {
+  paper(c, BG, INK, 0.07);
+  edgeDots(c, 'd1', COL.dawnDeep, 13, 0.45);
+}
+
+/** 불씨 — 주황 점 + 둥근 번짐(이 구간의 유일한 색) */
+function ember(c: Ctx, x: number, y: number, r: number, k = 1) {
+  glow(c, x, y, r * 9, EMBER, 0.9 * k);
+  c.save();
+  c.fillStyle = EMBER;
+  c.globalAlpha = k;
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  c.fill();
+  c.fillStyle = '#ffe2b8';
+  c.beginPath();
+  c.arc(x - r * 0.25, y - r * 0.25, r * 0.4, 0, TAU);
+  c.fill();
+  c.restore();
+}
+
+export function scenesVerse2(K: Kit): Record<string, SceneFn> {
+  const nb = (t: number) => K.beat().pos(t);
+
+  // ── 18 위에서 본 눈길 — 발자국 두 줄이 나란히 가다 한 줄만 남는다 ─────────
+  const s18: SceneFn = (c, f) => {
+    const t = f.t;
+    paper(c, PALE, INK, 0.06);
+    const b = nb(t) - nb(f.span.start);
+    const STEP = 74;
+    // 카메라는 고르게 앞으로(위로) — 가장 새 발자국이 화면 가운데쯤
+    const cam = b * STEP;
+    // 길 가장자리(눈 둔덕) — 두 줄의 물결선
+    c.save();
+    c.strokeStyle = INK;
+    c.globalAlpha = 0.35;
+    c.lineWidth = 2;
+    for (const ex of [380, 900]) {
+      c.beginPath();
+      for (let y = -40; y <= H + 40; y += 20) {
+        const wy = y - cam;
+        const x = ex + 18 * Math.sin(wy * 0.012) + 8 * Math.sin(wy * 0.031);
+        if (y === -40) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.stroke();
+    }
+    c.restore();
+    // 발자국: 한 박에 한 걸음(왼발·오른발 번갈아). B(그 사람)는 「Christmas night」 뒤에 끊긴다
+    const stopB = nb(K.chunk(14, 1) + 1.6) - nb(f.span.start);
+    const shoe = (x: number, y: number, rot: number, a: number) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(rot);
+      c.globalAlpha = a;
+      c.fillStyle = INK;
+      c.beginPath();
+      c.ellipse(0, -6, 8.5, 13, 0, 0, TAU);
+      c.ellipse(0, 13, 6.5, 7, 0, 0, TAU);
+      c.fill();
+      c.restore();
+    };
+    const head = Math.floor(b + 4);
+    for (let k = Math.max(-12, head - 22); k <= head; k++) {
+      const age = b + 4 - k;
+      if (age < 0) continue;
+      const a = clamp(age * 4) * clamp(1 - (age - 7) / 9) * 0.8;
+      if (a <= 0) continue;
+      const yW = -k * STEP + 480;
+      const y = yW + cam;
+      const side = k % 2 ? 1 : -1;
+      shoe(560 + side * 17, y, side * 0.08, a);
+      if (k < stopB) {
+        // 마지막 두 걸음은 옆으로 비켜 난다(떠나는 쪽)
+        const off = k > stopB - 3 ? (k - (stopB - 3)) * 26 : 0;
+        shoe(720 + side * 19 + off, y + 30, side * 0.1 + off * 0.004, a * 0.95);
+      }
+    }
+    snow(c, t, { n: 70, color: INK, speed: 22, size: 1.8, alpha: 0.35, seed: 61 });
+  };
+
+  // ── 19 새해 아침 — 창빛, 빈 베개, 끊어진 전화선 ───────────────────
+  const s19: SceneFn = (c, f) => {
+    const t = f.t;
+    dawnPaper(c);
+    const focus = span01(t, K.chunk(15, 1) - 0.3, K.chunk(15, 1) + 1.4);
+    const z = 1 + 0.03 * f.age + 0.12 * easeOut(focus);
+    zoomAt(c, z, lerp(640, 300, focus), 470, () => {
+      // 창빛 — 비스듬한 밝은 판 두 장
+      c.save();
+      c.fillStyle = PALE;
+      c.globalAlpha = 0.85;
+      c.beginPath();
+      c.moveTo(260, 0);
+      c.lineTo(470, 0);
+      c.lineTo(780, 720);
+      c.lineTo(520, 720);
+      c.closePath();
+      c.moveTo(520, 0);
+      c.lineTo(640, 0);
+      c.lineTo(960, 720);
+      c.lineTo(820, 720);
+      c.closePath();
+      c.fill();
+      c.restore();
+      // 벽 달력 「1」
+      c.save();
+      c.strokeStyle = INK;
+      c.lineWidth = 2.5;
+      c.fillStyle = '#e8eef3';
+      c.beginPath();
+      c.rect(1000, 120, 120, 140);
+      c.fill();
+      c.stroke();
+      c.fillStyle = INK;
+      c.fillRect(1000, 120, 120, 30);
+      c.font = `24px ${K.fonts.cap}`;
+      c.textAlign = 'center';
+      c.fillStyle = '#e8eef3';
+      c.fillText('JAN', 1060, 144);
+      c.fillStyle = INK;
+      c.font = `86px ${K.fonts.display}`;
+      c.fillText('1', 1060, 238);
+      c.restore();
+      // 침대(옆에서) — 머리판·매트리스·이불, 베개 두 개(하나만 눌렸다 → 둘 다 비었다)
+      c.save();
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.lineJoin = 'round';
+      c.fillStyle = '#dfe7ee';
+      c.beginPath();
+      c.roundRect(260, 380, 60, 240, 14);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.roundRect(300, 520, 760, 90, 18);
+      c.fill();
+      c.stroke();
+      // 이불 — 반쯤 젖혀짐
+      c.beginPath();
+      c.moveTo(620, 520);
+      c.bezierCurveTo(700, 470, 820, 470, 1060, 500);
+      c.lineTo(1060, 600);
+      c.lineTo(640, 600);
+      c.closePath();
+      c.fillStyle = PALE;
+      c.fill();
+      c.stroke();
+      // 이불 무늬(빗금 몇 줄)
+      c.globalAlpha = 0.3;
+      c.beginPath();
+      for (let x = 680; x < 1060; x += 34) {
+        c.moveTo(x, 510);
+        c.lineTo(x - 30, 596);
+      }
+      c.stroke();
+      c.globalAlpha = 1;
+      for (const [px, dent] of [[400, 0], [530, 1]] as const) {
+        c.beginPath();
+        c.ellipse(px, 500, 70, 30, 0, 0, TAU);
+        c.fillStyle = '#eef3f7';
+        c.fill();
+        c.stroke();
+        if (dent) {
+          c.beginPath();
+          c.ellipse(px + 4, 494, 34, 10, 0, 0, TAU);
+          c.globalAlpha = 0.35;
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+      }
+      c.restore();
+      // 머리맡 탁자 위 전화기 — 선이 끊겨 바닥 쪽으로 늘어져 있다
+      c.save();
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.rect(120, 470, 120, 150);
+      c.stroke();
+      c.restore();
+      rotaryPhone(c, 180, 470, 120, { mode: 'line', body: BG, ink: INK, light: PALE }, { onHook: true });
+      const sway = 6 * Math.sin(t * 1.2);
+      const L = line(through([[126, 460], [104, 500], [96 + sway * 0.3, 560], [110 + sway, 610], [96 + sway, 650]], 12));
+      drawCord(c, L, { color: '#e8eef3', shade: '#8a9cad', ink: INK, width: 3.2, radius: 7, pitch: 10, tilt: 0.45, spin: -t * 0.4 });
+      // 끊긴 끝 — 갈라진 가는 선
+      const end: Pt = [96 + sway, 652];
+      c.save();
+      c.strokeStyle = INK;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      for (const a of [-0.5, -0.1, 0.35]) {
+        c.moveTo(end[0], end[1]);
+        c.lineTo(end[0] + Math.sin(a) * 14, end[1] + Math.cos(a) * 14);
+      }
+      c.stroke();
+      c.restore();
+    });
+  };
+
+  // ── 20 꺼진 성냥 → 작은 불씨 하나(주황 한 점) ───────────────────
+  const s20: SceneFn = (c, f) => {
+    const t = f.t;
+    dawnPaper(c);
+    const fire = span01(t, K.chunk(16, 1) - 0.1, K.chunk(16, 1) + 0.7);
+    const tip: Pt = [760, 300];
+    zoomAt(c, 1 + 0.05 * f.age, tip[0], tip[1], () => {
+      // 성냥갑
+      c.save();
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.fillStyle = PALE;
+      c.beginPath();
+      c.roundRect(180, 500, 280, 150, 10);
+      c.fill();
+      c.stroke();
+      c.globalAlpha = 0.3;
+      c.fillStyle = INK;
+      c.fillRect(180, 500, 280, 26);
+      c.fillRect(180, 624, 280, 26);
+      c.restore();
+      // 성냥개비(비스듬히) — 탄 머리
+      c.save();
+      c.translate(tip[0], tip[1]);
+      c.rotate(-0.62);
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.fillStyle = '#e6dccb';
+      c.beginPath();
+      c.roundRect(-430, -9, 420, 18, 4);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#3a3f4f';
+      c.beginPath();
+      c.ellipse(4, 0, 22, 16, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+      c.restore();
+      // 연기 한 가닥(꺼진 뒤 남은)
+      c.save();
+      c.strokeStyle = INK;
+      c.globalAlpha = 0.35 * (1 - fire);
+      c.lineWidth = 2;
+      c.beginPath();
+      for (let i = 0; i <= 30; i++) {
+        const u = i / 30;
+        const x = tip[0] + 14 * Math.sin(u * 7 + t * 1.6) * u;
+        const y = tip[1] - 20 - u * 220;
+        if (i) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
+      c.stroke();
+      c.restore();
+      if (fire > 0) ember(c, tip[0] + 2, tip[1] - 4, 7 + 2 * Math.sin(t * 6), easeOut(fire));
+    });
+  };
+
+  // ── 21 불씨가 둘로 갈라졌다 하나로 — 여백을 크게 ─────────────────────
+  const s21: SceneFn = (c, f) => {
+    const t = f.t;
+    dawnPaper(c);
+    const split = span01(t, f.span.start + 0.4, f.span.start + 1.4);
+    const merge = span01(t, K.chunk(17, 1) - 0.2, K.chunk(17, 1) + 1.4);
+    const apart = split * (1 - merge);
+    const C: Pt = [640 + 30 * Math.sin(t * 0.5), 330 + 16 * Math.sin(t * 0.8)];
+    const a = t * 1.3;
+    const r = 150 * apart;
+    const p1: Pt = [C[0] + Math.cos(a) * r, C[1] + Math.sin(a * 1.4) * r * 0.45];
+    const p2: Pt = [C[0] - Math.cos(a) * r, C[1] - Math.sin(a * 1.4) * r * 0.45];
+    // 지나온 자리(옅은 남색 점 꼬리)
+    c.save();
+    c.fillStyle = INK;
+    for (let i = 1; i <= 10; i++) {
+      const tt = t - i * 0.06;
+      const aa = tt * 1.3;
+      for (const sgn of [1, -1]) {
+        c.globalAlpha = 0.12 * (1 - i / 10) * apart;
+        c.beginPath();
+        c.arc(C[0] + sgn * Math.cos(aa) * r, C[1] + sgn * Math.sin(aa * 1.4) * r * 0.45, 2.2, 0, TAU);
+        c.fill();
+      }
+    }
+    c.restore();
+    if (apart > 0.02) {
+      ember(c, p1[0], p1[1], 9, 0.95);
+      ember(c, p2[0], p2[1], 9, 0.95);
+    } else ember(c, C[0], C[1], 10 + 3 * merge, 1);
+    snow(c, t, { n: 40, color: INK, speed: 16, size: 1.6, alpha: 0.25, seed: 67 });
+  };
+
+  // ── 22 새벽 창가의 아야 — 역광 실루엣 ───────────────────────────
+  const s22: SceneFn = (c, f) => {
+    const t = f.t;
+    dawnPaper(c);
+    // 큰 창 — 밖은 더 밝은 새벽, 눈
+    const WX = 600;
+    const WY = 70;
+    const WW = 600;
+    const WH = 560;
+    c.save();
+    c.beginPath();
+    c.rect(WX, WY, WW, WH);
+    c.clip();
+    const g = c.createLinearGradient(0, WY, 0, WY + WH);
+    g.addColorStop(0, '#e9eff4');
+    g.addColorStop(1, PALE);
+    c.fillStyle = g;
+    c.fillRect(WX, WY, WW, WH);
+    // 먼 지붕들
+    c.fillStyle = '#b4c3d1';
+    c.beginPath();
+    c.moveTo(WX, WY + WH);
+    for (let i = 0; i <= 6; i++) {
+      const x = WX + (i / 6) * WW;
+      c.lineTo(x, WY + WH - 90 - 40 * hash(i + 3));
+      c.lineTo(x + WW / 12, WY + WH - 140 - 30 * hash(i + 9));
+    }
+    c.lineTo(WX + WW, WY + WH);
+    c.fill();
+    snow(c, t, { n: 70, color: '#ffffff', speed: 30, size: 2.2, seed: 71 });
+    c.restore();
+    windowFrame(c, WX, WY, WW, WH, INK, 6);
+    // 아야 실루엣(옆모습, 창을 본다) — 숨 쉬듯 조금, 「So next Christmas」에서 고개를 숙인다
+    const down = span01(t, K.chunk(18, 0) - 0.2, K.chunk(18, 0) + 1);
+    const pose = P({ face: 0.95, head: lerp(-0.04, 0.16, down) + 0.015 * Math.sin(t * 1.7), lean: 0.02, la: [-0.1, -0.05], ra: [0.12, 0.6] });
+    drawAya(c, 360, 1260, 1080, pose, t, { silhouette: INK, wind: 0.05 * Math.sin(t * 0.7) });
+    // 앞쪽 창턱 — 실루엣 아랫부분을 가리고 자막이 그 위에 놓인다(남색 자막이 남색 실루엣에 묻히지 않게)
+    c.save();
+    c.fillStyle = PALE;
+    c.fillRect(0, 604, W, H - 604);
+    c.strokeStyle = INK;
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, 604);
+    c.lineTo(W, 604);
+    c.stroke();
+    c.globalAlpha = 0.25;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(0, 618);
+    c.lineTo(W, 618);
+    c.stroke();
+    c.restore();
+  };
+
+  // ── 23 원본 ② — 회청을 가르는 세로 띠, D5 고음에서 벌어지고 끝에 세 칸으로 ─────
+  const s23: SceneFn = (c, f) => {
+    const t = f.t;
+    dawnPaper(c);
+    const open0 = easeOut(clamp(f.age / 0.5));
+    const high = span01(t, HIGH_D5 - 0.3, HIGH_D5 + 1.2);
+    const w = 70 + 250 * open0 + 380 * easeOut(high) + 8 * f.age;
+    const x = W / 2 - w / 2;
+    // 끝 반 박 전부터 두 줄 틈이 생겨 세 칸으로 나뉜다(다음 후렴 3분할로)
+    const split = span01(t, f.span.end - 0.45, f.span.end);
+    const gap = 14 * split;
+    const panels: [number, number][] = split > 0
+      ? [[x, w / 3 - gap], [x + w / 3 + gap / 2, w / 3 - gap], [x + (2 * w) / 3 + gap, w / 3 - gap]]
+      : [[x, w]];
+    c.save();
+    c.beginPath();
+    for (const [px, pw] of panels) c.rect(px, 0, pw, H);
+    c.clip();
+    K.footage(c, f.video, x, 0, w, H, 1.0);
+    c.restore();
+    c.save();
+    c.strokeStyle = INK;
+    c.lineWidth = 3;
+    for (const [px, pw] of panels) c.strokeRect(px, -4, pw, H + 8);
+    c.restore();
+    snow(c, t, { n: 50, color: '#ffffff', speed: 24, size: 2, alpha: 0.7, seed: 73 });
+  };
+
+  return { '18': s18, '19': s19, '20': s20, '21': s21, '22': s22, '23': s23 };
+}
