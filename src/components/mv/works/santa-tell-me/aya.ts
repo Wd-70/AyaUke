@@ -261,3 +261,25 @@ export function drawHand(c: Ctx, x: number, y: number, s: number, rot: number, o
   const to = (lx: number, ly: number): Pt => [x + s * (lx * Math.cos(rot) - ly * Math.sin(rot)), y + s * (lx * Math.sin(rot) + ly * Math.cos(rot))];
   return { top: to(0.08, -0.24), bottom: to(0.08, 0.24), wrist: to(0.08, 0) };
 }
+
+/**
+ * 오른손으로 수화기를 귀에 댄 자세 — 수화기 자리(가운데·각)와 팔을 푼 자세를 돌려준다(그리기는 부르는 쪽).
+ * 귀 쪽 컵이 화면 오른쪽 귀에, 입 쪽 컵이 턱 옆으로 거의 세로. flip이면 좌우를 뒤집어 그리는 사람 기준.
+ */
+export function phoneAtEar(x: number, ground: number, h: number, base: Pose, size = 0.15, flip = false) {
+  const face = base.face ?? 0;
+  const head = jointAt(x, ground, h, base, 'head', flip);
+  const sk = 1 - 0.55 * face;
+  const dir = flip ? -1 : 1;
+  const ear: Pt = [head[0] + dir * 0.064 * sk * h, head[1] + 0.014 * h];
+  const chin: Pt = [head[0] + dir * (0.05 - 0.03 * face) * h, head[1] + 0.092 * h];
+  const rot = Math.atan2(chin[1] - ear[1], chin[0] - ear[0]);
+  const hs = size * h;
+  const ys = flip ? -1 : 1;
+  // 귀 쪽 컵(로컬 −0.5, 0.16·ys)이 귀에 오도록
+  const cx = ear[0] + hs * (0.5 * Math.cos(rot) + 0.16 * ys * Math.sin(rot));
+  const cy = ear[1] + hs * (0.5 * Math.sin(rot) - 0.16 * ys * Math.cos(rot));
+  const grip: Pt = [cx + hs * (0.06 * ys * Math.sin(rot)), cy - hs * (0.06 * ys * Math.cos(rot))];
+  const pose = reach(base, 'r', toBody(x, ground, h, grip, flip), -1);
+  return { pose, cx, cy, rot, hs, ys, grip };
+}

@@ -9,6 +9,8 @@ import { scenesIntro } from './s1-intro';
 import { scenesVerse1 } from './s2-verse1';
 import { scenesChorus1 } from './s3-chorus1';
 import { scenesVerse2 } from './s4-verse2';
+import { scenesChorus2 } from './s5-chorus2';
+import { scenesBridge } from './s6-bridge';
 import { BAR, BEAT_PERIOD, BEAT_PHASE, CUES, DURATION, LYRICS, SCENES, barTime, scenesOf } from './timeline';
 
 export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRenderer {
@@ -63,6 +65,8 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
     ...scenesVerse1(K),
     ...scenesChorus1(K),
     ...scenesVerse2(K),
+    ...scenesChorus2(K),
+    ...scenesBridge(K),
   };
 
   function drawScene(c: CanvasRenderingContext2D, span: SceneSpan, t: number, video: HTMLVideoElement | null) {
