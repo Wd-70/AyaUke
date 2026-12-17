@@ -137,11 +137,11 @@
       {"t":151.76,"text":"Oh, baby"}
     ] },
     { "end": 161.7, "ko": "그가 없을 거라면, 그가 여기 없을 거라면", "chunks": [
-      {"t":156.15,"text":"If he "},
-      {"t":157.04,"text":"won't be, "},
+      {"t":156.2,"text":"If he "},
+      {"t":156.59,"text":"won't be, "},
       {"t":157.45,"text":"if he "},
-      {"t":157.97,"text":"won't be "},
-      {"t":158.43,"text":"here"}
+      {"t":157.92,"text":"won't be "},
+      {"t":159.08,"text":"here"}
     ] },
     { "end": 167.02, "ko": "산타, 정말 있다면 말해 줘요", "chunks": [
       {"t":162.76,"text":"Santa, "},
