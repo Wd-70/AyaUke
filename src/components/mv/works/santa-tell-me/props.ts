@@ -316,3 +316,214 @@ export function vignette(c: Ctx, color: string, k = 0.55) {
   c.fillStyle = g;
   c.fillRect(0, 0, 1280, 720);
 }
+
+// ── 1절 파티 소품 ─────────────────────────────────
+
+/** 1960년대 탁상 라디오 — (x, y) 바닥 가운데, s 폭(px). pump(0~1)는 스피커가 박에 부푸는 정도 */
+export function radio(c: Ctx, x: number, y: number, s: number, body: string, ink: string, light: string, pump = 0) {
+  const w = s;
+  const h = s * 0.62;
+  const L = x - w / 2;
+  const T = y - h;
+  const lw = Math.max(2, s * 0.012);
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.lineWidth = lw;
+  c.strokeStyle = ink;
+  // 몸통(윗모서리가 둥근 상자) + 다리
+  c.beginPath();
+  c.roundRect(L, T, w, h - s * 0.04, [s * 0.14, s * 0.14, s * 0.04, s * 0.04]);
+  c.fillStyle = body;
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.moveTo(L + w * 0.12, y - s * 0.04);
+  c.lineTo(L + w * 0.1, y);
+  c.moveTo(L + w * 0.88, y - s * 0.04);
+  c.lineTo(L + w * 0.9, y);
+  c.stroke();
+  // 스피커 망(둥근 네모, 가로 줄) — 박에 살짝 부푼다
+  const gx = L + w * 0.08;
+  const gy = T + h * 0.14;
+  const gw = w * 0.52;
+  const gh = h * 0.66;
+  c.save();
+  c.translate(gx + gw / 2, gy + gh / 2);
+  c.scale(1 + pump * 0.05, 1 + pump * 0.05);
+  c.beginPath();
+  c.roundRect(-gw / 2, -gh / 2, gw, gh, s * 0.06);
+  c.fillStyle = light;
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  for (let i = 1; i < 8; i++) {
+    const yy = -gh / 2 + (gh * i) / 8;
+    c.moveTo(-gw / 2 + s * 0.04, yy);
+    c.lineTo(gw / 2 - s * 0.04, yy);
+  }
+  c.lineWidth = lw * 0.8;
+  c.stroke();
+  c.restore();
+  // 주파수 창(반원 눈금) + 손잡이 두 개
+  const dx = L + w * 0.78;
+  const dy = T + h * 0.38;
+  const dr = w * 0.13;
+  c.beginPath();
+  c.arc(dx, dy, dr, Math.PI, 0);
+  c.closePath();
+  c.fillStyle = light;
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI + (i / 6) * Math.PI;
+    c.moveTo(dx + Math.cos(a) * dr * 0.62, dy + Math.sin(a) * dr * 0.62);
+    c.lineTo(dx + Math.cos(a) * dr * 0.86, dy + Math.sin(a) * dr * 0.86);
+  }
+  c.lineWidth = lw * 0.7;
+  c.stroke();
+  c.beginPath();
+  c.moveTo(dx, dy);
+  c.lineTo(dx + Math.cos(-1.1) * dr * 0.85, dy + Math.sin(-1.1) * dr * 0.85);
+  c.lineWidth = lw;
+  c.stroke();
+  for (const kx of [-0.5, 0.5]) {
+    c.beginPath();
+    c.arc(dx + kx * dr * 1.1, T + h * 0.72, s * 0.045, 0, TAU);
+    c.fillStyle = light;
+    c.fill();
+    c.stroke();
+  }
+  c.restore();
+  return { mouth: [gx + gw / 2, gy + gh / 2] as Pt };
+}
+
+/** 겨우살이 한 송이 — (x, y) 매단 자리(꼭지), s 크기. 잎 여섯 장과 동그란 열매, 리본 매듭 */
+export function mistletoe(c: Ctx, x: number, y: number, s: number, rot: number, leaf: string, berry: string, ink: string, lw = 2) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.strokeStyle = ink;
+  c.lineWidth = lw;
+  // 리본 매듭
+  c.beginPath();
+  c.ellipse(-s * 0.16, s * 0.04, s * 0.15, s * 0.07, -0.35, 0, TAU);
+  c.ellipse(s * 0.16, s * 0.04, s * 0.15, s * 0.07, 0.35, 0, TAU);
+  c.fillStyle = leaf;
+  c.fill();
+  c.stroke();
+  // 줄기
+  c.beginPath();
+  c.moveTo(0, s * 0.05);
+  c.quadraticCurveTo(s * 0.04, s * 0.4, 0, s * 0.62);
+  c.stroke();
+  // 잎 — 길쭉한 잎이 양쪽으로 짝지어
+  const leaves: [number, number, number][] = [
+    [0.22, -1.0, 0.5], [0.24, 1.0, 0.5], [0.42, -0.75, 0.44], [0.44, 0.8, 0.44], [0.6, -0.45, 0.36], [0.6, 0.45, 0.36],
+  ];
+  for (const [v, a, l] of leaves) {
+    const bx = 0;
+    const by = s * v;
+    const ex = Math.sin(a) * s * l;
+    const ey = Math.cos(a) * s * l * 0.55;
+    c.beginPath();
+    c.moveTo(bx, by);
+    c.quadraticCurveTo(bx + ex * 0.5 - ey * 0.35, by + ey * 0.5 + ex * 0.25, bx + ex, by + ey);
+    c.quadraticCurveTo(bx + ex * 0.5 + ey * 0.35, by + ey * 0.5 - ex * 0.25, bx, by);
+    c.fillStyle = leaf;
+    c.fill();
+    c.stroke();
+  }
+  // 열매
+  for (const [bx, by] of [[-0.05, 0.66], [0.06, 0.68], [0, 0.76], [-0.09, 0.75], [0.09, 0.78]] as const) {
+    c.beginPath();
+    c.arc(s * bx, s * by, s * 0.055, 0, TAU);
+    c.fillStyle = berry;
+    c.fill();
+    c.stroke();
+  }
+  c.restore();
+}
+
+/** 크리스마스트리(선화 + 장식 방울) — (x, ground) 밑동, h 높이. bob(i)는 방울마다 박에 튀는 높이(px) */
+export function xmasTree(c: Ctx, x: number, ground: number, h: number, ink: string, fill: string, ball: string, lw: number, bob: (i: number) => number = () => 0) {
+  c.save();
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.lineWidth = lw;
+  c.strokeStyle = ink;
+  // 줄기·화분
+  c.beginPath();
+  c.rect(x - h * 0.05, ground - h * 0.16, h * 0.1, h * 0.1);
+  c.moveTo(x - h * 0.12, ground - h * 0.08);
+  c.lineTo(x + h * 0.12, ground - h * 0.08);
+  c.lineTo(x + h * 0.09, ground);
+  c.lineTo(x - h * 0.09, ground);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  c.stroke();
+  // 세 단 잎(가장자리 물결)
+  for (let i = 0; i < 3; i++) {
+    const top = ground - h + i * h * 0.24;
+    const bot = ground - h * 0.16 - (2 - i) * h * 0.13;
+    const w = h * (0.2 + i * 0.09);
+    c.beginPath();
+    c.moveTo(x, top);
+    c.lineTo(x + w, bot);
+    for (let k = 6; k >= 0; k--) {
+      const px = x - w + (2 * w * k) / 6;
+      c.quadraticCurveTo(px + w / 6, bot + h * 0.03, px, bot);
+    }
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    c.stroke();
+  }
+  // 방울
+  const balls: [number, number][] = [[-0.08, 0.3], [0.1, 0.36], [-0.15, 0.55], [0.05, 0.5], [0.2, 0.62], [-0.22, 0.76], [-0.02, 0.72], [0.18, 0.8], [0.0, 0.18]];
+  balls.forEach(([bx, by], i) => {
+    const px = x + bx * h;
+    const py = ground - h + by * h - bob(i);
+    c.beginPath();
+    c.arc(px, py, h * 0.028, 0, TAU);
+    c.fillStyle = ball;
+    c.fill();
+    c.stroke();
+  });
+  // 꼭대기 별(통통한 다섯 꼭짓점 — 빛줄기 없음)
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? h * 0.03 : h * 0.065;
+    c.lineTo(x + Math.cos(a) * r, ground - h - h * 0.02 + Math.sin(a) * r - bob(9));
+  }
+  c.closePath();
+  c.fillStyle = ball;
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+
+/** 여러 조각을 한 덩어리로 칠하고 바깥 윤곽만(안쪽 이음매 선 없이) — 둘레 여덟 방향으로 잉크를 밀어 찍은 뒤 색 */
+export function outlined(c: Ctx, draw: () => void, fill: string, ink: string, w: number) {
+  c.save();
+  c.fillStyle = ink;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    c.save();
+    c.translate(Math.cos(a) * w, Math.sin(a) * w);
+    c.beginPath();
+    draw();
+    c.fill();
+    c.restore();
+  }
+  c.fillStyle = fill;
+  c.beginPath();
+  draw();
+  c.fill();
+  c.restore();
+}

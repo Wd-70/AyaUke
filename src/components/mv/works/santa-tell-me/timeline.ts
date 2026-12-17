@@ -53,7 +53,7 @@ export const SCENES: SceneDef[] = [
   { at: [5, 0], part: '1절', what: '크림 종이 파티룸, 아야가 벽에 기대 태연한 척', tech: '망점 판화 · 크림 판이 찍힘', tone: 'cream' },
   { at: [6, 0], part: '1절', what: '그 사람의 실루엣이 방을 가로지르고 아야 고개가 따라간다', tech: '옆으로 트래킹', tone: 'cream' },
   { at: [7, 0], part: '1절', what: '라디오에서 「LET IT SNOW」 글자가 튀어나오고 아야는 귀를 막는다', tech: '키네틱 글자, 박마다 튐', tone: 'cream' },
-  { at: [8, 0], part: '1절', what: '천장의 겨우살이가 따라오고 아야가 옆으로 피한다', tech: '위에서 · 옆모습 걸음', tone: 'cream' },
+  { at: [8, 0], part: '1절', what: '천장의 겨우살이가 따라오고 아야가 피해 다닌다', tech: '옆모습 걸음 · 따라오는 겨우살이', tone: 'cream' },
   { at: [8, 2], part: '1절', what: '겨우살이 줄기가 전화선으로 이어진다', tech: '클로즈업 · 줄기 → 선', tone: 'cream' },
   { at: [9, 0], part: '1절', what: '선이 아야 손목에 한 번 감긴다', tech: '손 클로즈업 · 판이 빨강으로', tone: 'cream' },
   { at: [10, 0], part: '후렴1', what: '빨강 바탕 「SANTA / TELL / ME」 손뼉마다 한 단어', tech: '꽉 찬 글자, 가장자리 잘림', tone: 'cherry', caption: false },

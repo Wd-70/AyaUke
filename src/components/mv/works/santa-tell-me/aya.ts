@@ -134,3 +134,130 @@ export function walkAt(nb: number): Pose {
   const p = walkPose(nb * Math.PI);
   return { ...p, head: lerp(-0.02, 0.03, 0.5 + 0.5 * Math.sin(nb * Math.PI * 2)) };
 }
+
+/** 팔꿈치가 바깥으로 가는 쪽의 IK(귀 막기·머리 위 손 등) — 왼팔은 왼쪽, 오른팔은 오른쪽 */
+export function reachOut(pose: Pose, side: 'l' | 'r', target: Pt): Pose {
+  const a = reach(pose, side, target, 1);
+  const b = reach(pose, side, target, -1);
+  const ea = joints(a, true)[side === 'l' ? 'le' : 're'][0];
+  const eb = joints(b, true)[side === 'l' ? 'le' : 're'][0];
+  return (side === 'l' ? ea < eb : ea > eb) ? a : b;
+}
+
+export interface HandLook {
+  /** 0 편 손 ~ 1 쥔 손 */
+  curl?: number;
+  skin?: string;
+  ink?: string;
+  /** 비치는 흰 소매 */
+  sleeve?: string;
+  /** 금색 프릴 소맷부리 */
+  cuff?: string;
+  lw?: number;
+  /** 소매를 그리지 않음 */
+  bare?: boolean;
+}
+
+/**
+ * 손 클로즈업 — 손등이 보이고 손끝이 +x. (x, y) 손목 가운데, s 손 길이(px, 손목~가운뎃손가락 끝 ≈ 1.05s), rot 회전.
+ * 소매는 손목에서 −x 쪽으로 화면 밖까지. 손목 위·아래 가장자리(감기는 선이 지나는 자리)를 돌려준다.
+ */
+export function drawHand(c: Ctx, x: number, y: number, s: number, rot: number, o: HandLook = {}) {
+  const curl = clamp(o.curl ?? 0.1);
+  const skin = o.skin ?? AYA_CARD.skin;
+  const ink = o.ink ?? COL.ink;
+  const lw = o.lw ?? Math.max(2, s * 0.012);
+  const fingersDef: [number, number, number][] = [
+    // [손등 쪽 위치(y), 길이, 굵기]
+    [-0.165, 0.42, 0.09],
+    [-0.055, 0.48, 0.094],
+    [0.055, 0.45, 0.09],
+    [0.16, 0.35, 0.08],
+  ];
+  const handShape = () => {
+    // 손등(손목 → 손가락 뿌리)
+    c.moveTo(-0.06, -0.2);
+    c.bezierCurveTo(0.16, -0.23, 0.42, -0.25, 0.62, -0.22);
+    c.lineTo(0.64, 0.21);
+    c.bezierCurveTo(0.42, 0.24, 0.2, 0.22, -0.06, 0.2);
+    c.closePath();
+    // 손가락 — 두 마디, 쥘수록 아래(+y)로 굽어 짧아진다
+    fingersDef.forEach(([fy, len, wd], i) => {
+      const a1 = curl * (0.9 + i * 0.08);
+      const a2 = curl * 1.9;
+      const l1 = len * 0.55;
+      const l2 = len * 0.45;
+      const k: Pt = [0.6, fy];
+      const m: Pt = [k[0] + Math.cos(a1) * l1, k[1] + Math.sin(a1) * l1];
+      const e: Pt = [m[0] + Math.cos(a2) * l2, m[1] + Math.sin(a2) * l2];
+      capsule(k, m, wd / 2, wd * 0.44);
+      capsule(m, e, wd * 0.44, wd * 0.36);
+    });
+    // 엄지 — 손목 아래에서 앞으로
+    capsule([0.12, 0.16], [0.36 + 0.08 * (1 - curl), 0.33 - 0.05 * curl], 0.075, 0.06);
+  };
+  const capsule = (a: Pt, b: Pt, ra: number, rb: number) => {
+    const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    c.moveTo(a[0] + Math.cos(th + Math.PI / 2) * ra, a[1] + Math.sin(th + Math.PI / 2) * ra);
+    c.arc(a[0], a[1], ra, th + Math.PI / 2, th + Math.PI * 1.5);
+    c.arc(b[0], b[1], rb, th - Math.PI / 2, th + Math.PI / 2);
+    c.closePath();
+  };
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(s, s);
+  const w = lw / s;
+  const fill = (draw: () => void, color: string) => {
+    c.fillStyle = ink;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      c.save();
+      c.translate(Math.cos(a) * w, Math.sin(a) * w);
+      c.beginPath();
+      draw();
+      c.fill();
+      c.restore();
+    }
+    c.fillStyle = color;
+    c.beginPath();
+    draw();
+    c.fill();
+  };
+  fill(handShape, skin);
+  // 손가락 사이 주름(옅게)
+  c.strokeStyle = ink;
+  c.globalAlpha *= 0.35;
+  c.lineWidth = w * 0.8;
+  c.beginPath();
+  for (const fy of [-0.11, 0.0, 0.11]) {
+    c.moveTo(0.5, fy);
+    c.lineTo(0.62, fy);
+  }
+  c.stroke();
+  c.globalAlpha /= 0.35;
+  if (!o.bare) {
+    // 소매 — 손목에서 화면 밖으로 넓어지는 비치는 흰 소매 + 금색 프릴 소맷부리
+    const sleeve = () => {
+      c.moveTo(0.02, -0.27);
+      c.lineTo(-3, -0.42);
+      c.lineTo(-3, 0.42);
+      c.lineTo(0.02, 0.27);
+      c.closePath();
+    };
+    fill(sleeve, o.sleeve ?? AYA_CARD.dress);
+    const cuff = () => {
+      c.moveTo(-0.16, -0.3);
+      for (let i = 0; i <= 6; i++) {
+        const yy = -0.3 + (0.6 * i) / 6;
+        c.quadraticCurveTo(0.06, yy + 0.05, -0.02, yy + 0.1);
+      }
+      c.lineTo(-0.16, 0.3);
+      c.closePath();
+    };
+    fill(cuff, o.cuff ?? AYA_CARD.accent);
+  }
+  c.restore();
+  const to = (lx: number, ly: number): Pt => [x + s * (lx * Math.cos(rot) - ly * Math.sin(rot)), y + s * (lx * Math.sin(rot) + ly * Math.cos(rot))];
+  return { top: to(0.08, -0.24), bottom: to(0.08, 0.24), wrist: to(0.08, 0) };
+}
