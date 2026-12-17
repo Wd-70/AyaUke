@@ -89,6 +89,7 @@ export function scenesClaps(K: Kit): Record<string, SceneFn> {
     c0.closePath();
   };
   const SHAPES = [heartShape, starShape, handsetShape, bellShape];
+  const STAMP_AT: Pt[] = [[340, 250], [930, 220], [640, 400], [190, 470], [1090, 440], [640, 140], [470, 520], [820, 520]];
   const s36: SceneFn = (c, f) => {
     const t = f.t;
     creamPaper(c);
@@ -106,9 +107,9 @@ export function scenesClaps(K: Kit): Record<string, SceneFn> {
       const inBar = ((k % 4) + 4) % 4;
       if (inBar !== 1 && inBar !== 3) continue;
       const at = K.beat().timeOf(k);
-      const x = 160 + hash(n * 7 + 2) * 960;
-      const y = 110 + hash(n * 13 + 5) * 420;
-      dotStamp(c, SHAPES[n % SHAPES.length], x, y, 70 + 30 * hash(n * 3), (hash(n * 5) - 0.5) * 0.6, t - at, `s${n}`);
+      // 미리 정한 자리에 고르게(무작위 자리는 구석에 겹쳐 찍혔다) — 자막 자리는 비운다
+      const [x, y] = STAMP_AT[n % STAMP_AT.length];
+      dotStamp(c, SHAPES[n % SHAPES.length], x, y, 96 + 14 * hash(n * 3), (hash(n * 5) - 0.5) * 0.4, t - at, `s${n}`);
       n++;
     }
     c.restore();

@@ -2,6 +2,7 @@
 // 26 낮은 각도, 벽난로 앞 빈 의자 두 개 → 27 전화선이 벽난로 불꽃 윤곽을 그린다 → 28 의자에서 일어나 고개를 젓고, 불이 훅 꺼진다
 // → 29 반주 정지 — 검정 화면에 크림 선 하나가 떨리다 하트로 감긴다(드롭의 하트 창으로).
 import { TAU, clamp, hash, lerp } from '../../engine';
+import { mixHex } from '../../paint';
 import { P, type Pose, drawAya, mixPose, washPal } from './aya';
 import { drawCord, drawWire, heartPts, line, morph, resample, through } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeInOut, paper, span01, zoomAt } from './kit';
@@ -231,8 +232,13 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
     c.lineTo(470, 520);
     c.stroke();
     c.restore();
-    const pal = washPal(EMBER, 0.32 * fire + 0.15, '#1a1310');
-    drawAya(c, AX, AG, AH, pose, t, { pal, offset: 0 });
+    // 역광 — 몸은 어둡게 가라앉히고 불 쪽(오른쪽) 가장자리만 주황으로 빛난다(온몸을 주황으로 칠하면 납작했다)
+    if (fire > 0.02) drawAya(c, AX + 5 * fire, AG - 1, AH, pose, t, { silhouette: EMBER, alpha: 0.9 * fire });
+    // 한 벌의 어두운 색으로 한 번에(반투명으로 덧칠하면 여러 조각이 비쳐 유령처럼 보인다) — 불빛이 조금 물든 어둠
+    const dark = washPal('#2a2236', 0.58, '#120e14');
+    const warm = (x: string) => mixHex(x, EMBER, 0.1 * fire);
+    const pal = { ...dark, hair: warm(dark.hair), hairTip: warm(dark.hairTip), skin: warm(dark.skin), dress: warm(dark.dress), accent: warm(dark.accent), tie: warm(dark.tie), flower: warm(dark.flower) };
+    drawAya(c, AX, AG, AH, pose, t, { pal });
     // 불이 꺼지면 어둠이 덮는다
     if (out > 0) {
       c.save();

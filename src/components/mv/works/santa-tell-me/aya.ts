@@ -72,6 +72,28 @@ export function drawAya(c: Ctx, x: number, ground: number, h: number, pose: Pose
   };
   if (o.silhouette) {
     aya(c, x, ground, h, pose, { ...common, silhouette: o.silhouette });
+    // 옆모습 실루엣엔 이마·코끝·턱 윤곽을 더한다(눈·입이 아니라 옆얼굴 선) — 둥근 머리만으로는 덩어리처럼 보였다
+    const face = pose.face ?? 0;
+    if (face > 0.75) {
+      const hd = jointAt(x, ground, h, pose, 'head', o.flip);
+      const d = o.flip ? -1 : 1;
+      const k = (face - 0.75) / 0.25;
+      const P2 = (u: number, v: number): Pt => [hd[0] + d * u * h, hd[1] + v * h];
+      const pts = [P2(0.03, -0.03), P2(0.07, -0.006), P2(0.079, 0.017), P2(0.068, 0.028), P2(0.07, 0.042), P2(0.063, 0.052), P2(0.064, 0.064), P2(0.048, 0.079), P2(0.02, 0.07)];
+      c.save();
+      c.globalAlpha *= (o.alpha ?? 1) * Math.min(1, k * 1.5);
+      c.fillStyle = o.silhouette;
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const m: Pt = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+        c.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]);
+      }
+      c.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
     return;
   }
   const off = o.offset ?? 0;
@@ -193,8 +215,12 @@ export function drawHand(c: Ctx, x: number, y: number, s: number, rot: number, o
       capsule(k, m, wd / 2, wd * 0.44);
       capsule(m, e, wd * 0.44, wd * 0.36);
     });
-    // 엄지 — 손목 아래에서 앞으로
-    capsule([0.12, 0.16], [0.36 + 0.08 * (1 - curl), 0.33 - 0.05 * curl], 0.075, 0.06);
+    // 엄지 — 손목 아래에서 앞으로 두 마디(끝이 살짝 위로 휜다)
+    const tb: Pt = [0.12, 0.16];
+    const tm: Pt = [0.3 + 0.04 * (1 - curl), 0.28 - 0.02 * curl];
+    const te: Pt = [tm[0] + 0.13 - 0.05 * curl, tm[1] + 0.02 - 0.05 * (1 - curl)];
+    capsule(tb, tm, 0.078, 0.064);
+    capsule(tm, te, 0.064, 0.05);
   };
   const capsule = (a: Pt, b: Pt, ra: number, rb: number) => {
     const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -225,6 +251,46 @@ export function drawHand(c: Ctx, x: number, y: number, s: number, rot: number, o
     c.fill();
   };
   fill(handShape, skin);
+  // 아래쪽 그늘(판화 빗금) — 손바닥 쪽 가장자리
+  c.save();
+  c.beginPath();
+  handShape();
+  c.clip();
+  c.strokeStyle = ink;
+  c.globalAlpha *= 0.22;
+  c.lineWidth = w * 0.7;
+  c.beginPath();
+  for (let k = -0.2; k < 1.2; k += 0.045) {
+    c.moveTo(k, 0.12);
+    c.lineTo(k + 0.12, 0.42);
+  }
+  c.stroke();
+  c.restore();
+  // 손톱 — 펴진 손가락 끝에만(쥐면 손바닥 쪽으로 숨는다)
+  if (curl < 0.55) {
+    c.save();
+    c.fillStyle = '#fff2ec';
+    c.strokeStyle = ink;
+    c.lineWidth = w * 0.6;
+    c.globalAlpha *= 1 - curl / 0.55;
+    fingersDef.forEach(([fy, len, wd], i) => {
+      const a1 = curl * (0.9 + i * 0.08);
+      const a2 = curl * 1.9;
+      const m: Pt = [0.6 + Math.cos(a1) * len * 0.55, fy + Math.sin(a1) * len * 0.55];
+      const e: Pt = [m[0] + Math.cos(a2) * len * 0.45, m[1] + Math.sin(a2) * len * 0.45];
+      const nx = e[0] - Math.cos(a2) * wd * 0.42;
+      const ny = e[1] - Math.sin(a2) * wd * 0.42;
+      c.save();
+      c.translate(nx, ny);
+      c.rotate(a2);
+      c.beginPath();
+      c.roundRect(-wd * 0.32, -wd * 0.26, wd * 0.5, wd * 0.52, wd * 0.18);
+      c.fill();
+      c.stroke();
+      c.restore();
+    });
+    c.restore();
+  }
   // 손가락 사이 주름(옅게)
   c.strokeStyle = ink;
   c.globalAlpha *= 0.35;

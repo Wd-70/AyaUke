@@ -155,17 +155,20 @@ export function scenesChorus2(K: Kit): Record<string, SceneFn> {
     // 리본 — 손이 지나온 자리(0.9초)를 따라 감긴 선이 흐른다. 끝 무렵엔 손을 떠나 위로 오르며 연기가 된다
     const smoke = span01(t, f.span.end - 1.8, f.span.end);
     const trail: Pt[] = [];
-    for (let i = 0; i <= 34; i++) {
+    // 손이 지나온 1.6초 — 뒤로 갈수록 아래로 처지고(무게) 옆으로 물결친다(리본이 흐르듯)
+    for (let i = 0; i <= 44; i++) {
       const tt = t - i * 0.036;
       const p = handAt(tt);
       const rise = smoke * (i * 9 + 140 * smoke);
-      trail.push([p[0] + 8 * smoke * Math.sin(i * 0.5 + t * 3), p[1] - rise]);
+      const sagY = (1 - smoke) * Math.pow(i, 1.35) * 1.1;
+      const flutter = (10 + i * 0.9) * Math.sin(i * 0.33 - t * 5) * (1 - smoke) + 8 * smoke * Math.sin(i * 0.5 + t * 3);
+      trail.push([p[0] + flutter, p[1] + sagY - rise]);
     }
     const pose = danceAtT(t);
     drawAya(c, AX + swayX, AG, AH, pose, t, { pal: washPal(dusk > 0 ? COL.nightDeep : bg, dusk > 0 ? 0.7 * dusk : 0.06, INK), offset: 3 });
     const R = line(through(trail, 4));
     const fadeCol = mixHex(RED, '#8b8f9c', smoke);
-    drawCord(c, R, cordRed({ color: fadeCol, shade: mixHex(COL.cherryDeep, '#5b6070', smoke), ink: mixHex(INK, '#3b3f4c', smoke), radius: (s) => 8 * (1 - smoke) * clamp(1 - s / R.total + 0.2), spin: -t, width: 4 * (1 - 0.5 * smoke) }));
+    drawCord(c, R, cordRed({ color: fadeCol, shade: mixHex(COL.cherryDeep, '#5b6070', smoke), ink: mixHex(INK, '#3b3f4c', smoke), radius: (s) => 9 * (1 - smoke) * clamp(1.15 - s / R.total), pitch: 13, spin: -t, width: 4.4 * (1 - 0.5 * smoke) }));
     // 손에 쥔 작은 수화기(연기가 되기 전까지)
     if (smoke < 0.6) {
       const hand = handAt(t);

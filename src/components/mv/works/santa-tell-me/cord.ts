@@ -263,3 +263,29 @@ export const CORD = {
   /** 빨간 전화기 선 */
   cherry: { color: '#c8323c', shade: '#7d1d26', shine: '#f07a80' },
 } as const;
+
+/**
+ * 길을 따라가며 한 축의 '지금까지의 최댓값(또는 최솟값)' — 카메라가 고리에서 되돌아가지 않게(거리 s → 값).
+ * axis 0 = x, 1 = y. 미리 n점을 찍어 두고 사이를 잇는다.
+ */
+export function runningExtreme(L: Line, axis: 0 | 1, mode: 'max' | 'min', n = 400): (s: number) => number {
+  const vals: number[] = [];
+  let ext = mode === 'max' ? -Infinity : Infinity;
+  for (let i = 0; i <= n; i++) {
+    const v = pointAt(L, (i / n) * L.total)[axis];
+    ext = mode === 'max' ? Math.max(ext, v) : Math.min(ext, v);
+    vals.push(ext);
+  }
+  return (s: number) => {
+    const u = clamp(s / (L.total || 1)) * n;
+    const i = Math.min(n - 1, Math.floor(u));
+    return lerp(vals[i], vals[i + 1], u - i);
+  };
+}
+
+/** 시각 t 앞쪽 창(win초)의 평균 — 결정적인 부드러운 카메라(지난 상태를 기억하지 않는다) */
+export function smoothAt(f: (t: number) => number, t: number, win = 0.8, n = 16): number {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += f(t - (i / (n - 1)) * win);
+  return sum / n;
+}

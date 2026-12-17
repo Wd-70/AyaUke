@@ -208,7 +208,11 @@ export function scenesVerse1(K: Kit): Record<string, SceneFn> {
     const stride = 0.41 * HH;
     // 바닥 판자와 같은 빠르기로 밀려야 발이 미끄러지지 않는다
     const sx = -160 + stride * hb - camX * 0.575;
-    if (t > enter) drawPedestrian(c, sx, 640, HH, 1, hb * Math.PI, HIM, { body: INK, rim: null, raining: false });
+    if (t > enter) {
+      // 판 어긋남 — 옅은 판을 비켜 한 번, 짙은 체리로 한 번(아야와 같은 인쇄 결)
+      drawPedestrian(c, sx + 6, 643, HH, 1, hb * Math.PI, HIM, { body: '#efa3a3', rim: null, raining: false });
+      drawPedestrian(c, sx, 640, HH, 1, hb * Math.PI, HIM, { body: DEEP, rim: null, raining: false });
+    }
     // 앞의 아야(크게, 옆모습) — 고개가 그 사람을 따라간다
     const follow = clamp((sx - 180) / 760);
     const pose = P({ face: lerp(0.45, 0.98, follow), head: lerp(0.02, -0.08, follow) + 0.03 * Math.sin(t * 1.3), la: [-0.2, -0.15], ra: [0.25, 0.3] });

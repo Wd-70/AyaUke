@@ -3,7 +3,7 @@
 // → 4 원본 ① 둥근 창 안의 진짜 아야 → 5 전화선이 밤하늘에 길을 그림 → 6 굴뚝 위로 → 7 선이 풀려 전구 줄이 되어 하나씩 켜짐.
 import { TAU, clamp, lerp } from '../../engine';
 import { AYA_CARD, P, drawAya, jointAt, reach, toBody, washPal } from './aya';
-import { CORD, type CordStyle, drawCord, drawWire, line, morph, pointAt, resample, sag, through } from './cord';
+import { CORD, type CordStyle, drawCord, drawWire, line, morph, pointAt, resample, runningExtreme, sag, smoothAt, through } from './cord';
 import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, beatFlow, paper, snow, zoomAt } from './kit';
 import { type PhoneLook, dial, dialSpin, handset, handsetPoints, phonePoints, rotaryPhone } from './phone';
 import { bulb, cloud, fingers, glow, house, stars, table, vignette, windowFrame } from './props';
@@ -325,6 +325,7 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
       14,
     ),
   );
+  const SKY_MAXX = runningExtreme(SKY_PATH, 0, 'max');
   const s5: SceneFn = (c, f) => {
     const t = f.t;
     paper(c, COL.night, COL.cream, 0.05);
@@ -333,8 +334,10 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
     const p = clamp((beatFlow(nb(t) - b0, 0.5) + 0.4) / (b1 - b0 + 0.2));
     const s = p * SKY_PATH.total;
     const tip = pointAt(SKY_PATH, s);
-    const camX = clamp(tip[0] - 760, 0, 1880 - W + 60);
-    const camY = (tip[1] - 360) * 0.25;
+    // 카메라는 박 흔들림을 뺀 고른 진행으로, 고리에서 되돌아가지 않게(지금까지의 가장 오른쪽) 따라가고 0.8초 창으로 고른다
+    const lin = (tt: number) => clamp((nb(tt) - b0 + 0.4) / (b1 - b0 + 0.2)) * SKY_PATH.total;
+    const camX = clamp(smoothAt((tt) => SKY_MAXX(lin(tt)), t) - 760, 0, 1880 - W + 60);
+    const camY = (smoothAt((tt) => pointAt(SKY_PATH, lin(tt))[1], t, 1.2) - 360) * 0.2;
     c.save();
     c.translate(-camX, -camY);
     stars(c, t, COL.cream, { n: 140, box: [-100, -200, 2200, 640], seed: 5 });
@@ -376,11 +379,16 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
     pts.push([ch[0] + 10, ch[1] - 180], [ch[0] - 40, ch[1] - 420], [ch[0] + 30, ch[1] - 700], [ch[0] - 20, ch[1] - 980], [ch[0] + 20, ch[1] - 1300]);
     const L = line(through(pts, 10));
     const s = p * L.total;
-    // 카메라는 박 흔들림을 뺀 고른 선 끝을 따라 위로(선 끝이 화면 위에서 1/2쯤) — 굴뚝을 감는 동안은 집이 보이는 높이
-    const pLin = clamp((nb(t) - b0 + 0.3) / (b1 - b0 + 0.1));
-    const tipLin = pointAt(L, pLin * L.total);
-    const want = tipLin[1] - 340;
-    const camY = 30 - Math.log(1 + Math.exp((30 - want) / 40)) * 40;
+    // 카메라는 박 흔들림을 뺀 고른 진행으로 선 끝이 지금까지 오른 가장 높은 곳을 따라 위로(굴뚝을 감으며 오르내릴 때 멈칫하지 않게),
+    // 0.8초 창으로 고른다. 굴뚝을 감는 동안은 집이 보이는 높이
+    const minY = runningExtreme(L, 1, 'min');
+    const raw = (tt: number) => {
+      const pl = clamp((nb(tt) - b0 + 0.3) / (b1 - b0 + 0.1));
+      const want = minY(pl * L.total) - 340;
+      return 30 - Math.log(1 + Math.exp((30 - want) / 40)) * 40;
+    };
+    // 선 끝이 굴뚝을 감는 동안엔 따라갈 높이가 그대로라 카메라가 섰다 — 컷 내내 아주 느린 상승을 더한다
+    const camY = smoothAt(raw, t) - 34 * (t - f.span.start);
     c.save();
     c.translate(0, -camY);
     stars(c, t, COL.cream, { n: 160, box: [0, -1300, W, 1600], seed: 9 });
@@ -422,13 +430,16 @@ export function scenesIntro(K: Kit): Record<string, SceneFn> {
       // 전구 — 박마다 하나씩(줄이 다 휜 뒤), 가운데에서 바깥으로 번갈아
       const strands: { L: ReturnType<typeof line>; n: number; first: number; on: boolean }[] = [{ L, n: 11, first: 2, on: ue >= 1 }];
       // 와이드로 물러나며 보이는 위·아래 두 줄 — 먼저 켜져 있던 줄
-      if (z < 1.45) {
-        const a = line(sag([-100, 40], [1380, 40], 110, 60));
-        const d = line(sag([-100, 330], [1380, 330], 170, 60));
-        drawWire(c, a, COL.cream, 2.6);
-        drawWire(c, d, COL.cream, 2.6);
-        strands.push({ L: a, n: 12, first: 3.5, on: true }, { L: d, n: 12, first: 4.5, on: true });
-      }
+      // 와이드로 물러나며 보이는 위·아래 두 줄 — 화면에 들어오기 전부터 그려 두고(갑자기 생기지 않게) 천천히 짙어진다
+      const wide = clamp((1.75 - z) / 0.5);
+      const a = line(sag([-100, 40], [1380, 40], 110, 60));
+      const d = line(sag([-100, 330], [1380, 330], 170, 60));
+      c.save();
+      c.globalAlpha = 0.35 + 0.65 * wide;
+      drawWire(c, a, COL.cream, 2.6);
+      drawWire(c, d, COL.cream, 2.6);
+      c.restore();
+      strands.push({ L: a, n: 12, first: 3.5, on: true }, { L: d, n: 12, first: 4.5, on: true });
       for (const st of strands) {
         if (!st.on) continue;
         for (let i = 0; i < st.n; i++) {

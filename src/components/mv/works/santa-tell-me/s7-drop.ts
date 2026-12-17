@@ -148,10 +148,12 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const L = layouts[which];
     // 끝까지 움직이게 — 컷 전체가 천천히 다가가고 마디 안에서 글자 판이 조금씩 흐른다
     c.save();
-    const zz = 1 + 0.012 * f.age;
+    // 마디마다 판이 바뀌고, 마디 안에서는 판이 고르게 다가오며 옆으로 흐른다(단어가 다 놓인 뒤에도 멈추지 않게)
+    const zz = 1 + 0.012 * f.age + 0.05 * (inBar / 4);
     c.translate(W / 2, H / 2);
     c.scale(zz, zz);
-    c.translate(-W / 2 - 8 * inBar, -H / 2);
+    c.rotate(0.012 * (inBar - 2));
+    c.translate(-W / 2 - 14 * inBar, -H / 2);
     if (which === 0) {
       // 한 줄 — 단어 폭을 재서 사이를 띄워 가운데 맞춤(Shrikhand는 넓어 고정 자리면 붙는다)
       c.save();
@@ -189,7 +191,8 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.restore();
     // 금박 한 점
     const starAt: Pt[] = [[1180, 120], [1080, 110], [170, 560]];
-    goldStar(c, starAt[which][0], starAt[which][1], 40 + 4 * pulse(t, 5), 0.2 * Math.sin(t), t);
+    goldStar(c, starAt[which][0], starAt[which][1], 40 + 4 * pulse(t, 5), 0.4 * t, t);
+    confettiRain(c, t, K.bar(barN), bg === RED ? [CREAM, GOLD] : bg === MINT ? [RED, GOLD, CREAM] : [RED, GOLD, INK], 26);
     koLine(c, K, K.lines()[25]?.ko, bg === RED ? CREAM : INK);
   };
 
@@ -204,8 +207,13 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const cam = b * STRIDE;
     // 먼 집들(느리게)
     c.save();
+    // 집 번호는 계속 늘어나는 번호로(칸이 넘어갈 때 창·굴뚝이 바뀌어 튀지 않게)
+    const farBase = Math.floor((cam * 0.45) / 280);
     c.translate(-((cam * 0.45) % 280), 0);
-    for (let i = -1; i < 7; i++) house(c, i * 280 + 140, 470, 190, 120, { ink: INK, lw: 2.2, fill: '#c2e6d8', snow: CREAM, lamp: GOLD }, { grid: [2, 1], lit: [(i + 7) % 2], chimney: i % 2 === 0 });
+    for (let i = -1; i < 7; i++) {
+      const id = i + farBase;
+      house(c, i * 280 + 140, 470, 190, 120, { ink: INK, lw: 2.2, fill: '#c2e6d8', snow: CREAM, lamp: GOLD }, { grid: [2, 1], lit: [((id % 2) + 2) % 2], chimney: ((id % 2) + 2) % 2 === 0 });
+    }
     c.restore();
     // 앞 거리 — 집 사이로 지그재그 전구 줄(아야와 같은 빠르기)
     const off = cam % 420;
@@ -255,8 +263,10 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const t = f.t;
     paper(c, CREAM, INK, 0.07);
     edgeDots(c, 'p1', COL.creamDeep, 13, 0.45);
-    // 카메라가 천천히 길 위로 나아간다(깊이가 줄어든다)
-    const adv = ((t - f.span.start) * 0.035) % (1 / 8);
+    // 카메라가 천천히 길 위로 나아간다 — 집 번호는 계속 늘어나는 번호로 붙여 칸이 넘어갈 때 색이 튀지 않게
+    const travel = (t - f.span.start) * 0.32;
+    const base = Math.floor(travel);
+    const frac = travel - base;
     const streetHalf = (z: number) => 330 * depthS(z);
     // 길 바닥(가장자리 두 선)
     c.save();
@@ -275,9 +285,10 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.stroke();
     c.restore();
     // 먼 것부터 — 집(길 양옆)과 길을 가로지르는 전구 줄
-    for (let i = 9; i >= 0; i--) {
-      const z = clamp(i / 8 - adv * 8 * (1 / 8));
-      if (z <= 0.01) continue;
+    for (let i = 10; i >= 0; i--) {
+      const z = (i - frac) / 8;
+      if (z <= 0.005 || z > 1.25) continue;
+      const id = i + base;
       const y = depthY(z);
       const sc = depthS(z);
       const half = streetHalf(z);
@@ -289,7 +300,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
         c.lineJoin = 'round';
         c.strokeStyle = RED;
         c.lineWidth = Math.max(1, 3 * sc);
-        c.fillStyle = i % 2 ? '#f6dcd5' : CREAM;
+        c.fillStyle = id % 2 ? '#f6dcd5' : CREAM;
         c.beginPath();
         c.moveTo(hx - w / 2, y);
         c.lineTo(hx - w / 2, y - h);
@@ -311,7 +322,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
       drawWire(c, G, INK, Math.max(0.8, 2 * sc));
       for (let j = 0; j < 9; j++) {
         const p = pointAt(G, ((j + 0.5) / 9) * G.total);
-        const col = [RED, GOLD, MINT][(j + i) % 3];
+        const col = [RED, GOLD, MINT][(j + id) % 3];
         glow(c, p[0], p[1], 22 * sc + 4, col, 0.45);
         c.fillStyle = col;
         c.beginPath();
@@ -362,7 +373,8 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const bg = mixHex(RED, CREAM, toCream);
     paper(c, bg, mixHex(COL.cherryDeep, INK, toCream), 0.08);
     const coil = easeIn(span01(b, 6, 8.5));
-    const z = lerp(1, 2.1, easeIn(span01(b, 6.5, 9.6)));
+    // 처음부터 천천히 다가가다(멈추지 않게) 줄이 감기는 동안 크게 당긴다
+    const z = 1 + 0.03 * f.age + 1.1 * easeIn(span01(b, 6.5, 9.6));
     zoomAt(c, z, 1000, 300, () => {
       const G = line(sag([-40, 230], [W + 40, 230], 140, 80));
       const st: CordStyle = {
@@ -388,7 +400,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
         const col = [CREAM, GOLD, MINT][j % 3];
         c.save();
         c.globalAlpha = clamp(1 - drop / 2);
-        bulb(c, p[0], p[1] + drop * drop * 120, 11, 0.1 * Math.sin(t * 2 + j) + drop * 2, col, COL.cherryDeep, 1 - off, 1.8);
+        bulb(c, p[0], p[1] + drop * drop * 120, 11, 0.18 * Math.sin(t * 2.2 + j * 0.7) + drop * 2, col, COL.cherryDeep, 1 - off, 1.8);
         c.restore();
       }
     });
