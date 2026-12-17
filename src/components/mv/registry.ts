@@ -16,6 +16,7 @@ import approved from './approved-clips.json';
  *   footage — 원본 방송 화면에서 잘라 쓸 영역(MvFootageRegion). 방송마다 아바타 위치·오버레이가 다르다.
  */
 const WORKS: Record<string, () => Promise<MvWork>> = {
+  '68610d1f042fb27d04542372': () => import('./works/santa-tell-me').then((m) => m.default),
   '686f6ce9f4cd24e5e3c69f34': () => import('./works/honeyheart').then((m) => m.default),
   '68610d4b042fb27d04542791': () => import('./works/samurai-heart').then((m) => m.default),
   '68610d51042fb27d04542823': () => import('./works/katappo').then((m) => m.default),

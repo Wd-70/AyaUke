@@ -1,4 +1,18 @@
 {
+  "68610d1f042fb27d04542372": {
+    "title": "Santa Tell Me",
+    "duration": 207,
+    "draft": true,
+    "clips": [
+      {
+        "shareId": "OL9zru8t9zzD",
+        "startTime": 26235,
+        "endTime": 26442,
+        "footage": { "x": 0.38, "w": 0.57, "faceX": 0.61, "faceY": 0.55 },
+        "note": "기준 클립 (2026.11.07) — 아야 단독, 베레모·생머리·꽃핀, 왼쪽 채팅창, 4.5~5.4초 전주 위 말소리"
+      }
+    ]
+  },
   "686f6ce9f4cd24e5e3c69f34": {
     "title": "HoneyHeart♡",
     "duration": 186,
