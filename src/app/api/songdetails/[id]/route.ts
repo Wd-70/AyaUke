@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 import mongoose from 'mongoose';
 import SongDetailModel from '@/domains/catalog/song.schema';
 import { withApi, ok } from '@/shared/api/handler';
@@ -31,7 +31,7 @@ export const PUT = withApi({ auth: Permission.SONGS_EDIT }, async ({ req, params
       lean: true,
     });
     if (!song) throw new NotFoundError('곡을 찾을 수 없습니다.');
-    revalidatePath('/songbook');
+    revalidateSongbook();
     return ok({ song });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {

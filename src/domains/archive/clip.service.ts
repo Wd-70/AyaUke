@@ -1,6 +1,8 @@
 import SongVideo from './schemas/song-video.schema';
+import { Types } from 'mongoose';
 import SongDetail from '@/domains/catalog/song.schema';
 import type { ClipSource } from '@/types';
+import { songSearchKeys } from '@/domains/catalog/song-filter';
 import User from '@/models/User';
 import { NotFoundError, ValidationError } from '@/shared/api/errors';
 
@@ -96,7 +98,7 @@ function toClipSummary(c: Record<string, unknown>): PublicClipSummary {
     id: String(c._id),
     shareId: String(c.shareId ?? c._id),
     songId: String(c.songId ?? ''),
-    // 표시용: 별칭(titleAlias/artistAlias) 우선 — 노래책과 일관 (검색은 원본 title/artist 유지)
+    // 표시용: 별칭(titleAlias/artistAlias) 우선 — 노래책과 일관. 원래 제목·태그 검색은 listClipIndexSummaries의 songKeys로
     title: String(c.titleAlias || c.title || ''),
     artist: String(c.artistAlias || c.artist || ''),
     platform: (c.platform as 'youtube' | 'chzzk') || 'youtube',
@@ -151,30 +153,51 @@ const PUBLIC_SORTS: Record<NonNullable<PublicClipsQuery['sort']>, Record<string,
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/**
- * 공개 클립 전체 요약 — 검색 모드용. 클라이언트가 isTextMatch(초성·한영·띄어쓰기 무시)로
- * 즉시 필터링한다(노래책 검색과 동일 UX). 검색은 q를 받지 않고 플랫폼/검증만 적용.
- */
-export async function listAllClipSummaries({
-  sort = 'popular',
-  platform = 'all',
-  verified = false,
-  ids,
-}: Omit<PublicClipsQuery, 'q' | 'page' | 'limit'>): Promise<PublicClipSummary[]> {
-  if (ids && ids.length === 0) return [];
-  const match: Record<string, unknown> = { sourceUnavailable: { $ne: true } };
-  if (platform === 'chzzk') match.platform = 'chzzk';
-  if (platform === 'youtube') match.platform = { $in: ['youtube', null] };
-  if (verified) match.isVerified = true;
-  if (ids) match._id = { $in: ids };
+/** 곡별 검색어 묶음 (songId → 원래 제목·가수·별칭·태그). 클립마다 반복하지 않고 곡당 한 번만 보낸다. */
+export type ClipSongSearchKeys = Record<string, string[]>;
 
-  const clips = await SongVideo.find(match)
-    .sort(PUBLIC_SORTS[sort])
-    .limit(6000) // 안전 상한
+/**
+ * 공개 클립 전체 요약 + 곡별 검색어 묶음 — 검색 색인용(clip-index.snapshot.ts). _id 순으로 고정해 지문이 순서 때문에 바뀌지 않게.
+ * 정렬·플랫폼·검증 필터는 브라우저가 이 색인 하나로 한다(clip-index.query.ts).
+ * 요약의 title/artist는 표시용(별칭 우선)이라, 노래책과 같은 규칙(songSearchKeys)의 원래 제목·태그는 songKeys로 따로 준다.
+ */
+export async function listClipIndexSummaries(): Promise<{ clips: PublicClipSummary[]; songKeys: ClipSongSearchKeys }> {
+  const docs = await SongVideo.find({ sourceUnavailable: { $ne: true } })
+    .sort({ _id: 1 })
+    .limit(20000) // 안전 상한
     .select(SUMMARY_FIELDS)
     .lean<Record<string, unknown>[]>();
 
-  return clips.map(toClipSummary);
+  return { clips: docs.map(toClipSummary), songKeys: await songSearchKeysFor(docs) };
+}
+
+/** 클립들의 곡 검색어 묶음 — 곡 정보(SongDetail)의 제목·가수·별칭·태그 + 클립에 저장된 원래 제목·가수 */
+async function songSearchKeysFor(docs: Record<string, unknown>[]): Promise<ClipSongSearchKeys> {
+  const bySong = new Map<string, { title?: string; artist?: string }[]>();
+  for (const d of docs) {
+    const songId = String(d.songId ?? '');
+    if (!songId) continue;
+    const list = bySong.get(songId) ?? [];
+    list.push({ title: d.title as string | undefined, artist: d.artist as string | undefined });
+    bySong.set(songId, list);
+  }
+  const objectIds = [...bySong.keys()].filter((id) => /^[0-9a-f]{24}$/i.test(id));
+  const details = objectIds.length
+    ? await SongDetail.find({ _id: { $in: objectIds } })
+        .select('title artist titleAlias artistAlias searchTags')
+        .lean<{ _id: unknown; title?: string; artist?: string; titleAlias?: string; artistAlias?: string; searchTags?: string[] }[]>()
+    : [];
+  const detailById = new Map(details.map((d) => [String(d._id), d]));
+
+  const result: ClipSongSearchKeys = {};
+  for (const [songId, clipNames] of bySong) {
+    result[songId] = songSearchKeys({
+      ...detailById.get(songId),
+      // 클립에 저장된 원래 제목·가수는 곡 정보와 다를 수 있어 태그 자리에 함께 넣는다
+      tags: clipNames.flatMap((c) => [c.title, c.artist]).filter((v): v is string => !!v),
+    });
+  }
+  return result;
 }
 
 /** 공개 클립 목록 — 갤러리용. 정렬/플랫폼/검증/검색 + 페이지네이션. 재생 불가 제외. */
@@ -448,6 +471,7 @@ export async function listSongsWithClips({ page, limit, search, sortBy = 'recent
 // ── 클립 목록 (서버 페이지네이션) ────────────────────────────────
 
 export interface ClipsQuery {
+  clipId?: string;
   page: number;
   limit: number;
   sortBy?: 'recent' | 'addedBy' | 'songTitle' | 'verified' | 'sungDate' | 'rangeSupport' | 'rangeTrim';
@@ -470,7 +494,7 @@ const SORTS: Record<NonNullable<ClipsQuery['sortBy']>, Record<string, 1 | -1>> =
 };
 
 export async function listClips(query: ClipsQuery) {
-  const { page, limit, sortBy = 'recent', filterBy = 'all', platform = 'all', search, addedBy, songId, videoId } = query;
+  const { page, limit, sortBy = 'recent', filterBy = 'all', platform = 'all', search, addedBy, songId, videoId, clipId } = query;
 
   const match: Record<string, unknown> = {};
   if (filterBy === 'verified') match.isVerified = true;
@@ -485,6 +509,7 @@ export async function listClips(query: ClipsQuery) {
   if (platform === 'youtube') match.platform = { $in: ['youtube', null] };
   if (songId) match.songId = songId;
   if (videoId) match.videoId = videoId;
+  if (clipId) match._id = new Types.ObjectId(clipId);
   if (addedBy) match.addedByName = new RegExp(`^${escapeRegex(addedBy)}$`, 'i');
   if (search) {
     const regex = new RegExp(escapeRegex(search.trim()), 'i');

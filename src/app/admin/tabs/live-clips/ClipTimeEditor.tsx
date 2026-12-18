@@ -40,6 +40,7 @@ interface ClipTimeEditorProps {
   savingDefault?: boolean;
   /** 클립 작업 화면에서만 사용하는 모바일 조작 배치 */
   mobileControls?: boolean;
+  onInputValidityChange?: (valid: boolean) => void;
 }
 
 export default function ClipTimeEditor({
@@ -55,6 +56,7 @@ export default function ClipTimeEditor({
   onSetDefaultDuration,
   savingDefault = false,
   mobileControls = false,
+  onInputValidityChange,
 }: ClipTimeEditorProps) {
   const [seekStep, setSeekStep] = useState(1);
   const previewRef = useRef<{ from: number; to: number; started: boolean } | null>(null);
@@ -97,6 +99,7 @@ export default function ClipTimeEditor({
   return (
     <div className={`space-y-3 ${mobileControls ? '[&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11' : ''}`}>
       <RangeControls value={{ startTime, endTime: endTime ?? null }} onChange={onChange}
+        onInputValidityChange={onInputValidityChange}
         capture={adapter ? () => captureTime(adapter.getCurrentTime()) : undefined}
         preview={adapter && active ? edge => {
           const from = edge === 'start' ? startTime : Math.max(startTime, (endTime ?? startTime) - 10);

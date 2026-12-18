@@ -15,7 +15,9 @@ import { WorkspaceActions } from './WorkflowWorkspace';
 import CreatedClipsReview from "./CreatedClipsReview";
 import { fmt } from "./itemUtils";
 import { saveWorkflowItem, workflowRequest } from './workflow-client';
-import type { Platform, WorkflowVideo, WorkflowItem, WorkflowSong, WorkflowComment, VideoDetail } from "./types";
+import { mergeCreatedClips, useWorkflowClipCreation, WorkflowClipAction } from "./WorkflowClipCreation";
+import { findTimelineClip } from "@/domains/archive/workflow-clip-link";
+import type { ExistingClip, Platform, WorkflowVideo, WorkflowItem, WorkflowSong, WorkflowComment, VideoDetail } from "./types";
 
 /** '매칭 없는 항목 숨기기' 선택 — 브라우저에 영상별로 기억 */
 function readHideUnmatched(key: string): boolean {
@@ -33,15 +35,14 @@ interface Props {
 export default function VideoWorkPanel({ platform, video, songs, songsById, onStatusRefresh }: Props) {
   const [comments, setComments] = useState<WorkflowComment[]>([]);
   const [items, setItems] = useState<WorkflowItem[]>([]);
-  const [existingClips, setExistingClips] = useState<{ songId: string; startTime: number }[]>([]);
+  const [existingClips, setExistingClips] = useState<ExistingClip[]>([]);
   const [loading, setLoading] = useState(true);
   const [parsing, setParsing] = useState(false);
   const [recollecting, setRecollecting] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  const [showReview, setShowReview] = useState(false);
+  const [review, setReview] = useState<{ clipId?: string } | null>(null);
   const autoMatchedRef = useRef<Set<string>>(new Set()); // 영상별 자동매칭 1회 가드
   // 부모에서 플랫폼·영상 ID를 key로 사용하므로 영상 전환마다 새 설정을 읽는다.
   const hideUnmatchedKey = `clipWorkflowHideUnmatched:${platform}:${video.videoId}`;
@@ -55,6 +56,7 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
   );
   const unmatchedCount = useMemo(() => items.filter((it) => !it.matchedSongId).length, [items]);
   const navigation = useItemNavigation(visibleItems, selectedId, setSelectedId);
+  const { create, creating } = useWorkflowClipCreation(navigation.editor, setResult);
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -175,17 +177,13 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
     }
   };
 
-  // 항목별 클립 생성 여부: 같은 곡 + 시작시각 ±30초(bulk 중복 기준) 클립이 있으면 생성됨
-  const clippedItemIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const it of items) {
-      if (!it.matchedSongId) continue;
-      const has = existingClips.some(
-        (c) => c.songId === it.matchedSongId && Math.abs(c.startTime - it.startTimeSeconds) <= 30,
-      );
-      if (has) set.add(it.id);
+  const clipsByItemId = useMemo(() => {
+    const clips = new Map<string, ExistingClip>();
+    for (const item of items) {
+      const clip = findTimelineClip(item, existingClips);
+      if (clip) clips.set(item.id, clip);
     }
-    return set;
+    return clips;
   }, [items, existingClips]);
 
   // 원본 댓글에서 시작시각 → 그 줄(이모지 마커 포함) 매핑 — 제외 곡 검증용
@@ -216,40 +214,14 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
     const relevant = items.filter((i) => i.isRelevant && !i.isExcluded).length;
     const matched = items.filter((i) => i.matchedSongId).length;
     const verified = items.filter((i) => i.isTimeVerified).length;
-    const generatable = items.filter((i) => i.matchedSongId && !i.isExcluded).length;
-    return { relevant, matched, verified, generatable };
+    return { relevant, matched, verified };
   }, [items]);
 
-  const createClips = async () => {
-    const targets = items.filter((i) => i.matchedSongId && !i.isExcluded);
-    if (targets.length === 0) { setResult("생성할 클립이 없습니다."); return; }
-    const clips = targets.map((it) => ({
-      songId: it.matchedSongId!,
-      videoUrl: it.videoUrl,
-      sungDate: video.date,
-      startTime: Math.round(it.startTimeSeconds),
-      endTime: it.endTimeSeconds != null ? Math.round(it.endTimeSeconds) : undefined,
-      description: it.customDescription,
-      source: { kind: 'timeline', commentAuthor: it.commentAuthor.trim() || undefined, timelineItemId: it.id, timelinePlatform: it.platform },
-      isVerified: it.isTimeVerified, // 검증 상태 항목은 검증된 클립으로 생성
-    }));
-    setCreating(true);
-    setResult(null);
-    try {
-      const res = await workflowRequest<{ results?: { success?: number; duplicates?: number; failed?: number } }>("/api/admin/clips/bulk", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clips }),
-      });
-      const r = res.results || {};
-      setResult(`생성 성공 ${r.success ?? 0} · 중복 ${r.duplicates ?? 0} · 실패 ${r.failed ?? 0}`);
-      await loadDetail();
-      await onStatusRefresh();
-    } catch {
-      setResult("생성 중 오류가 발생했습니다.");
-    } finally {
-      setCreating(false);
-    }
-  };
+  const remaining = items.filter(it => it.matchedSongId && !it.isExcluded && !clipsByItemId.has(it.id));
+  const createClips = (ids: string[], single: boolean) => create(ids,
+    { kind: 'video', platform, videoId: video.videoId, date: video.date }, single,
+    clips => setExistingClips(prev => mergeCreatedClips(prev, clips)),
+    () => Promise.all([loadDetail(), onStatusRefresh()]));
 
   return (
     <div className="flex flex-col gap-4">
@@ -261,7 +233,7 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
             {video.date} · {platform === "chzzk" ? `치지직 ${video.videoId}` : `유튜브 ${video.videoId}`} · 댓글 {video.timelineCommentCount}
           </p>
           <p className="text-xs text-light-text/70 dark:text-dark-text/70 mt-1">
-            파싱 {items.length} · 관련 {stats.relevant} · 매칭 {stats.matched} · 검증 {stats.verified} · 생성가능 {stats.generatable} · 기존클립 {video.clipCount}
+            파싱 {items.length} · 관련 {stats.relevant} · 매칭 {stats.matched} · 검증 {stats.verified} · 미생성 {remaining.length} · 기존클립 {video.clipCount}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -296,12 +268,14 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
             {selected ? (
               <ItemEditor
                 ref={navigation.editor}
-                active={navigation.active && !showReview}
+                active={navigation.active && !review}
                 item={selected}
                 songs={songs}
                 songsById={songsById}
                 originalLine={originalLine(selected.startTimeSeconds)}
                 onPatch={patchItem}
+                clipAction={<WorkflowClipAction item={selected} clip={clipsByItemId.get(selected.id)} disabled={loading || creating}
+                  onCreate={() => { void createClips([selected.id], true); }} onOpen={clipId => setReview({ clipId })} message={result} />}
               />
             ) : (
               <p className="text-sm text-light-text/50 p-8 text-center">항목을 선택하세요.</p>
@@ -338,7 +312,7 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
               {visibleItems.map((it) => {
                 const isSel = it.id === selectedId;
                 const m = it.matchedSongId ? songsById.get(it.matchedSongId) : undefined;
-                const clipped = clippedItemIds.has(it.id);
+                const clipped = clipsByItemId.has(it.id);
                 return (
                   <div key={it.id} onClick={() => navigation.open(it.id)} className={`px-2.5 py-1.5 text-sm cursor-pointer border-b border-light-primary/10 dark:border-dark-primary/10 ${isSel ? "bg-light-accent/10 dark:bg-dark-accent/10" : "hover:bg-light-primary/5 dark:hover:bg-dark-primary/5"} ${it.isExcluded ? "opacity-40" : ""}`}>
                     {/* 1줄: 시간 + 상태 뱃지/토글 */}
@@ -374,11 +348,11 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
       {/* 생성 */}
       <WorkspaceActions hidden={navigation.editing}>
       <div className={`${navigation.listClass} flex flex-wrap items-center gap-3 [&_button]:min-h-11`}>
-        <button onClick={createClips} disabled={creating || stats.generatable === 0} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple text-white font-medium hover:shadow-lg disabled:opacity-50 transition-all">
-          {creating ? "생성 중..." : `클립 생성 (${stats.generatable}곡)`}
+        <button onClick={() => { void createClips(remaining.map(it => it.id), false); }} disabled={loading || creating || remaining.length === 0} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple text-white font-medium hover:shadow-lg disabled:opacity-50 transition-all">
+          {creating ? "생성 중..." : `남은 클립 ${remaining.length}개 생성`}
         </button>
         {video.clipCount > 0 && (
-          <button onClick={() => setShowReview(true)} className="px-3 py-2 text-sm rounded-lg border border-light-primary/20 dark:border-dark-primary/20 text-light-text/70 dark:text-dark-text/70 hover:border-light-accent/40">
+          <button onClick={() => setReview({})} className="px-3 py-2 text-sm rounded-lg border border-light-primary/20 dark:border-dark-primary/20 text-light-text/70 dark:text-dark-text/70 hover:border-light-accent/40">
             생성된 클립 보기 ({video.clipCount})
           </button>
         )}
@@ -386,11 +360,12 @@ export default function VideoWorkPanel({ platform, video, songs, songsById, onSt
       </div>
       </WorkspaceActions>
 
-      {showReview && (
+      {review && (
         <CreatedClipsReview
-          query={`videoId=${encodeURIComponent(video.videoId)}`}
+          query={review.clipId ? `clipId=${encodeURIComponent(review.clipId)}` : `videoId=${encodeURIComponent(video.videoId)}&platform=${platform}`}
+          openEditor={Boolean(review.clipId)}
           title={`${video.title} — 생성된 클립`}
-          onClose={() => setShowReview(false)}
+          onClose={() => setReview(null)}
           onChanged={async () => { await loadDetail(); await onStatusRefresh(); }}
         />
       )}

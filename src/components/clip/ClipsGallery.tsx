@@ -15,7 +15,7 @@ import { useBulkClipLikes } from '@/hooks/useClipLikes';
 import { useBulkClipMemos } from '@/hooks/useClipMemos';
 import { useReveal } from '@/components/landing/useReveal';
 import { useToast } from '@/components/Toast';
-import { isTextMatch } from '@/lib/searchUtils';
+import { matchesSearchKeys } from '@/domains/catalog/song-filter';
 
 const SORTS: { key: ClipsFilters['sort']; label: string }[] = [
   { key: 'popular', label: '인기순' },
@@ -100,13 +100,13 @@ export default function ClipsGallery() {
 
   // 둘러보기: 서버 페이지네이션 무한스크롤
   const browse = usePublicClips({ sort, platform, verified, liked, q: '' });
-  // 검색: 전체를 받아 노래책처럼 isTextMatch(초성·한영·띄어쓰기 무시)로 즉시 필터
-  const { allClips, isLoading: allLoading, isError: allError } = useAllClips({ sort, platform, verified, liked }, searching);
+  // 검색: 전체를 받아 노래책과 같은 규칙(제목·가수·별칭·태그, 초성·한영·띄어쓰기 무시)으로 즉시 필터
+  const { allClips, songKeys, isLoading: allLoading, isError: allError } = useAllClips({ sort, platform, verified, liked }, searching);
 
   const searchResults = useMemo(() => {
     if (!searching) return [];
-    return allClips.filter((c) => isTextMatch(q, c.title) || isTextMatch(q, c.artist));
-  }, [searching, allClips, q]);
+    return allClips.filter((c) => matchesSearchKeys(songKeys[c.songId] ?? [c.title, c.artist], q));
+  }, [searching, allClips, songKeys, q]);
 
   // 검색 결과 클라이언트 페이지네이션
   const [visibleCount, setVisibleCount] = useState(restored?.visibleCount ?? 24);
@@ -216,7 +216,7 @@ export default function ClipsGallery() {
               enterKeyHint="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="곡 제목 · 가수 · 초성으로 검색"
+              placeholder="곡 제목 · 가수 · 태그 · 초성으로 검색"
               className="w-full rounded-2xl border border-light-primary/25 bg-white/60 py-3 pl-11 pr-11 text-light-text placeholder:text-light-text/40 backdrop-blur-sm transition-colors focus:border-light-accent/50 focus:outline-none dark:border-dark-primary/25 dark:bg-gray-800/50 dark:text-dark-text dark:placeholder:text-dark-text/40"
             />
             {search && (

@@ -118,6 +118,11 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // 마우스가 있는 기기에서만 hover 효과 — 터치 기기는 손가락이 닿은 뒤에도 :hover가 남아 강조가 붙어 있다
+    function ({ addVariant }) {
+      addVariant('can-hover', '@media (hover: hover) and (pointer: fine)');
+    },
+  ],
 }
 

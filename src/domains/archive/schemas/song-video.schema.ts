@@ -20,6 +20,7 @@ export interface ISongVideo extends Document {
   sungDate: Date; // 부른 날짜
   description?: string; // 클립 메모
   source?: ClipSource;
+  workflowCreationKey?: string;
   startTime?: number; // 시작 시간 (초) - 노래 시작 부분으로 바로 이동
   endTime?: number; // 종료 시간 (초) - 노래 끝나는 부분
   addedBy: mongoose.Types.ObjectId; // 추가한 사용자의 MongoDB ObjectId (User._id 참조)
@@ -116,6 +117,7 @@ const SongVideoSchema: Schema = new Schema({
     }, { _id: false }),
     default: undefined,
   },
+  workflowCreationKey: { type: String, select: false },
   startTime: {
     type: Number,
     min: 0,
@@ -191,6 +193,8 @@ const SongVideoSchema: Schema = new Schema({
 
 // 복합 인덱스 설정
 SongVideoSchema.index({ songId: 1, sungDate: -1 }); // 특정 곡의 영상을 최신순으로 조회
+// Only new workflow writes set this key; historical clips need no backfill and may contain duplicates.
+SongVideoSchema.index({ workflowCreationKey: 1 }, { unique: true, sparse: true });
 SongVideoSchema.index({ addedBy: 1, createdAt: -1 }); // 사용자별 추가한 영상 조회
 SongVideoSchema.index({ isVerified: 1, sungDate: -1 }); // 검증된 영상 조회
 SongVideoSchema.index({ title: 1, artist: 1 }); // 곡 정보로 검색

@@ -14,7 +14,9 @@ import { WorkspaceActions } from './WorkflowWorkspace';
 import CreatedClipsReview from "./CreatedClipsReview";
 import { fmt } from "./itemUtils";
 import { saveWorkflowItem, workflowRequest } from './workflow-client';
-import type { WorkflowItem, WorkflowSong } from "./types";
+import { mergeCreatedClips, useWorkflowClipCreation, WorkflowClipAction } from "./WorkflowClipCreation";
+import { findTimelineClip } from "@/domains/archive/workflow-clip-link";
+import type { ExistingClip, WorkflowItem, WorkflowSong } from "./types";
 
 interface Props {
   song: WorkflowSong;
@@ -25,20 +27,20 @@ interface Props {
 
 export default function SongWorkPanel({ song, songs, songsById, onStatusRefresh }: Props) {
   const [occurrences, setOccurrences] = useState<WorkflowItem[]>([]);
-  const [clips, setClips] = useState<{ videoId: string; startTime: number }[]>([]);
+  const [clips, setClips] = useState<ExistingClip[]>([]);
   const [candidates, setCandidates] = useState<WorkflowItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchingCand, setSearchingCand] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-  const [showReview, setShowReview] = useState(false);
+  const [review, setReview] = useState<{ clipId?: string } | null>(null);
   const navigation = useItemNavigation([...occurrences, ...(candidates || [])], selectedId, setSelectedId);
+  const { create, creating } = useWorkflowClipCreation(navigation.editor, setResult);
 
   const loadWork = useCallback(async (withCandidates: boolean) => {
     if (withCandidates) setSearchingCand(true); else setLoading(true);
     try {
-      const res = await workflowRequest<{ data: { occurrences: WorkflowItem[]; clips: { videoId: string; startTime: number }[]; candidates?: WorkflowItem[] } }>(`/api/admin/clip-workflow/song-work?songId=${song.id}&candidates=${withCandidates}`);
+      const res = await workflowRequest<{ data: { occurrences: WorkflowItem[]; clips: ExistingClip[]; candidates?: WorkflowItem[] } }>(`/api/admin/clip-workflow/song-work?songId=${song.id}&candidates=${withCandidates}`);
       setOccurrences(res.data.occurrences);
       setClips(res.data.clips || []);
       if (withCandidates) setCandidates(res.data.candidates || []);
@@ -81,40 +83,25 @@ export default function SongWorkPanel({ song, songs, songsById, onStatusRefresh 
     catch { setResult('등록 후 목록 갱신 실패. 다시 불러와주세요.'); }
   };
 
-  const clipped = (occ: WorkflowItem) =>
-    clips.some((c) => c.videoId === occ.videoId && Math.abs(c.startTime - occ.startTimeSeconds) <= 30);
-
-  const generatable = useMemo(() => occurrences.filter((o) => !o.isExcluded && !clipped(o)), [occurrences, clips]);
-
-  const createClips = async () => {
-    if (generatable.length === 0) { setResult("생성할 클립이 없습니다."); return; }
-    const payload = generatable.map((it) => ({
-      songId: song.id,
-      videoUrl: it.videoUrl,
-      sungDate: it.date || "",
-      startTime: Math.round(it.startTimeSeconds),
-      endTime: it.endTimeSeconds != null ? Math.round(it.endTimeSeconds) : undefined,
-      description: it.customDescription,
-      source: { kind: 'timeline', commentAuthor: it.commentAuthor.trim() || undefined, timelineItemId: it.id, timelinePlatform: it.platform },
-      isVerified: it.isTimeVerified, // 검증 상태 항목은 검증된 클립으로 생성
-    }));
-    setCreating(true); setResult(null);
-    try {
-      const res = await workflowRequest<{ results?: { success?: number; duplicates?: number; failed?: number } }>("/api/admin/clips/bulk", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clips: payload }),
-      });
-      const r = res.results || {};
-      setResult(`생성 성공 ${r.success ?? 0} · 중복 ${r.duplicates ?? 0} · 실패 ${r.failed ?? 0}`);
-      await loadWork(candidates !== null); await onStatusRefresh();
-    } catch { setResult("생성 중 오류"); }
-    finally { setCreating(false); }
-  };
+  const clipsByItemId = useMemo(() => {
+    const result = new Map<string, ExistingClip>();
+    for (const item of occurrences) {
+      const clip = findTimelineClip(item, clips);
+      if (clip) result.set(item.id, clip);
+    }
+    return result;
+  }, [occurrences, clips]);
+  const generatable = occurrences.filter(item => !item.isExcluded && !clipsByItemId.has(item.id));
+  const songClipCount = clips.filter(clip => clip.songId === song.id).length;
+  const createClips = (ids: string[], single: boolean) => create(ids, { kind: 'song', songId: song.id }, single,
+    created => setClips(prev => mergeCreatedClips(prev, created)),
+    () => Promise.all([loadWork(candidates !== null), onStatusRefresh()]));
 
   const selected = [...occurrences, ...(candidates || [])].find((it) => it.id === selectedId) || null;
 
   const renderRow = (it: WorkflowItem, isCandidate: boolean) => {
     const isSel = it.id === selectedId;
-    const done = clipped(it);
+    const done = clipsByItemId.has(it.id);
     return (
       <div key={it.id} onClick={() => navigation.open(it.id)} className={`px-2.5 py-1.5 text-sm cursor-pointer border-b border-light-primary/10 dark:border-dark-primary/10 ${isSel ? "bg-light-accent/10 dark:bg-dark-accent/10" : "hover:bg-light-primary/5 dark:hover:bg-dark-primary/5"} ${it.isExcluded ? "opacity-40" : ""}`}>
         <div className="flex items-center gap-1.5">
@@ -174,7 +161,9 @@ export default function SongWorkPanel({ song, songs, songsById, onStatusRefresh 
           {/* 우: 편집 알맹이 (공용) */}
           <div className={`${navigation.editorClass} min-w-0 lg:order-2`}>
             {selected ? (
-              <ItemEditor ref={navigation.editor} active={navigation.active && !showReview} item={selected} songs={songs} songsById={songsById} onPatch={patchItem} />
+              <ItemEditor ref={navigation.editor} active={navigation.active && !review} item={selected} songs={songs} songsById={songsById} onPatch={patchItem}
+                clipAction={<WorkflowClipAction item={selected} clip={clipsByItemId.get(selected.id)} disabled={loading || creating}
+                  onCreate={() => { void createClips([selected.id], true); }} onOpen={clipId => setReview({ clipId })} message={result} />} />
             ) : (
               <p className="text-sm text-light-text/50 p-8 text-center">출현을 선택하세요.</p>
             )}
@@ -185,23 +174,24 @@ export default function SongWorkPanel({ song, songs, songsById, onStatusRefresh 
 
       <WorkspaceActions hidden={navigation.editing}>
       <div className={`${navigation.listClass} flex flex-wrap items-center gap-3 [&_button]:min-h-11`}>
-        <button onClick={createClips} disabled={creating || generatable.length === 0} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple text-white font-medium hover:shadow-lg disabled:opacity-50 transition-all">
-          {creating ? "생성 중..." : `클립 생성 (${generatable.length})`}
+        <button onClick={() => { void createClips(generatable.map(it => it.id), false); }} disabled={loading || creating || generatable.length === 0} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-light-accent to-light-purple dark:from-dark-accent dark:to-dark-purple text-white font-medium hover:shadow-lg disabled:opacity-50 transition-all">
+          {creating ? "생성 중..." : `남은 클립 ${generatable.length}개 생성`}
         </button>
-        {clips.length > 0 && (
-          <button onClick={() => setShowReview(true)} className="px-3 py-2 text-sm rounded-lg border border-light-primary/20 dark:border-dark-primary/20 text-light-text/70 dark:text-dark-text/70 hover:border-light-accent/40">
-            생성된 클립 보기 ({clips.length})
+        {songClipCount > 0 && (
+          <button onClick={() => setReview({})} className="px-3 py-2 text-sm rounded-lg border border-light-primary/20 dark:border-dark-primary/20 text-light-text/70 dark:text-dark-text/70 hover:border-light-accent/40">
+            생성된 클립 보기 ({songClipCount})
           </button>
         )}
         {result && <span className="text-sm text-light-text/70 dark:text-dark-text/70">{result}</span>}
       </div>
       </WorkspaceActions>
 
-      {showReview && (
+      {review && (
         <CreatedClipsReview
-          query={`songId=${encodeURIComponent(song.id)}`}
+          query={review.clipId ? `clipId=${encodeURIComponent(review.clipId)}` : `songId=${encodeURIComponent(song.id)}`}
+          openEditor={Boolean(review.clipId)}
           title={`${song.titleAlias || song.title} — 생성된 클립`}
-          onClose={() => setShowReview(false)}
+          onClose={() => setReview(null)}
           onChanged={async () => { await loadWork(candidates !== null); await onStatusRefresh(); }}
         />
       )}

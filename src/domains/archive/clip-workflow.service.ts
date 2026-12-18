@@ -12,8 +12,9 @@ import { NotFoundError, ValidationError } from '@/shared/api/errors';
 import { filterUnmatchedTimelines, paginateUnmatchedTimelines } from './unmatched-timeline-candidates';
 import { toKstDateString } from '@/shared/utils/stream-date';
 import { matchSongs, normalizeText } from '@/shared/utils/song-match';
+import { createBulkClips } from './clip-bulk-create.service';
 import type {
-  Platform, WorkflowVideo, WorkflowComment, WorkflowItem, WorkflowSong, VideoDetail, ExistingClip,
+  Platform, WorkflowVideo, WorkflowComment, WorkflowItem, WorkflowSong, VideoDetail, ExistingClip, WorkflowClipScope,
 } from '@/app/admin/tabs/clip-workflow/types';
 
 export type { Platform, WorkflowVideo, WorkflowComment, WorkflowItem, WorkflowSong, VideoDetail, ExistingClip };
@@ -78,10 +79,14 @@ async function clipCountsByVideo(match: Record<string, unknown>) {
   return new Map(rows.map((r) => [r._id as string, r.n as number]));
 }
 
-/** 한 영상에 이미 생성된 클립 (songId + startTime) — 항목별 생성 여부 표시용 */
-async function existingClipsForVideo(match: Record<string, unknown>): Promise<ExistingClip[]> {
-  const clips = await SongVideo.find(match, { songId: 1, startTime: 1 }).lean();
-  return clips.map((c) => ({ songId: String(c.songId), startTime: (c.startTime as number) || 0 }));
+/** 예전 클립은 영상/곡으로, 출처가 있는 클립은 원본 영상·곡이 바뀌어도 타임라인 ID로 찾는다. */
+async function existingWorkflowClips(match: Record<string, unknown>, items: WorkflowItem[]): Promise<ExistingClip[]> {
+  const filter = items.length ? { $or: [match, { 'source.timelineItemId': { $in: items.map(item => item.id) } }] } : match;
+  const clips = await SongVideo.find(filter, 'songId platform videoId startTime source.timelineItemId source.timelinePlatform').lean();
+  return clips.map(c => ({
+    id: String(c._id), songId: String(c.songId), platform: c.platform || 'youtube', videoId: c.videoId,
+    startTime: c.startTime ?? 0, timelineItemId: c.source?.timelineItemId, timelinePlatform: c.source?.timelinePlatform,
+  }));
 }
 
 // ── 어댑터: 치지직 ──
@@ -118,14 +123,15 @@ const chzzkAdapter = {
     const videoNo = parseInt(videoId, 10);
     const comments = await ChzzkComment.find({ videoNo, isTimeline: true })
       .sort({ publishedAt: 1 }).lean();
+    const items = await listItems({ platform: 'chzzk', videoId });
     return {
       comments: comments.map((c) => ({
         author: c.authorName as string,
         publishedAt: (c.publishedAt as Date)?.toISOString?.() || '',
         content: (c.content as string) || '',
       })),
-      items: await listItems({ platform: 'chzzk', videoId }),
-      existingClips: await existingClipsForVideo({ platform: 'chzzk', videoId }),
+      items,
+      existingClips: await existingWorkflowClips({ platform: 'chzzk', videoId }, items),
     };
   },
 
@@ -167,14 +173,15 @@ const youtubeAdapter = {
   async getVideoDetail(videoId: string): Promise<VideoDetail> {
     const comments = await YouTubeComment.find({ videoId, isTimeline: true })
       .sort({ publishedAt: 1 }).lean();
+    const items = await listItems({ platform: { $in: ['youtube', null] }, videoId });
     return {
       comments: comments.map((c) => ({
         author: c.authorName as string,
         publishedAt: (c.publishedAt as Date)?.toISOString?.() || '',
         content: htmlToText(c.textContent as string),
       })),
-      items: await listItems({ platform: { $in: ['youtube', null] }, videoId }),
-      existingClips: await existingClipsForVideo({ platform: { $in: ['youtube', null] }, videoId }),
+      items,
+      existingClips: await existingWorkflowClips({ platform: { $in: ['youtube', null] }, videoId }, items),
     };
   },
 
@@ -232,6 +239,25 @@ export async function getWorkflowItem(id: string): Promise<WorkflowItem> {
   const [item] = await listItems({ id });
   if (!item) throw new NotFoundError('타임라인을 찾을 수 없습니다.');
   return item;
+}
+
+/** Generate from saved timeline values, not from a client snapshot taken before autosave finished. */
+export async function createWorkflowClips(ids: string[], scope: WorkflowClipScope, actor: { userId: string; name: string }) {
+  const timeline = new Map((await listItems({ id: { $in: ids } })).map(item => [item.id, item]));
+  return createBulkClips([...new Set(ids)].map(id => {
+    const item = timeline.get(id);
+    if (!item?.matchedSongId || item.isExcluded) return { error: '곡이 매칭된 생성 대상 타임라인이 아니에요.' };
+    if (scope.kind === 'video' ? item.platform !== scope.platform || item.videoId !== scope.videoId : item.matchedSongId !== scope.songId) {
+      return { error: '현재 작업 범위에 속하지 않는 타임라인이에요.' };
+    }
+    if (item.customDescription && item.customDescription.trim().length > 500) return { error: '클립 메모는 500자까지 입력할 수 있어요.' };
+    return { clip: {
+      songId: item.matchedSongId, videoUrl: item.videoUrl, sungDate: scope.kind === 'video' ? scope.date : item.date || '',
+      startTime: Math.round(item.startTimeSeconds), endTime: item.endTimeSeconds == null ? undefined : Math.round(item.endTimeSeconds),
+      description: item.customDescription?.trim(), isVerified: item.isTimeVerified,
+      source: { kind: 'timeline', timelineItemId: item.id, timelinePlatform: item.platform, commentAuthor: item.commentAuthor.trim() || undefined },
+    } };
+  }), actor);
 }
 
 /** 곡 매칭/해제. 매칭 시 종료시각=시작+clipDuration 자동(검증분 보존) */
@@ -316,13 +342,12 @@ const byDateDesc = (a: WorkflowItem, b: WorkflowItem) =>
 /** 한 곡의 매칭된 출현(여러 영상) + 그 곡의 기존 클립 */
 export async function getSongWork(songId: string): Promise<{
   occurrences: WorkflowItem[];
-  clips: { videoId: string; startTime: number }[];
+  clips: ExistingClip[];
 }> {
   const occurrences = (await listItems({ 'matchedSong.songId': songId })).sort(byDateDesc);
-  const clipDocs = await SongVideo.find({ songId }, { videoId: 1, startTime: 1 }).lean();
   return {
     occurrences,
-    clips: clipDocs.map((c) => ({ videoId: c.videoId as string, startTime: (c.startTime as number) || 0 })),
+    clips: await existingWorkflowClips({ songId }, occurrences),
   };
 }
 

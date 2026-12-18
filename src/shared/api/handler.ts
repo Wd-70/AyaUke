@@ -17,6 +17,11 @@ interface WithApiOptions<S extends z.ZodType | undefined> {
   schema?: S;
   /** 'none'(기본) | 'user'(로그인 필수) | Permission(해당 권한 필수) */
   auth?: AuthRequirement;
+  /**
+   * false면 세션을 읽지 않는다(ctx.session은 null). 세션을 읽으면 쿠키 때문에 라우트가 요청마다 실행돼
+   * `export const revalidate`(CDN 캐시)가 무시된다 — 누구에게나 같은 공개 응답에만 쓴다.
+   */
+  session?: false;
 }
 
 interface ApiContext<S extends z.ZodType | undefined> {
@@ -45,9 +50,8 @@ export function withApi<S extends z.ZodType | undefined = undefined>(
     route: { params: Promise<Record<string, string>> },
   ): Promise<NextResponse> => {
     try {
-      const session = await getServerSession(authOptions);
-
       const auth = options.auth ?? 'none';
+      const session = options.session === false && auth === 'none' ? null : await getServerSession(authOptions);
       if (auth !== 'none' && !session?.user) {
         return fail('UNAUTHORIZED', '로그인이 필요합니다.', 401);
       }

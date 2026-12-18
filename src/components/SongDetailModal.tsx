@@ -30,6 +30,7 @@ import { songVideosKey } from "@/hooks/useSongVideos";
 import { readClipViewerPreference, writeClipViewerPreference } from "./clip/viewer/clip-viewer-utils";
 import { useClipRangeEditor } from './clip/range/ClipRangeProvider';
 import SongEditForm, { type SongEditFormHandle } from "./SongEditForm";
+import { fetchStoredLyrics } from "@/domains/catalog/lyrics.client";
 import OfficialBadge from "./OfficialBadge";
 import { isOfficialSong } from "@/shared/utils/song-source";
 import { useToast } from "./Toast";
@@ -93,7 +94,25 @@ export default function SongDetailModal({
   const editFormRef = useRef<SongEditFormHandle>(null);
   // 편집 모드는 시트 위 한 단계 — 뒤로가기는 시트를 닫지 않고 편집 취소를 요청한다
   // (변경이 있으면 확인 → 거절될 수 있어 guarded). 그냥 닫히면 편집 내용이 말없이 사라졌다.
-  useOverlayHistory(isEditMode, () => editFormRef.current?.requestCancel(), { guarded: true });
+  // (가사를 받아오는 중이라 폼이 아직 없으면 그냥 닫는다)
+  useOverlayHistory(isEditMode, () => (editFormRef.current ? editFormRef.current.requestCancel() : handleCancelEdit()), { guarded: true });
+  // 노래책 목록에는 가사가 빠져 있다(전송량 — songbook/page.tsx). 편집을 열 때마다 저장된 가사를 새로 받아 온다
+  // (가사 검색용 색인은 5분 캐시라 편집 기준으로 쓰면 방금 고친 가사를 옛 가사로 되돌릴 수 있다).
+  // 받기 전에 폼을 열면 빈 가사가 그대로 저장돼 가사가 지워지므로, 받을 때까지 폼을 열지 않는다.
+  const [loadedLyrics, setLoadedLyrics] = useState<{ id: string; lyrics: string } | { id: string; error: true } | null>(null);
+  useEffect(() => {
+    if (!isEditMode) return;
+    let alive = true;
+    setLoadedLyrics(null);
+    fetchStoredLyrics(song.id)
+      .then((lyrics) => { if (alive) setLoadedLyrics({ id: song.id, lyrics }); })
+      .catch(() => { if (alive) setLoadedLyrics({ id: song.id, error: true }); });
+    return () => { alive = false; };
+  }, [isEditMode, song.id]);
+  const editSong: Song | null = loadedLyrics && loadedLyrics.id === song.id && 'lyrics' in loadedLyrics
+    ? { ...song, lyrics: loadedLyrics.lyrics }
+    : null;
+  const lyricsLoadFailed = !!loadedLyrics && loadedLyrics.id === song.id && 'error' in loadedLyrics;
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const [editorViewportHeight, setEditorViewportHeight] = useState<number>();
   useEffect(() => {
@@ -629,14 +648,23 @@ export default function SongDetailModal({
                   transition={{ duration: 0.3 }}
                   className="bg-light-primary/5 dark:bg-dark-primary/5 rounded-lg border border-light-primary/20 dark:border-dark-primary/20 flex flex-col flex-1 min-h-0"
                 >
-                  <SongEditForm
-                    ref={editFormRef}
-                    key={song.id}
-                    song={song}
-                    isVisible={true}
-                    onSave={handleSaveEdit}
-                    onCancel={handleCancelEdit}
-                  />
+                  {editSong ? (
+                    <SongEditForm
+                      ref={editFormRef}
+                      key={song.id}
+                      song={editSong}
+                      isVisible={true}
+                      onSave={handleSaveEdit}
+                      onCancel={handleCancelEdit}
+                    />
+                  ) : (
+                    <div className="m-auto flex flex-col items-center gap-3 p-6 text-center text-sm text-light-text/70 dark:text-dark-text/70">
+                      <p>{lyricsLoadFailed ? '가사를 불러오지 못해 편집을 열 수 없어요. 잠시 후 다시 시도해 주세요.' : '편집할 내용을 불러오는 중…'}</p>
+                      {lyricsLoadFailed && (
+                        <button type="button" onClick={handleCancelEdit} className="rounded-lg px-3 py-1.5 ring-1 ring-current/30">돌아가기</button>
+                      )}
+                    </div>
+                  )}
                 </motion.div>
               ) : (
                 <motion.div

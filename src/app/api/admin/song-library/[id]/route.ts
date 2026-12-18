@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 import { withApi, ok } from '@/shared/api/handler';
 import { Permission, hasPermission } from '@/lib/permissions';
 import { ForbiddenError } from '@/shared/api/errors';
@@ -9,6 +9,6 @@ export const GET = withApi({ auth: Permission.SONGS_VIEW }, async ({ params }) =
 export const PATCH = withApi({ auth: Permission.SONGS_EDIT, schema: SongChange }, async ({ params, input, session }) => {
   if (input.action !== 'edit' && !hasPermission(session!.user, Permission.SONGS_DELETE)) throw new ForbiddenError();
   const song = await changeLibrarySong(params.id, input, session!.user.channelId, false);
-  revalidatePath('/songbook');
+  revalidateSongbook();
   return ok(song);
 });

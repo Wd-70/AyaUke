@@ -2,6 +2,8 @@ import { describe, test, expect } from "vitest";
 import type { Song } from "@/types";
 import {
   matchesSearch,
+  matchesSearchKeys,
+  songSearchKeys,
   filterSongs,
   sortSongs,
   shuffle,
@@ -60,6 +62,24 @@ describe("matchesSearch", () => {
 
   test("일치하지 않으면 false", () => {
     expect(matchesSearch(s, "zzzz", true)).toBe(false);
+  });
+});
+
+describe("songSearchKeys / matchesSearchKeys", () => {
+  test("제목·가수·별칭·태그를 빈 값·중복 없이 모은다", () => {
+    expect(songSearchKeys({
+      title: "스키다카라", artist: "유이카", titleAlias: "좋아하니까", artistAlias: " ",
+      tags: ["유이카", "J-POP"], searchTags: ["볼사"],
+    })).toEqual(["스키다카라", "유이카", "좋아하니까", "J-POP", "볼사"]);
+  });
+
+  test("노래책 검색과 같은 규칙(초성·대소문자 무시)으로 맞춘다", () => {
+    const keys = songSearchKeys({ title: "스키다카라", artist: "유이카", titleAlias: "좋아하니까", searchTags: ["볼사"] });
+    expect(matchesSearchKeys(keys, "스키다카라")).toBe(true);
+    expect(matchesSearchKeys(keys, "ㅈㅇㅎㄴㄲ")).toBe(true);
+    expect(matchesSearchKeys(keys, "볼사")).toBe(true);
+    expect(matchesSearchKeys(keys, "zzzz")).toBe(false);
+    expect(matchesSearchKeys(keys, "")).toBe(true);
   });
 });
 

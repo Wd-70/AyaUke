@@ -32,6 +32,7 @@ const GetQuery = z.object({
   addedBy: z.string().default(''),
   songId: z.string().default(''),
   videoId: z.string().default(''),
+  clipId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
 })
 
 export const GET = withApi({ schema: GetQuery, auth: 'user' }, async ({ input, session }) => {
@@ -79,6 +80,7 @@ export const GET = withApi({ schema: GetQuery, auth: 'user' }, async ({ input, s
           addedBy: input.addedBy || undefined,
           songId: input.songId || undefined,
           videoId: input.videoId || undefined,
+          clipId: input.clipId,
         }),
       )
   }

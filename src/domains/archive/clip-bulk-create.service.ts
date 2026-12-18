@@ -3,7 +3,10 @@ import ChzzkVideo from './schemas/chzzk-video.schema';
 import SongDetail from '@/domains/catalog/song.schema';
 import { parseVideoUrl } from '@/shared/utils/video-url';
 import { toKstDateString } from '@/shared/utils/stream-date';
+import { revalidateSongbook } from '@/domains/catalog/songbook.revalidate';
 import type { ClipSource } from '@/types';
+import type { ExistingClip } from '@/app/admin/tabs/clip-workflow/types';
+import { LEGACY_CLIP_WINDOW, workflowTimelineKey } from './workflow-clip-link';
 
 interface BulkClipInput {
   songId: string;
@@ -40,18 +43,22 @@ function parseSungDate(input: string): Date | undefined {
 }
 
 export async function createBulkClips(entries: BulkClipEntry[], actor: { userId: string; name: string }) {
-  const results = { success: 0, failed: 0, errors: [] as string[], duplicates: 0 };
+  const results = { success: 0, failed: 0, errors: [] as string[], duplicates: 0, created: [] as ExistingClip[] };
   const failClip = (index: number, message: string) => {
     results.errors.push(`클립 ${index + 1}: ${message}`);
     results.failed++;
   };
 
-  const startsByVideo = new Map<string, number[]>();
-  const existingClips = await SongVideo.find({}, 'songId platform videoId startTime').lean();
+  const linked = new Set<string>();
+  const startsByVideo = new Map<string, { start: number; linked: boolean }[]>();
+  const existingClips = await SongVideo.find({}, 'songId platform videoId startTime source.timelineItemId source.timelinePlatform').lean();
   for (const clip of existingClips) {
-    const key = `${clip.songId}-${clip.platform || 'youtube'}-${clip.videoId}`;
+    const platform = clip.platform || 'youtube';
+    const itemId = clip.source?.timelineItemId;
+    if (itemId) linked.add(workflowTimelineKey(clip.source?.timelinePlatform ?? platform, itemId));
+    const key = JSON.stringify([clip.songId, platform, clip.videoId]);
     const starts = startsByVideo.get(key) ?? [];
-    starts.push(clip.startTime ?? 0);
+    starts.push({ start: clip.startTime ?? 0, linked: Boolean(itemId) });
     startsByVideo.set(key, starts);
   }
 
@@ -65,6 +72,7 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
       continue;
     }
     const { songId, videoUrl, sungDate, description, source, startTime, endTime, isVerified } = entry.clip;
+    let creationKey: string | undefined;
 
     try {
       let song = songCache.get(songId);
@@ -91,11 +99,14 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
       }
 
       const start = startTime ?? 0;
-      const clipKey = `${songId}-${video.platform}-${video.videoId}`;
+      const itemKey = source?.timelineItemId
+        ? workflowTimelineKey(source.timelinePlatform ?? video.platform, source.timelineItemId) : undefined;
+      creationKey = source?.kind === 'timeline' ? itemKey : undefined;
+      const clipKey = JSON.stringify([songId, video.platform, video.videoId]);
       const existingStarts = startsByVideo.get(clipKey) ?? [];
       updatedSongs.add(songId);
-      if (existingStarts.some((existing) => Math.abs(existing - start) <= 30)) {
-        results.errors.push(`클립 ${index + 1}: 같은 시간대의 클립이 이미 있어요. (${song.artist} - ${song.title})`);
+      if ((itemKey && linked.has(itemKey)) || existingStarts.some(existing =>
+        (!itemKey || !existing.linked) && Math.abs(existing.start - start) <= LEGACY_CLIP_WINDOW)) {
         results.duplicates++;
         continue;
       }
@@ -107,7 +118,9 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
         thumbnailUrl = chzzkVideo?.thumbnailImageUrl;
       }
 
-      await SongVideo.create({
+      // Cross-request retries cannot race past the read above: wait for the unique index.
+      if (creationKey) await SongVideo.init();
+      const saved = await SongVideo.create({
         songId,
         title: song.title,
         artist: song.artist,
@@ -119,6 +132,7 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
         sungDate: date,
         description: description || undefined,
         source,
+        workflowCreationKey: creationKey,
         startTime: start,
         endTime,
         addedBy: actor.userId,
@@ -128,10 +142,20 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
         thumbnailUrl,
       });
 
-      existingStarts.push(start);
+      if (itemKey) linked.add(itemKey);
+      existingStarts.push({ start, linked: Boolean(itemKey) });
       startsByVideo.set(clipKey, existingStarts);
+      results.created.push({
+        id: String(saved._id), platform: video.platform, videoId: video.videoId, songId, startTime: start,
+        timelineItemId: source?.timelineItemId, timelinePlatform: source?.timelinePlatform,
+      });
       results.success++;
     } catch (error) {
+      const duplicate = error as { code?: number; keyPattern?: { workflowCreationKey?: number } } | null;
+      if (creationKey && duplicate?.code === 11000 && duplicate.keyPattern?.workflowCreationKey) {
+        results.duplicates++;
+        continue;
+      }
       console.error(`클립 ${index + 1} 등록 오류:`, error);
       failClip(index, '등록 중 오류가 생겼어요.');
     }
@@ -151,6 +175,9 @@ export async function createBulkClips(entries: BulkClipEntry[], actor: { userId:
       console.error(`곡 통계 업데이트 오류 (${songId}):`, error);
     }
   }));
+
+  // 부른 횟수·최근 부른 날은 노래책 목록 지문에 들어간다
+  if (updatedSongs.size > 0) revalidateSongbook();
 
   return results;
 }
