@@ -8,8 +8,9 @@
  *        [--from 0 --to 30] [--crf 16] [--base http://localhost:3001] [--out 파일.mp4]
  *   예: node scripts/mv/export.mjs maEp3Cz1puEI --song odo --base http://localhost:3001
  *
- * 쇼츠(세로 9:16): --portrait --width 1080 --from a --to b [--audio 쇼츠용.wav] [--out …] — 세로를 그릴 줄 아는 작품만(Santa Tell Me).
+ * 쇼츠(세로 9:16): --portrait --width 1080 --from a --to b [--audio 쇼츠용.wav] [--hold t] [--out …] — 렌더러에 shorts가 있거나 세로를 직접 그리는 작품.
  *   --audio는 0초가 클립 시각 from인 소리 파일(고리 이음매를 다듬은 쇼츠 소리 등, short_audio.py) — 그대로 쓰고 mute는 건너뛴다.
+ *   --hold t: t 뒤의 프레임은 t의 화면으로 멈춘다(고리 끝 몇 프레임에 다음 장면이 먼저 비칠 때 — 소리는 그대로).
  *   --stills 63,70.5 — 영상 대신 그 시각들의 PNG만(검수용, 출력 폴더는 --out 또는 export/stills).
  * 작품의 mute 구간(MvWork.mute — 노래 앞 말소리 등)은 소리를 0으로 만든다.
  * 필요한 것: dev 서버(MvStage의 ?export= 모드), D:\cache\ayauke-mv\work\<곡>\source.wav·source.json(fetch_audio.py 결과).
@@ -165,7 +166,7 @@ async function ensureFootage(dir, src) {
   const batch = Number(o.batch);
   for (let i = 0; i < frames; i += batch) {
     const ts = [];
-    for (let k = i; k < Math.min(frames, i + batch); k++) ts.push(from + k / fps);
+    for (let k = i; k < Math.min(frames, i + batch); k++) ts.push(o.hold !== undefined ? Math.min(Number(o.hold), from + k / fps) : from + k / fps);
     const jpegs = await page.evaluate(
       async ({ ts, footageFps, useFootage }) => {
         const canvas = document.querySelector('canvas');
