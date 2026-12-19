@@ -130,6 +130,7 @@ node scripts/mv/export.mjs <클립 shareId> --song <작업 폴더> --from 90 --t
 - 소리: `short_audio.py` — `--loop`는 다음 마디로 끌리는 마지막 낱말의 꼬리를 처음에 얹고 앞 줄 꼬리는 뺀다(분리 목소리 vocals.wav).
 - 내보내기: `export.mjs <id> --song <곡> --portrait --width 1080 --from a --to b --audio <쇼츠 wav> --out final/<곡>/short/…mp4`,
   검수 정지 화면은 `--portrait --width 540 --stills 63,70.5 --out <폴더>`.
+- 올리기: `youtube-upload.mjs --video … --meta youtube-short-*.json --public` 또는 `--publish-at <UTC>`(공개는 사용자 확인 뒤).
 - 설명란: 크리스마스 쇼츠 형식(`final/aiwfc/short/youtube-short.json`) — 첫 줄에 감상 포인트 문단을 넣지 않는다. 본편 링크 → 원본 방송(그 구간 시각) → 채널.
 
 ### 썸네일 (`thumb.mjs` + `cutout.py`)
