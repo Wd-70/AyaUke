@@ -4,6 +4,7 @@
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, decodeEnvelope, easeOutCubic, fitSize, hash, lineAt, noise1, setFont } from '../../engine';
 import { paperGrain } from '../../paint';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { ENVELOPE } from './envelope';
 import { COL, type Ctx, H, type Kit, type SceneFn, type SceneFrame, W } from './kit';
 import { scenes1 } from './scenes1';
@@ -42,6 +43,15 @@ const DISSOLVE: Record<string, number> = {
   bridgeVase: 1.0,
   warmLight: 0.8,
   coda: 1.2,
+};
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 장면마다 16:9 판의 어디를 얼마나 크게.
+ * 쇼츠 ① 첫 후렴 「痛くて甘いのさ」 8마디, ② 어두워짐 → 전조에서 해바라기 밭 → 최고음 A5.
+ */
+const SHORTS_CAM: CamTable = {
+  polaroids: { x: 560, y: 340, zoom: 0.62 },
+  crackedWords: { x: 640, y: 340, zoom: 0.5625 },
 };
 
 export interface SceneFonts {
@@ -318,6 +328,20 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sceneAt(t), t),
+      overlay(c, t) {
+        const span = sceneAt(t);
+        const ink = INK_CAPTION.has(span.id);
+        const color = ink ? '#27303f' : '#fffaf0';
+        const halo = ink ? 'rgba(255,255,255,0.85)' : 'rgba(20,24,34,0.78)';
+        shortsTitle(c, { title: '片っぽ', font: fonts.ja, size: 60, sub: 'EILL  ·  AYA UKE LIVE COVER', subFont: fonts.ko, color, halo });
+        const line = lineAt(lines, t);
+        if (line && !NO_LYRICS.has(span.id) && t < C.endTitle) {
+          shortsCaption(c, t, line, { font: fonts.ja, weight: 600, size: 44, koFont: fonts.ko, color, halo, koOnly: OWN_JA.has(span.id) });
+        }
+      },
+    },
     thumbnail(main, frame) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -372,7 +396,7 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
       reset(main);
 
       const line = lineAt(lines, t);
-      if (line && !NO_LYRICS.has(span.id) && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id), INK_CAPTION.has(span.id));
+      if (!frame.bare && line && !NO_LYRICS.has(span.id) && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id), INK_CAPTION.has(span.id));
 
       // 마지막 후렴 폭발 섬광 · 최고음 금빛
       main.setTransform(1, 0, 0, 1, 0, 0);
@@ -391,7 +415,7 @@ export function createKatappoRenderer(clip: MvClipContext, fonts: SceneFonts): M
         main.fillRect(0, 0, main.canvas.width, main.canvas.height);
       }
       // 클립 시작(전주 앞 무음)에서 검은색이 걷힌다 — 9/2는 −6.5, 8/13은 −6.29에서 시작하니 가장 이른 시작 기준
-      const fade = Math.max(1 - clamp((t - (INTRO.lead + 0.1)) / 0.9), clamp((t - C.outro) / 2));
+      const fade = frame.bare ? 0 : Math.max(1 - clamp((t - (INTRO.lead + 0.1)) / 0.9), clamp((t - C.outro) / 2));
       if (fade > 0) {
         main.globalAlpha = fade;
         main.fillStyle = '#000';

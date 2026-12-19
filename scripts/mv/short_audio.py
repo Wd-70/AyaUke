@@ -36,12 +36,36 @@ def main():
     ap.add_argument("--head", type=float, default=0.25, help="--loop: 처음에서 뺄 앞 줄 목소리 꼬리(초)")
     ap.add_argument("--fade-in", type=float, default=0.0)
     ap.add_argument("--fade-out", type=float, default=0.0)
+    ap.add_argument("--snap", action="store_true", help="--from/--to를 ±60ms 안 반주 타악기 치는 순간의 10ms 앞으로 옮긴다(마디 첫 박에서 자를 때)")
+    ap.add_argument("--fps", type=float, default=60, help="--loop: 길이를 이 프레임 수의 정수배로")
     ap.add_argument("--out", required=True, help="작업 폴더 안 파일 이름 또는 경로")
     a = ap.parse_args()
 
     work = WORK / a.song
     off = json.loads((work / "source.json").read_text(encoding="utf-8"))["offset"]
-    mix, sr = sf.read(work / "mastered.wav", always_2d=True)
+    mixf = work / "mastered.wav"
+    if not mixf.exists():
+        mixf = work / "source.wav"
+        print("mastered.wav가 없어 source.wav를 쓴다")
+    mix, sr = sf.read(mixf, always_2d=True)
+    if a.snap:
+        inst, _ = sf.read(work / "instrumental.wav", always_2d=True)
+        inst = inst.mean(1)
+
+        def onset(t):
+            i0 = round((t + off - 0.06) * sr)
+            x = inst[i0 : i0 + round(0.12 * sr)] ** 2
+            w = round(0.003 * sr)
+            e = np.convolve(x, np.ones(w) / w, "same")
+            return (i0 + int(np.argmax(np.diff(e)))) / sr - off - 0.010
+
+        a.start = round(onset(a.start), 4)
+        a.end = round(onset(a.end), 4)
+        print(f"박에 맞춤: from {a.start} to {a.end}")
+    if a.loop:
+        n = round((a.end - a.start) * a.fps)
+        a.end = round(a.start + n / a.fps, 6)
+        print(f"고리 길이 {n}프레임 → to {a.end}")
     i0 = round((a.start + off) * sr)
     i1 = round((a.end + off) * sr)
     seg = mix[i0:i1].copy()

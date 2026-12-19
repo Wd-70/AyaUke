@@ -44,6 +44,15 @@ export interface MvFrame {
   t: number | null;
   /** 원본 영상 프레임(치지직 <video>). 없거나 그릴 수 없으면 null */
   footage: HTMLVideoElement | null;
+  /** 쇼츠 합성용 — 자막·시작/끝 페이드 없이 장면만(제목·자막은 shorts.overlay가 세로 판에) */
+  bare?: boolean;
+}
+
+/** 쇼츠 카메라 — 16:9 판(1280×720)의 점 (x, y)를 세로 판(720×1280) 가운데에, zoom = 16:9 판 1px이 세로 판 몇 px인가 */
+export interface MvShortsCam {
+  x: number;
+  y: number;
+  zoom: number;
 }
 
 /** 재생 중인 클립 정보 — 같은 작품이 여러 클립에 쓰이므로 클립마다 다른 내용(날짜 등)은 여기로 받는다 */
@@ -74,6 +83,14 @@ export interface MvRenderer {
   scenes?(): MvSection[];
   /** 유튜브 썸네일 한 장 — portrait는 원본 방송에서 배경을 지운 라이브2D 프레임(scripts/mv/thumb.mjs) */
   thumbnail?(ctx: CanvasRenderingContext2D, portrait: CanvasImageSource | null): void;
+  /**
+   * 쇼츠(세로) — 16:9로 bare 렌더한 장면을 camera(t)대로 잘라 놓은 뒤, overlay가 세로 판 좌표(720×1280)로 제목·자막을 그린다(shorts.ts).
+   * 없으면 렌더러가 세로 캔버스를 직접 그린다(Santa Tell Me).
+   */
+  shorts?: {
+    camera(t: number): MvShortsCam;
+    overlay(ctx: CanvasRenderingContext2D, t: number): void;
+  };
 }
 
 /** 편집기에서 조정할 수 있는 효과 시각(장면 전환, 칼베기, 섬광 등) */

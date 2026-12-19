@@ -10,9 +10,23 @@ import { createBridge } from './bridge';
 import { createBloom3 } from './bloom3';
 import { createOutro } from './outro';
 import { drawThumb } from './thumb';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, type Tone, scenesOf } from './timeline';
 
 export { W, H };
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 장면마다 16:9 판의 어디를 얼마나 크게.
+ * 쇼츠 ① 1:58~2:22 빛의 가지 → 드럼에 봄 → 족자 속 아야 → 첫 C6, ② 3:02~3:26 빈 2초 → 먹 방울이 터져 만개 → C6 두 번.
+ */
+const SHORTS_CAM: CamTable = {
+  beatBranch: { x: 640, y: 330, zoom: 0.9 },
+  scroll: { x: 640, y: 330, zoom: 0.95 },
+  joinStroke: { x: 640, y: 340, zoom: 0.9 },
+  fullBloom: { x: 640, y: 330, zoom: 1.05 },
+  ayaWind: { x: 640, y: 360, zoom: 1.1 },
+  footageBig: { x: 640, y: 340, zoom: 0.9 },
+};
 
 /** 장면 바탕별 바탕색·강조색·글자색(자막이 읽히게) — PLAN.md 색 규칙 */
 const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: string }> = {
@@ -313,6 +327,15 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sceneAt(t), t),
+      overlay(c, t) {
+        const tone = TONE[sceneAt(t).def.tone];
+        shortsTitle(c, { title: '만개화', font: fonts.brush, size: 62, sub: '안예은  ·  AYA UKE LIVE COVER', subFont: fonts.ui, color: tone.text, halo: tone.halo });
+        const line = lineAt(lines, t);
+        if (line) shortsCaption(c, t, line, { font: fonts.lyric, weight: 700, size: 40, color: tone.text, halo: tone.halo, spaced: true });
+      },
+    },
     thumbnail(main, portrait) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -369,6 +392,7 @@ export function createMangaehwaRenderer(clip: MvClipContext, fonts: SheetFonts):
       main.restore();
       reset(main);
 
+      if (frame.bare) return;
       // 그린 장면의 바탕(종이·분홍 하늘)은 밝다 — 자막은 그 장면 바탕색 규칙을 따른다
       if (span.def.lyric === 'vertical') verticalCaption(main, t, TONE[span.def.tone]);
       else if (span.def.lyric !== 'none') {

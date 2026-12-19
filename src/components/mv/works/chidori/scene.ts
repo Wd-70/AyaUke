@@ -4,6 +4,7 @@
 import { drawThumb } from './thumb';
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, decodeEnvelope, fitSize, lineAt, setFont } from '../../engine';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { ENVELOPE } from './envelope';
 import { COL, type Ctx, DEFAULT_FOOTAGE, H, type Kit, type SceneFn, type SceneFrame, TONE, W, cropRect } from './kit';
 import { scenes1 } from './scenes1';
@@ -17,6 +18,17 @@ export { W, H };
 
 /** 가사를 장면이 직접 크게 그리는 곳 — 일본어 자막은 숨기고 번역만(장면을 그리면서 채운다) */
 const OWN_JA = new Set<string>(['curtainType', 'birdsCall', 'susuki']);
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 장면마다 16:9 판의 어디를 얼마나 크게.
+ * 쇼츠 ① 후렴1 앞 8마디 「風が私を呼んでいる」 고리(뒤 8마디가 같은 선율), ② 간주2 끝 → 후렴3 → 「私が風を呼んでいる」.
+ */
+const SHORTS_CAM: CamTable = {
+  windCalls: { x: 520, y: 360, zoom: 0.8 },
+  birdsCall: { x: 640, y: 340, zoom: 0.5625 },
+  myWind: { x: 640, y: 360, zoom: 0.5625 },
+  ikou: { x: 640, y: 360, zoom: 0.5625 },
+};
 
 export interface SceneFonts {
   /** 일본어 가사 (Zen Old Mincho) */
@@ -232,6 +244,20 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sceneAt(t), t),
+      overlay(c, t) {
+        const span = sceneAt(t);
+        const tone = TONE[span.def.capTone ?? span.def.tone];
+        shortsTitle(c, { title: '千鳥', font: fonts.ja, size: 62, sub: 'YORUSHIKA  ·  AYA UKE LIVE COVER', subFont: fonts.ko, color: tone.text, halo: tone.halo });
+        const line = lineAt(lines, t);
+        const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= 0.5) : undefined;
+        if (line && t < C.endTitle && !(cut && t < cut.start)) {
+          const tt = TONE[(cut && t >= cut.start ? sceneAt(cut.start) : span).def.capTone ?? span.def.tone];
+          shortsCaption(c, t, line, { font: fonts.ja, weight: 700, size: 44, koFont: fonts.ko, color: tt.text, halo: tt.halo, koOnly: OWN_JA.has(span.id) });
+        }
+      },
+    },
     thumbnail(main, frame) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -270,6 +296,7 @@ export function createChidoriRenderer(clip: MvClipContext, fonts: SceneFonts): M
       main.restore();
       reset(main);
 
+      if (frame.bare) return;
       const line = lineAt(lines, t);
       // 가사가 장면 전환 직전(0.5초 안)에 먼저 시작하면(후렴 첫 줄의 당김음 등) 자막은 전환에 맞춰 새 장면과 함께 띄운다
       const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= 0.5) : undefined;

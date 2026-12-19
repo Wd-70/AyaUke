@@ -4,6 +4,7 @@
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../engine';
 import { HEART_UP, drawAya } from './aya';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { COL, type Ctx, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, W, cropRect, heart, heart3, paper, sparkle } from './kit';
 import { scenesIntro } from './s1-intro';
 import { drawThumb } from './thumb';
@@ -36,6 +37,18 @@ const TONE: Record<Tone, { bg: string; accent: string; text: string; halo: strin
   hot: { bg: COL.pink, accent: COL.white, text: COL.ink, halo: 'rgba(255,214,230,0.92)' },
   black: { bg: COL.ink, accent: COL.pink, text: COL.white, halo: 'rgba(29,26,31,0.85)' },
   note: { bg: COL.note, accent: '#8d8a86', text: '#3a3836', halo: 'rgba(236,234,230,0.92)' },
+};
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 장면마다 16:9 판의 어디를 얼마나 크게.
+ * 쇼츠 ① 사진 부스 카운트다운 → 「Chu！可愛くてごめん」 후렴1 → 반주 멈춤 「ざまあｗ」(고리), ② 반주가 빠진 후렴3 앞 D5 → 반주 복귀 → 「ざまあｗ」.
+ */
+// UI·글자가 판 폭 전체에 퍼진 장면이 많아 기본은 폭 전체(0.5625), 원본 아야 장면만 가까이
+const SHORTS_DEFAULT = { x: 640, y: 360, zoom: 0.5625 };
+const SHORTS_CAM: CamTable = {
+  booth: { x: 640, y: 330, zoom: 0.75 },
+  voiceOnly: { x: 640, y: 340, zoom: 0.78 },
+  voiceHeart: { x: 640, y: 340, zoom: 0.78 },
 };
 
 export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRenderer {
@@ -262,6 +275,22 @@ export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRe
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sceneAt(t), t, SHORTS_DEFAULT),
+      overlay(c, t) {
+        const span = sceneAt(t);
+        const tone = TONE[span.def.tone];
+        shortsTitle(c, { title: '可愛くてごめん', font: fonts.pop, size: 50, sub: 'HONEYWORKS  ·  AYA UKE LIVE COVER', subFont: fonts.ko, color: tone.text, halo: tone.halo });
+        if (span.def.lyric === 'none') return;
+        const line = lineAt(lines, t);
+        const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= BAR / 8) : undefined;
+        if (line && !(cut && t < cut.start)) {
+          const capSpan = cut && t >= cut.start ? sceneAt(Math.max(t, cut.start)) : span;
+          const tt = TONE[capSpan.def.tone];
+          shortsCaption(c, t, line, { font: fonts.pop, weight: 400, size: 42, koFont: fonts.ko, color: tt.text, halo: tt.halo, koOnly: capSpan.def.lyric === 'ko' });
+        }
+      },
+    },
     thumbnail(main, portrait) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -300,7 +329,7 @@ export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRe
       main.restore();
       reset(main);
       gomen3(main, t, span.id);
-      if (span.def.lyric !== 'none') {
+      if (span.def.lyric !== 'none' && !frame.bare) {
         const line = lineAt(lines, t);
         // 가사가 컷 전환 직전(반 박 안)에 먼저 시작하면 자막은 전환에 맞춰 새 컷과 함께 띄운다
         const cut = line ? scenes.find((x) => x.start > line.t && x.start - line.t <= BAR / 8) : undefined;
@@ -310,7 +339,7 @@ export function createKawaikuteRenderer(clip: MvClipContext, fonts: Fonts): MvRe
         }
       }
       // 시작/끝 페이드
-      const fade = Math.max(1 - clamp(t / 0.3), clamp((t - C.outro) / 1.5));
+      const fade = frame.bare ? 0 : Math.max(1 - clamp(t / 0.3), clamp((t - C.outro) / 1.5));
       if (fade > 0) {
         main.setTransform(1, 0, 0, 1, 0, 0);
         main.globalAlpha = fade;

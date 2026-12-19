@@ -11,6 +11,7 @@ import {
 import { drawAya } from '../../aya';
 import { drawChannelTag, drawPortrait } from '../../thumb-portrait';
 import { type Hair, type PedestrianStyle, drawFan, drawPedestrian, pickPedestrianStyle } from '../../people';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { ENVELOPE } from './envelope';
 import {
   BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type RapidWord, chromaKeys, isRapidLine, rapidPassages, sectionsOf,
@@ -31,6 +32,19 @@ const LAV_DEEP = '#2b1d42';
 
 /** 썸네일 배치 — face는 라이브2D 원본 프레임(1920×1080)에서 얼굴 가운데(2026.07.12 방송), crowdT는 군중이 선 순간, drop은 군중 띠를 내리는 만큼 */
 const THUMB = { face: { x: 1200, y: 470 }, scale: 0.74, faceX: 975, faceY: 290, heroX: 470, crowdT: 20, drop: 150 };
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 구간마다 16:9 판의 어디를 얼마나 크게.
+ * 쇼츠 ① 첫 후렴 「Hey!! Hey!! 応えて誰かいませんか？」 고리, ② 마지막 후렴 → 하트 브레이크 → 피날레.
+ */
+const SHORTS_CAM: CamTable = {
+  chorus1: { x: 850, y: 330, zoom: 0.82 },
+  chorus2: { x: 850, y: 330, zoom: 0.82 },
+  final: { x: 850, y: 330, zoom: 0.82 },
+  finale: { x: 850, y: 330, zoom: 0.82 },
+  post1: { x: 850, y: 330, zoom: 0.82 },
+  break: { x: 640, y: 360, zoom: 1.25 },
+};
 
 export interface SceneFonts {
   /** 굵은 일본어/영문 디스플레이 (Dela Gothic One) */
@@ -1790,6 +1804,14 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
       C = { ...C, ...next };
       derive();
     },
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sectionAt(sections, t), t),
+      overlay(c, t) {
+        shortsTitle(c, { title: 'サムライハート', font: fonts.display, size: 50, sub: 'SPYAIR  ·  AYA UKE LIVE COVER', subFont: fonts.ko, color: PAPER, halo: 'rgba(12,10,16,0.75)' });
+        const line = lineAt(lines, t);
+        if (line && !(t >= C.endTitle)) shortsCaption(c, t, line, { font: fonts.display, weight: 400, size: 42, koFont: fonts.ko, color: PAPER, halo: 'rgba(12,10,16,0.85)' });
+      },
+    },
     thumbnail(main, portrait) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -1865,7 +1887,8 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
       // 줄이 끝나고 사라지는 중에 다른 스타일의 장면으로 넘어가면 새 스타일로 잠깐 다시 그리지 않는다
       const style = lyricStyle(sec.id, line);
       const tailElsewhere = line && t > line.end && lyricStyle(sectionAt(sections, line.end).id, line) !== style;
-      if (line && style && !tailElsewhere && !(sec.id === 'finale' && t >= C.endTitle)) {
+      // 쇼츠(bare)는 가사를 세로 판에 따로 쓴다(shorts.overlay)
+      if (!frame.bare && line && style && !tailElsewhere && !(sec.id === 'finale' && t >= C.endTitle)) {
         if (style === 'quiet') quietLyric(b, t, line);
         else if (style === 'kinetic' || style === 'post') {
           const post = style === 'post';
@@ -1950,7 +1973,7 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
 
       // 한글 자막 — 흔들리지 않는 층
       main.setTransform(s, 0, 0, s, 0, 0);
-      for (const k of koQueue) drawKo(main, k);
+      if (!frame.bare) for (const k of koQueue) drawKo(main, k);
       main.setTransform(1, 0, 0, 1, 0, 0);
 
       // 섬광
@@ -1981,7 +2004,7 @@ export function createSamuraiHeartRenderer(clip: MvClipContext, fonts: SceneFont
       }
 
       // 시작/끝 페이드
-      const fade = Math.max(1 - clamp(t / 0.6), clamp((t - C.outro) / 1.2));
+      const fade = frame.bare ? 0 : Math.max(1 - clamp(t / 0.6), clamp((t - C.outro) / 1.2));
       if (fade > 0) {
         main.globalAlpha = fade;
         main.fillStyle = '#000';

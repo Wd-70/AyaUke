@@ -15,6 +15,15 @@ import { bridge } from './bridge';
 import { answer, call } from './call';
 import { intro, title } from './intro';
 import { drawThumb } from './thumb';
+import { camAt, shortsTitle } from '../../shorts';
+import type { MvShortsCam } from '../../types';
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 컷 번호마다. 가사가 장면 안의 글자(키네틱 타이포)라 기본은 폭 전체(0.5625)로 잘리지 않게.
+ * 쇼츠 ① 후렴 「Oh 슝 팡」 16마디, ② 브리지 D5 → 회전 무대 → 마지막 후렴 → 앞줄 실제 아야.
+ */
+const SHORTS_DEFAULT: MvShortsCam = { x: 640, y: 360, zoom: 0.5625 };
+const SHORTS_CAM: Record<string, MvShortsCam> = {};
 
 const volume = decodeEnvelope(ENVELOPE);
 const voice = decodeVoice(VOICE);
@@ -49,6 +58,12 @@ export function createHoneyHeart(clip: MvClipContext, fonts: Fonts, tagFont: str
       spans = scenesOf(offset, lines);
     },
     scenes: () => spans,
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sectionAt(spans, t), t, SHORTS_DEFAULT),
+      overlay(c) {
+        shortsTitle(c, { title: 'HoneyHeart♡', font: fonts.display, size: 56, sub: '허니즈  ·  AYA UKE LIVE COVER', subFont: fonts.book, color: '#3a2a2e', halo: 'rgba(255,246,240,0.85)' });
+      },
+    },
     thumbnail(c, portrait) {
       drawThumb(c, portrait, fonts, tagFont);
     },

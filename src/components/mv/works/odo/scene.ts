@@ -3,6 +3,7 @@
 // 장면 그리기는 scenes1~3.ts(PLAN.md 표 번호 순), 아직 없는 장면은 콘티(장면 설명 + 마디·박 표시)로 그린다.
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { TAU, beatGrid, chunksShown, clamp, decodeEnvelope, fitSize, lineAt, setFont } from '../../engine';
+import { type CamTable, camAt, shortsCaption, shortsTitle } from '../../shorts';
 import { ENVELOPE } from './envelope';
 import { BG, type Ctx, H, type Kit, NEON, type SceneFn, type SceneFrame, W, glow } from './kit';
 import { scenes1 } from './scenes1';
@@ -12,6 +13,21 @@ import { drawThumb } from './thumb';
 import { BEAT_PERIOD, BEAT_PHASE, CUES, type Cues, LYRICS, type SceneSpan, barTime, scenesOf } from './timeline';
 
 export { W, H };
+
+/**
+ * 쇼츠 카메라(shorts.ts) — 장면마다 16:9 판의 어디를 얼마나 크게. 바탕이 검정이라 위아래 띠는 어둠에 녹는다.
+ * 쇼츠 ① 0:01.4~0:20.1 「半端なら K.O.」 훅 고리, ② 2:38~3:08 암전 → 「K.O.」 C6 → yeah×6 → 마지막 후렴.
+ */
+const SHORTS_CAM: CamTable = {
+  halfKO: { x: 640, y: 330, zoom: 0.5625 },
+  faces: { x: 640, y: 330, zoom: 0.62 },
+  sayNo: { x: 640, y: 330, zoom: 0.62 },
+  woofer: { x: 640, y: 360, zoom: 0.95 },
+  beam: { x: 640, y: 350, zoom: 1.0 },
+  reveal: { x: 640, y: 380, zoom: 0.6 },
+  everyone: { x: 640, y: 420, zoom: 0.85 },
+  signBack: { x: 640, y: 360, zoom: 0.8 },
+};
 
 /** 가사를 장면이 직접 크게 그리는 곳 — 일본어 자막은 숨기고 번역만 */
 const OWN_JA = new Set(['halfKO', 'ledKO', 'chatGray', 'odoCuts']);
@@ -218,6 +234,16 @@ export function createOdoRenderer(clip: MvClipContext, fonts: SceneFonts): MvRen
       derive();
     },
     scenes: () => scenes.map(({ id, start, end }) => ({ id, start, end })),
+    shorts: {
+      camera: (t) => camAt(SHORTS_CAM, sceneAt(t), t),
+      overlay(c, t) {
+        shortsTitle(c, { title: '踊', font: fonts.display, size: 64, sub: 'ADO  ·  AYA UKE LIVE COVER', subFont: fonts.ko, color: '#fff5fb', glow: NEON.pink });
+        const line = lineAt(lines, t);
+        if (line && t < C.endTitle) {
+          shortsCaption(c, t, line, { font: fonts.ja, weight: 900, size: 44, koFont: fonts.ko, color: '#ffffff', halo: 'rgba(5,4,8,0.88)', koOnly: OWN_JA.has(sceneAt(t).id) });
+        }
+      },
+    },
     thumbnail(main, portrait) {
       const s = main.canvas.width / W;
       main.setTransform(s, 0, 0, s, 0, 0);
@@ -264,6 +290,7 @@ export function createOdoRenderer(clip: MvClipContext, fonts: SceneFonts): MvRen
         reset(main);
       }
 
+      if (frame.bare) return;
       const line = lineAt(lines, t);
       if (line && t < C.endTitle) caption(main, t, line, !OWN_JA.has(span.id));
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { SW, composeShort } from './shorts';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowsPointingOutIcon, FilmIcon } from '@heroicons/react/24/outline';
@@ -160,18 +161,45 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
       };
     };
     const r = rendererRef.current;
+    // 쇼츠: 작품이 shorts를 가지면 16:9 판을 크게(2560) 따로 그려 잘라 놓는다(shorts.ts) — 없으면 세로 캔버스에 직접
+    let off: HTMLCanvasElement | null = null;
+    const renderTall = (t: number, footage: HTMLVideoElement | null) => {
+      const rr = rendererRef.current;
+      if (!rr?.shorts) return rr?.render(ctx, { t, footage });
+      if (!off) {
+        off = document.createElement('canvas');
+        off.width = 2560;
+        off.height = 1440;
+      }
+      const oc = off.getContext('2d')!;
+      oc.setTransform(1, 0, 0, 1, 0, 0);
+      oc.clearRect(0, 0, off.width, off.height);
+      rr.render(oc, { t, footage, bare: true });
+      const k = ctx.canvas.width / SW;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.filter = 'none';
+      composeShort(ctx, off, rr.shorts.camera(t));
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      rr.shorts.overlay(ctx, t);
+    };
     hook.__mvExport = {
       // 내보내기 길이는 클립 시각 기준 — offset이 음수면(MV 0초보다 앞에서 시작) 그만큼 길어진다. MV 끝은 넘지 않는다.
       duration: Math.min((clip.endTime ?? Infinity) - clip.startTime, work.duration - offset),
       // offset이 음수면(클립이 MV 0초보다 앞에서 시작) 그 앞 구간도 음수 시각으로 그린다 — 작품이 전주를 채운다
-      render: (t, footage) => rendererRef.current?.render(ctx, { t: Math.max(Math.min(0, offset), t + offset), footage }),
+      render: (t, footage) => {
+        const tt = Math.max(Math.min(0, offset), t + offset);
+        if (exportTall) renderTall(tt, footage);
+        else rendererRef.current?.render(ctx, { t: tt, footage });
+      },
       thumbnail: r?.thumbnail ? (portrait) => r.thumbnail?.(ctx, portrait) : null,
       mute: (work.mute ?? []).map(([a, b]) => [a - offset, b - offset] as [number, number]),
     };
     return () => {
       delete hook.__mvExport;
     };
-  }, [exportWidth, ready, work, offset, clip.startTime, clip.endTime]);
+  }, [exportWidth, exportTall, ready, work, offset, clip.startTime, clip.endTime]);
 
   // 렌더 루프
   useEffect(() => {
