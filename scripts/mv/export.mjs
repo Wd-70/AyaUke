@@ -8,6 +8,9 @@
  *        [--from 0 --to 30] [--crf 16] [--base http://localhost:3001] [--out 파일.mp4]
  *   예: node scripts/mv/export.mjs maEp3Cz1puEI --song odo --base http://localhost:3001
  *
+ * 쇼츠(세로 9:16): --portrait --width 1080 --from a --to b [--audio 쇼츠용.wav] [--out …] — 세로를 그릴 줄 아는 작품만(Santa Tell Me).
+ *   --audio는 0초가 클립 시각 from인 소리 파일(고리 이음매를 다듬은 쇼츠 소리 등, short_audio.py) — 그대로 쓰고 mute는 건너뛴다.
+ *   --stills 63,70.5 — 영상 대신 그 시각들의 PNG만(검수용, 출력 폴더는 --out 또는 export/stills).
  * 작품의 mute 구간(MvWork.mute — 노래 앞 말소리 등)은 소리를 0으로 만든다.
  * 필요한 것: dev 서버(MvStage의 ?export= 모드), D:\cache\ayauke-mv\work\<곡>\source.wav·source.json(fetch_audio.py 결과).
  * 원본 방송 화면은 처음 한 번 다시보기에서 클립 구간만 30fps JPEG로 받아 둔다(work\<곡>\export\footage30, 약 1.5GB —
@@ -79,12 +82,12 @@ async function ensureFootage(dir, src) {
     const input = JSON.parse(fs.readFileSync(path.join(work, 'master-report.json'), 'utf8')).input;
     if (input && input !== 'source.wav') cleaned = input;
   }
-  console.log(`소리: ${path.basename(audio)}${cleaned ? ` (원본 ${cleaned} — 말소리를 지운 판이라 mute 구간 음소거는 건너뜀)` : ''}`);
+  console.log(o.audio ? `소리: ${o.audio} (쇼츠용 — 0초 = 클립 ${o.from ?? 0}초)` : `소리: ${path.basename(audio)}${cleaned ? ` (원본 ${cleaned} — 말소리를 지운 판이라 mute 구간 음소거는 건너뜀)` : ''}`);
   const footDir = path.join(work, 'export', `footage${FOOTAGE_FPS}`);
   if (!o['no-footage']) await ensureFootage(footDir, src);
 
   const browser = await chromium.launch({ channel: 'chrome' });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ viewport: o.portrait ? { width: 900, height: 1400 } : { width: 1280, height: 900 } });
   const errors = new Set();
   page.on('pageerror', (e) => errors.add(String(e)));
   await page.route('**/__mvexport/footage/*', (route) => {
@@ -92,18 +95,47 @@ async function ensureFootage(dir, src) {
     if (fs.existsSync(file)) route.fulfill({ path: file, contentType: 'image/jpeg' });
     else route.fulfill({ status: 404, body: '' });
   });
-  await page.goto(`${o.base}/mv/${o.id}?export=${width}`, { waitUntil: 'networkidle', timeout: 180000 });
+  await page.goto(`${o.base}/mv/${o.id}?export=${width}${o.portrait ? '&portrait=1' : ''}`, { waitUntil: 'networkidle', timeout: 180000 });
   await page.waitForFunction(() => typeof window.__mvExport?.render === 'function', null, { timeout: 180000 });
   const duration = await page.evaluate(() => window.__mvExport.duration);
   // 작품이 끈 구간(노래 앞 말소리 등, 클립 시각) — 사이트에서 플레이어를 잠깐 음소거하는 것과 같은 구간을 0으로
-  const mute = cleaned ? [] : await page.evaluate(() => window.__mvExport.mute ?? []);
+  const mute = cleaned || o.audio ? [] : await page.evaluate(() => window.__mvExport.mute ?? []);
+
+  // 검수용 정지 화면만
+  if (o.stills) {
+    const dir = o.out ?? path.join('D:/cache/ayauke-mv/export/stills', o.id);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const t of String(o.stills).split(',').map(Number)) {
+      const url = await page.evaluate(
+        async ({ t, footageFps, useFootage }) => {
+          let footage = null;
+          if (useFootage) {
+            const img = new Image();
+            img.src = `/__mvexport/footage/${String(Math.floor(t * footageFps + 1e-6) + 1).padStart(5, '0')}.jpg`;
+            if (await img.decode().then(() => true, () => false)) {
+              footage = await createImageBitmap(img);
+              Object.defineProperties(footage, { readyState: { value: 4 }, videoWidth: { value: footage.width }, videoHeight: { value: footage.height } });
+            }
+          }
+          window.__mvExport.render(t, footage);
+          return document.querySelector('canvas').toDataURL('image/png');
+        },
+        { t, footageFps: FOOTAGE_FPS, useFootage: !o['no-footage'] },
+      );
+      const file = path.join(dir, `${o.portrait ? 'tall-' : ''}${t.toFixed(2)}.png`);
+      fs.writeFileSync(file, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+    }
+    console.log(`정지 화면 → ${dir}`);
+    await browser.close();
+    return;
+  }
 
   const from = Number(o.from ?? 0);
   const to = Math.min(Number(o.to ?? duration), duration);
   const frames = Math.round((to - from) * fps);
   const tag = o.from !== undefined || o.to !== undefined ? `-${from}-${to}` : '';
   // 곡 전체·업로드 규격(1080p60)이면 최종 폴더 final/<곡>/, 구간·작은 판(검수본 등)은 작업용 export/
-  const isFinal = !tag && Number(o.width) === 1920 && fps === 60;
+  const isFinal = !tag && !o.portrait && Number(o.width) === 1920 && fps === 60;
   const out =
     o.out ??
     (isFinal ? path.join('D:/cache/ayauke-mv/final', o.song, `${o.song}-${o.id}.mp4`) : path.join('D:/cache/ayauke-mv/export', `${o.id}${tag}.mp4`));
@@ -118,7 +150,7 @@ async function ensureFootage(dir, src) {
   const ff = spawn('ffmpeg', [
     '-y', '-v', 'error',
     '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-    '-ss', String(src.offset + from), '-t', String(to - from), '-i', audio,
+    ...(o.audio ? ['-t', String(to - from), '-i', o.audio] : ['-ss', String(src.offset + from), '-t', String(to - from), '-i', audio]),
     '-map', '0:v', '-map', '1:a',
     ...(muteFilter ? ['-af', muteFilter] : []),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', String(o.crf), '-pix_fmt', 'yuv420p', '-r', String(fps),

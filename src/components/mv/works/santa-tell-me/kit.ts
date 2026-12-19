@@ -4,17 +4,51 @@
 import type { MvFootageRegion, MvLyricLine } from '../../types';
 import { TAU, clamp, hash } from '../../engine';
 import type { beatGrid } from '../../engine';
-import { cached, cropRect } from '../kawaikute/kit';
+import { cropRect } from '../kawaikute/kit';
 import type { SceneDef } from './timeline';
 
 export type Ctx = CanvasRenderingContext2D;
 export type Pt = [number, number];
-export const W = 1280;
-export const H = 720;
+/**
+ * 그리는 판의 크기(세계 좌표). 본편은 1280×720, 쇼츠(세로 9:16)는 720×1280 — 렌더러가 캔버스 비율을 보고 setFrame으로 바꾼다.
+ * 장면들은 W·H를 import해 쓰므로(ES 모듈 live binding) 바탕·종이결·망점·눈은 저절로 세로 판을 채우고,
+ * 자리를 박아 둔 그림은 장면마다 portrait()로 갈라 세로 구도를 따로 짠다.
+ */
+export let W = 1280;
+export let H = 720;
+export function setFrame(portrait: boolean) {
+  W = portrait ? 720 : 1280;
+  H = portrait ? 1280 : 720;
+}
+/** 세로(쇼츠) 판인가 */
+export const portrait = () => H > W;
+
+/**
+ * 자막 자리(영어 줄 기준선 · 한국어 줄). 쇼츠는 아래 설명 글·오른쪽 버튼에 덮이지 않게 화면 70% 높이쯤
+ * (크리스마스 쇼츠와 같은 자리: 1080×1920에서 영어 ~1340px) — 영어는 두 줄까지 접는다.
+ */
+export const CAP = () => (portrait() ? { en: 893, ko: 952, maxW: 560 } : { en: H - 74, ko: H - 38, maxW: 1120 });
+
+const layers = new Map<string, HTMLCanvasElement>();
+/** 판 크기 그림을 한 번 그려 두고 찍는다(종이결·망점) — 판 크기·배율이 다르면 따로 */
+export function cached(c: Ctx, key: string, draw: (g: Ctx) => void) {
+  const s = Math.max(0.5, Math.min(2, c.canvas.width / W));
+  const full = `${key}@${W}x${H}@${s.toFixed(2)}`;
+  let cv = layers.get(full);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = Math.round(W * s);
+    cv.height = Math.round(H * s);
+    const g = cv.getContext('2d')!;
+    g.setTransform(s, 0, 0, s, 0, 0);
+    draw(g);
+    layers.set(full, cv);
+  }
+  c.drawImage(cv, 0, 0, W, H);
+}
 
 export {
   back,
-  cached,
   cropRect,
   dots,
   easeIn,
@@ -113,6 +147,10 @@ export interface Kit {
   chunk(line: number, i?: number): number;
   /** 가사 줄(1부터)의 끝 */
   lineEnd(line: number): number;
+  /** 쇼츠(세로) 판의 한국어 줄 — 장면이 영어 가사를 직접 그릴 때 */
+  koTall(c: Ctx, text: string, tone: Tone, alpha?: number): void;
+  /** 이 프레임의 실제 바탕(컷 안에서 판 색이 바뀌는 장면) — 쇼츠 제목 글자색이 따른다 */
+  setTone(tone: Tone): void;
   /** 컷(1부터) 시작 시각 */
   start(n: number): number;
   /** 원본 방송 화면의 아바타 부분을 (x,y,w,h)에 꽉 채워(얼굴이 가운데) — 영상이 없으면 대신 칠하고 false */

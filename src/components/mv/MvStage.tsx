@@ -48,6 +48,7 @@ const MAX_CANVAS_WIDTH = 1920;
  * 디버그용 쿼리: ?t=40 (그 시각 정지 화면) / ?preview=38 (소리 없이 그 시각부터 재생) / ?debug=1
  * 영상 내보내기: ?export=1920 — 캔버스를 그 너비(16:9)로 고정하고 원본 플레이어 없이 window.__mvExport로 한 장씩 그린다
  * (scripts/mv/export.mjs가 쓴다). 내보내기가 넘기는 시각은 클립 시각이다(소리·원본 화면과 같은 축) — offset은 여기서 더한다.
+ * ?export=1080&portrait=1 — 세로 9:16(쇼츠). 세로를 그릴 줄 아는 작품만(Santa Tell Me) 의미가 있다.
  * 같은 모드에서 window.__mvExport.thumbnail(라이브2D)로 유튜브 썸네일도 그린다(scripts/mv/thumb.mjs).
  */
 const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip, lyrics, cues }, ref) {
@@ -56,6 +57,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
   const previewT = params.get('preview');
   const debug = params.get('debug') === '1';
   const exportWidth = Number(params.get('export')) || null;
+  const exportTall = params.get('portrait') === '1';
   const { offset, footage: footageRegion } = mvClipSettings(clip);
 
   const [work, setWork] = useState<MvWork | null>(null);
@@ -124,7 +126,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     if (!canvas) return;
     if (exportWidth) {
       canvas.width = exportWidth;
-      canvas.height = Math.round((exportWidth * 9) / 16);
+      canvas.height = Math.round(exportTall ? (exportWidth * 16) / 9 : (exportWidth * 9) / 16);
       return;
     }
     const resize = () => {
@@ -141,7 +143,7 @@ const MvStage = forwardRef<MvStageHandle, MvStageProps>(function MvStage({ clip,
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [exportWidth]);
+  }, [exportWidth, exportTall]);
 
   // 영상 내보내기: 렌더 루프 없이, 부르는 쪽이 시각과 원본 화면(그 순간의 프레임)을 넘겨 한 장씩 그린다
   useEffect(() => {

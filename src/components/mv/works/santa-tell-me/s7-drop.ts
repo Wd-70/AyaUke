@@ -2,12 +2,13 @@
 // 30 원본 ③ 전화선 하트 안 활짝 웃는 진짜 아야(D5 3초) → 31 마디마다 판 색이 바뀌며 IF HE / WON'T BE … HERE, 매달린 수화기
 // → 32 전구 줄이 걸린 거리를 아야가 걷는다 → 33 지붕 위에서 내려다본 거리, 눈 → 34 가장 큰 춤, 금박 별
 // → 35 전구가 하나씩 꺼지며 줄이 다시 전화선으로 감기고, 판이 크림 종이로.
+// 쇼츠(세로 720×1280, portrait())는 29~35를 그대로 잇는다 — 장면마다 세로 구도를 따로(위 제목·아래 자막 자리를 비운다).
 import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
 import { AYA_CARD, BERET, type Pose, drawAya, walkAt, washPal } from './aya';
 import { CORD, type CordStyle, drawCord, drawWire, heartPts, line, pointAt, sag } from './cord';
 import { DANCE_BASE, HOOK_BIG, hookAt } from './dance';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeOut, edgeDots, paper, printText, snow, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, type Tone, W, easeIn, easeOut, edgeDots, paper, portrait, printText, snow, span01, zoomAt } from './kit';
 import { type PhoneLook, handset } from './phone';
 import { bulb, glow, house } from './props';
 
@@ -74,8 +75,9 @@ function confettiRain(c: Ctx, t: number, t0: number, colors: string[], n = 60) {
 }
 
 /** 아래 한국어 줄(장면이 영어 가사를 직접 그릴 때) */
-function koLine(c: Ctx, K: Kit, text: string | undefined, color: string) {
+function koLine(c: Ctx, K: Kit, text: string | undefined, color: string, tone: Tone) {
   if (!text) return;
+  if (portrait()) return K.koTall(c, text, tone);
   c.save();
   c.textAlign = 'center';
   c.font = `700 20px ${K.fonts.ko}`;
@@ -185,13 +187,15 @@ function ayaBack(c: Ctx, x: number, ground: number, h: number, nb: number) {
  * 내려다보는 자리 — 화면 아래를 가로지르는 가까운 지붕 마루(눈이 덮여 크림색, 아래 끝에 빨간 기와가 조금)와 왼쪽 굴뚝.
  * 자막이 눈 덮인 마루 위에 놓인다(빨간 기와 위에 남색 자막이 걸리면 안 읽혔다).
  */
-function nearRoof(c: Ctx) {
+function nearRoof(c: Ctx, dy = 0) {
   c.save();
   c.lineJoin = 'round';
+  // 세로 판은 dy만큼 내려 그린다(기와는 판 아래 끝까지)
+  c.translate(0, dy);
   const ridge = (x: number) => 600 + 8 * Math.sin(x * 0.004 + 0.6);
   // 기와(마루 아래로 조금 보인다)
   c.fillStyle = RED;
-  c.fillRect(-10, 700, W + 20, 40);
+  c.fillRect(-10, 700, W + 20, Math.max(40, H - 700 - dy + 10));
   c.strokeStyle = COL.cherryDeep;
   c.lineWidth = 3;
   c.beginPath();
@@ -264,9 +268,10 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const t = f.t;
     paper(c, RED, COL.cherryDeep, 0.08);
     edgeDots(c, 'c1', COL.cherryDeep, 13, 0.5);
-    const size = 250 + 22 * easeOut(clamp(f.age / 0.3)) + 4 * f.age;
+    const tall = portrait();
+    const size = (tall ? 285 : 250) + 22 * easeOut(clamp(f.age / 0.3)) + 4 * f.age;
     const beat = 1 + 0.035 * pulse(t, 6);
-    const C: Pt = [640, 330];
+    const C: Pt = tall ? [W / 2, 500] : [640, 330];
     const s = size * beat;
     const hp = heartPts(C[0], C[1], s, 220);
     // 하트 안 — 원본(얼굴이 하트 가운데)
@@ -312,14 +317,32 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const age = t - plateStart;
     const pb = b - nb(plateStart);
     const bg = PLATES[which];
+    K.setTone(bg === RED ? 'cherry' : bg === MINT ? 'mint' : 'cream');
     const ink = bg === RED ? CREAM : bg === MINT ? RED : INK;
     const deep = bg === RED ? COL.cherryDeep : INK;
     const shade = bg === RED ? COL.cherryDeep : bg === MINT ? COL.mintDeep : COL.creamDeep;
     paper(c, bg, INK, 0.07);
     edgeDots(c, `p${which}`, shade, 13, 0.45);
     const HERE_AT = Wt[4];
-    const words: Word[] =
+    const tall = portrait();
+    // 세로 판: 같은 낱말을 가운데 맞춰 더 높이 쌓는다(「WON'T BE,」는 두 줄)
+    const wordsTall: Word[] =
       which === 0
+        ? [
+            { text: 'IF HE', at: Wt[0], x: W / 2, y: 390, size: 150, rot: -0.05 },
+            { text: "WON'T", at: Wt[1], x: W / 2, y: 570, size: 190, rot: -0.05 },
+            { text: 'BE,', at: Wt[1], x: W / 2, y: 740, size: 190, rot: -0.05 },
+          ]
+        : which === 1
+          ? [
+              { text: 'IF HE', at: Wt[2], x: W / 2, y: 330, size: 110, rot: 0.04 },
+              { text: "WON'T BE", at: Wt[3], x: W / 2, y: 480, size: 150, rot: -0.03 },
+              { text: 'HERE', at: HERE_AT, x: W / 2, y: 660, size: 230, rot: 0.02, color: RED },
+            ]
+          : [{ text: 'HERE', at: plateStart, x: W / 2 + 10, y: 650, size: 280, rot: -0.06 }];
+    const words: Word[] = tall
+      ? wordsTall
+      : which === 0
         ? [
             { text: 'IF HE', at: Wt[0], x: 640, y: 245, size: 170, rot: -0.05 },
             { text: "WON'T BE,", at: Wt[1], x: 640, y: 445, size: 190, rot: -0.05 },
@@ -338,14 +361,14 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.translate(W / 2, H / 2);
     c.scale(zz, zz);
     c.rotate(0.012 * (pb - 2));
-    c.translate(-W / 2 - (which === 2 ? 5 : 14) * pb, -H / 2);
+    c.translate(-W / 2 - (which === 2 ? 5 : tall ? 7 : 14) * pb, -H / 2);
     const font = K.fonts.display;
     words.forEach((w) => {
       const k = (t - w.at) / 0.16;
       if (k < 0) return;
       // 넓은 글꼴이라 폭을 재서 줄인다(판 밖으로 넘치지 않게 · 체리 판은 오른쪽에 수화기 자리를 남긴다)
       c.font = `${w.size}px ${font}`;
-      const size = Math.min(w.size, (w.size * (which === 2 ? 740 : 1060)) / c.measureText(w.text).width);
+      const size = Math.min(w.size, (w.size * (tall ? (which === 2 ? 500 : 620) : which === 2 ? 740 : 1060)) / c.measureText(w.text).width);
       const pop = k < 1 ? lerp(1.35, 1, easeOut(k)) : 1 + 0.03 * pulse(t, 8);
       c.save();
       c.translate(w.x, w.y);
@@ -358,20 +381,20 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
       // 'here'가 놓이면 그 아래로 전화선이 그어진다
       const u = clamp((t - HERE_AT - 0.15) / 1.0);
       if (u > 0) {
-        const Lc = line(sag([210, 602], [1070, 608], 20, 50));
+        const Lc = line(tall ? sag([100, 770], [620, 776], 20, 50) : sag([210, 602], [1070, 608], 20, 50));
         drawCord(c, Lc, { color: RED, shade: COL.cherryDeep, ink: INK, width: 4, radius: 9, pitch: 12, tilt: 0.45, spin: -t }, 0, u * Lc.total);
       }
     }
     if (which === 2) {
       // 아무도 받지 않는 수화기 — 위에서 떨어져 감긴 선에 매달려 통통 튀다가 계속 흔들린다
       // 'HERE'와 떨어진 오른쪽에 매단다(붙어 있으면 수화기가 글자 끝의 괄호처럼 읽혔다)
-      const hang: Pt = [1110, -40];
-      const len = 290 - 290 * Math.exp(-5 * age) * Math.cos(8 * age);
+      const hang: Pt = tall ? [W - 85, -40] : [1110, -40];
+      const len = (tall ? 330 : 290) - 290 * Math.exp(-5 * age) * Math.cos(8 * age);
       const swing = 0.26 * Math.exp(-0.6 * age) * Math.sin(age * 4.6) + 0.07 * Math.sin(t * 2.2);
       const plug: Pt = [hang[0] + Math.sin(swing) * len, hang[1] + Math.cos(swing) * len];
       // 선이 붙는 끝(plug)이 위를 보게 — 수화기 긴 축이 선 방향과 나란히
       const rot = Math.atan2(-Math.cos(swing), -Math.sin(swing));
-      const s = 190;
+      const s = tall ? 150 : 190;
       const ox = 0.6 * s * Math.cos(rot) - 0.17 * s * Math.sin(rot);
       const oy = 0.6 * s * Math.sin(rot) + 0.17 * s * Math.cos(rot);
       drawCord(c, line([hang, plug]), { color: CREAM, shade: '#d8c7a8', shine: '#ffffff', ink: COL.cherryDeep, width: 4, radius: 9, pitch: 11, tilt: 0.45, spin: -t * 1.4 });
@@ -379,10 +402,10 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     }
     c.restore();
     // 금박 한 점
-    const starAt: Pt[] = [[1170, 110], [1170, 575], [165, 125]];
+    const starAt: Pt[] = tall ? [[610, 290], [600, 820], [110, 400]] : [[1170, 110], [1170, 575], [165, 125]];
     goldStar(c, starAt[which][0], starAt[which][1], 40 + 4 * pulse(t, 5), 0.4 * t, t);
     confettiRain(c, t, plateStart, bg === RED ? [CREAM, GOLD] : bg === MINT ? [RED, GOLD, CREAM] : [RED, GOLD, INK], 26);
-    koLine(c, K, K.lines()[26]?.ko, bg === RED ? CREAM : INK);
+    koLine(c, K, K.lines()[26]?.ko, bg === RED ? CREAM : INK, bg === RED ? 'cherry' : bg === MINT ? 'mint' : 'cream');
   };
 
   // ── 32 전구 줄이 걸린 거리를 아야가 걷는다(옆모습 트래킹) ────────────────
@@ -394,6 +417,10 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     edgeDots(c, 'p0', COL.mintDeep, 13, 0.4);
     const b = nb(t) - nb(f.span.start);
     const cam = b * STRIDE;
+    // 세로 판은 거리 전체를 내려(하늘을 넓게) 아야 발이 자막 바로 위에 오게
+    const tall = portrait();
+    c.save();
+    c.translate(0, tall ? 175 : 0);
     // 먼 집들(느리게)
     c.save();
     // 집 번호는 계속 늘어나는 번호로(칸이 넘어갈 때 창·굴뚝이 바뀌어 튀지 않게)
@@ -431,7 +458,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     // 인도
     c.save();
     c.fillStyle = '#c2e6d8';
-    c.fillRect(0, 640, W, H - 640);
+    c.fillRect(0, 640, W, H);
     c.strokeStyle = INK;
     c.lineWidth = 3;
     c.beginPath();
@@ -439,19 +466,23 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.lineTo(W, 640);
     c.stroke();
     c.restore();
-    drawAya(c, 560, 640, AH32, walkAt(nb(t)), t, { pal: washPal(MINT, 0.05, INK), offset: 2 });
+    drawAya(c, tall ? W / 2 - 30 : 560, 640, AH32, walkAt(nb(t)), t, { pal: washPal(MINT, 0.05, INK), offset: 2 });
+    c.restore();
     snow(c, t, { n: 90, color: CREAM, speed: 40, size: 2.6, seed: 83 });
   };
 
   // ── 33 지붕 위에서 내려다본 거리 — 멀리 좁아지는 길, 양옆 집, 길을 가로지르는 전구 줄, 눈 ───────────
-  const VP: Pt = [640, 120];
+  // 세로 판은 소실점·바닥·지붕 마루를 모두 ROOF_DY만큼 내린다(위는 하늘과 제목, 마루 위에 자막)
+  const ROOF_DY = 270;
+  let VP: Pt = [640, 120];
   /** 깊이 z(0 가까움 ~ 1 멂)의 화면 높이·크기 — 멀수록 소실점으로 모인다 */
   const depthS = (z: number) => 1 / (1 + 9 * z);
-  const depthY = (z: number) => VP[1] + (760 - VP[1]) * depthS(z);
+  const depthY = (z: number) => VP[1] + (760 + (portrait() ? ROOF_DY : 0) - VP[1]) * depthS(z);
   const s33: SceneFn = (c, f) => {
     const t = f.t;
     paper(c, CREAM, INK, 0.07);
     edgeDots(c, 'p1', COL.creamDeep, 13, 0.45);
+    VP = portrait() ? [W / 2, 330] : [640, 120];
     // 카메라가 천천히 길 위로 나아간다 — 집 번호는 계속 늘어나는 번호로 붙여 칸이 넘어갈 때 색이 튀지 않게
     const travel = (t - f.span.start) * 0.32;
     const base = Math.floor(travel);
@@ -524,7 +555,7 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     ayaBack(c, VP[0] + 6, depthY(AZ), 190 * depthS(AZ), nb(t));
     snow(c, t, { n: 110, color: INK, speed: 34, size: 2.2, alpha: 0.55, seed: 87 });
     // 내려다보는 자리 — 가까운 지붕 끝, 그 앞을 지나는 큰 눈송이
-    nearRoof(c);
+    nearRoof(c, portrait() ? ROOF_DY : 0);
     snow(c, t, { n: 24, color: INK, speed: 76, size: 4.6, alpha: 0.42, seed: 91 });
   };
 
@@ -536,15 +567,22 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     const b = nb(t);
     // 손짓 사이에 멈춰 보이지 않게 — 컷 내내 천천히 다가간다
     const zz = 1 + 0.014 * f.age;
+    // 세로 판: 아야를 크게, 두 팔을 들어도 손이 제목에 닿지 않게 · 전구 줄은 제목 아래로
+    const tall = portrait();
+    const AX = W / 2;
+    const AG = tall ? 866 : 668;
+    const AH = tall ? 575 : 560;
     c.save();
-    c.translate(640, 400);
+    c.translate(AX, AG - 268);
     c.scale(zz, zz);
-    c.translate(-640, -400);
+    c.translate(-AX, -(AG - 268));
     // 위쪽 크림 전구 줄
-    const G = line(sag([-40, 60], [W + 40, 60], 60, 50));
+    const wy = tall ? 262 : 60;
+    const NB = tall ? 9 : 14;
+    const G = line(sag([-40, wy], [W + 40, wy], 60, 50));
     drawWire(c, G, CREAM, 2.4);
-    for (let j = 0; j < 14; j++) {
-      const p = pointAt(G, ((j + 0.5) / 14) * G.total);
+    for (let j = 0; j < NB; j++) {
+      const p = pointAt(G, ((j + 0.5) / NB) * G.total);
       const on = (j + Math.floor(b)) % 2 ? 1 : 0.4;
       bulb(c, p[0], p[1], 10, 0.08 * Math.sin(b * Math.PI + j), j % 3 ? CREAM : GOLD, COL.cherryDeep, on, 1.8);
     }
@@ -553,32 +591,36 @@ export function scenesDrop(K: Kit): Record<string, SceneFn> {
     c.fillStyle = CREAM;
     c.globalAlpha = 0.18;
     c.beginPath();
-    c.ellipse(640, 668, 380, 50, 0, 0, TAU);
+    c.ellipse(AX, AG, tall ? 310 : 380, 50, 0, 0, TAU);
     c.fill();
     c.restore();
     // 가장 큰 후렴 훅 춤(dance.ts) — 「Santa」에 두 팔 V(금박 별 쪽 하늘), 「cares」에 두 팔 활짝. 뛰거나 무릎을 굽혀 튀기지 않는다
     const words = [0, 1, 2, 3, 4, 5, 6].map((i) => K.chunk(30, i));
     const pose: Pose = hookAt(HOOK_BIG, words, t, b, DANCE_BASE);
-    drawAya(c, 640, 668, 560, pose, t, { pal: washPal(RED, 0.06, COL.cherryDeep), offset: 4 });
-    goldStar(c, 950, 210, 52 + 6 * pulse(t, 5), 0.15 * Math.sin(t * 1.3), t);
+    drawAya(c, AX, AG, AH, pose, t, { pal: washPal(RED, 0.06, COL.cherryDeep), offset: 4 });
+    goldStar(c, tall ? 590 : 950, tall ? 370 : 210, 52 + 6 * pulse(t, 5), 0.15 * Math.sin(t * 1.3), t);
     c.restore();
     snow(c, t, { n: 80, color: CREAM, speed: 50, size: 2.6, seed: 89 });
   };
 
   // ── 35 전구가 하나씩 꺼지며 줄이 다시 전화선으로 → 크림 종이로 ────────────
-  const N35 = 16;
   const s35: SceneFn = (c, f) => {
     const t = f.t;
+    // 세로 판: 줄을 판 가운데 높이로, 전구는 좁은 폭에 맞춰 적게
+    const tall = portrait();
+    const N35 = tall ? 10 : 16;
+    const gy = tall ? 470 : 230;
     const b = nb(t) - nb(f.span.start);
     // 끝 한 마디(반주가 빠지는 182.5 앞)에 판이 크림 종이로 천천히
     const toCream = span01(t, f.span.end - 1.6, f.span.end);
     const bg = mixHex(RED, CREAM, toCream);
+    if (toCream > 0.45) K.setTone('cream');
     paper(c, bg, mixHex(COL.cherryDeep, INK, toCream), 0.08);
     const coil = easeIn(span01(b, 6, 8.5));
     // 처음부터 천천히 다가가다(멈추지 않게) 줄이 감기는 동안 크게 당긴다
     const z = 1 + 0.03 * f.age + 1.1 * easeIn(span01(b, 6.5, 9.6));
-    zoomAt(c, z, 1000, 300, () => {
-      const G = line(sag([-40, 230], [W + 40, 230], 140, 80));
+    zoomAt(c, z, tall ? W - 150 : 1000, gy + 70, () => {
+      const G = line(sag([-40, gy], [W + 40, gy], tall ? 120 : 140, 80));
       const st: CordStyle = {
         color: mixHex(CREAM, '#2c3a5c', toCream),
         shade: mixHex('#d9a39f', '#151c33', toCream),

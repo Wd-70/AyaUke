@@ -4,7 +4,7 @@
 // 아직 그리지 않은 컷은 콘티(설명 글자)로 그린다.
 import type { MvClipContext, MvLyricLine, MvRenderer } from '../../types';
 import { beatGrid, chunksShown, clamp, fitSize, lineAt, setFont } from '../../engine';
-import { COL, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, type SceneSpan, TONE, type Tone, W, cropRect, paper, printText } from './kit';
+import { CAP, COL, DEFAULT_FOOTAGE, type Fonts, H, type Kit, type SceneFn, type SceneFrame, type SceneSpan, TONE, type Tone, W, cropRect, paper, portrait, printText, setFrame } from './kit';
 import { scenesIntro } from './s1-intro';
 import { scenesVerse1 } from './s2-verse1';
 import { scenesChorus1 } from './s3-chorus1';
@@ -24,6 +24,13 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
 
   function derive() {
     spans = scenesOf(lines, offset).map((s, index) => ({ ...s, index, def: SCENES[index] }));
+    // 쇼츠(세로)는 후렴1 첫 박(마디 25)에서 시작해 8마디 뒤 같은 자리로 되돌아간다 — 「SANTA」 판이 첫 프레임부터 서도록
+    // 14번 컷을 그 마디 첫 박으로 당긴다(본편은 「Santa」를 부르는 순간 0.3초 뒤에 바뀐다)
+    if (portrait()) {
+      const at = Math.min(spans[13].start, barTime(25, offset));
+      spans[12] = { ...spans[12], end: at };
+      spans[13] = { ...spans[13], start: at };
+    }
     beat = beatGrid(BEAT_PERIOD, BEAT_PHASE + offset);
   }
   derive();
@@ -32,6 +39,7 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
   const footageReady = (v: HTMLVideoElement | null): v is HTMLVideoElement => !!v && v.readyState >= 2 && v.videoWidth > 0;
   const region = clip.footage ?? DEFAULT_FOOTAGE;
 
+  let toneNow: Tone | null = null;
   const K: Kit = {
     fonts,
     dateLabel: clip.sungDateLabel,
@@ -43,6 +51,10 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
       return l?.ja[Math.min(i, l.ja.length - 1)]?.t ?? 0;
     },
     lineEnd: (line) => lines[line - 1]?.end ?? 0,
+    koTall: (c, text, tone, alpha = 1) => koTall(c, text, tone, alpha),
+    setTone: (tone) => {
+      toneNow = tone;
+    },
     start: (n) => spans[n - 1]?.start ?? 0,
     footage(c, video, x, y, w, h, zoom = 1) {
       if (!footageReady(video)) {
@@ -118,6 +130,7 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
 
   /** 아래 가운데 자막 — 덩어리가 부르는 대로 하나씩 놓이고, 번역 줄은 작게 */
   function caption(c: CanvasRenderingContext2D, t: number, line: MvLyricLine, tone: Tone) {
+    if (portrait()) return captionTall(c, t, line, tone);
     const T = TONE[tone];
     const out = clamp((line.end + 0.35 - t) / 0.35);
     c.save();
@@ -154,6 +167,108 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
       c.strokeText(line.ko, W / 2, H - 38);
       c.fillText(line.ko, W / 2, H - 38);
     }
+    c.restore();
+  }
+
+  /**
+   * 쇼츠 자막 — 세로 판은 폭이 좁아 영어를 낱말 단위로 두 줄까지 접는다(덩어리가 부르는 대로 하나씩 놓이는 건 같다).
+   * 한국어도 너무 길면 쉼표에서 두 줄로.
+   */
+  function captionTall(c: CanvasRenderingContext2D, t: number, line: MvLyricLine, tone: Tone) {
+    const T = TONE[tone];
+    const P = CAP();
+    const out = clamp((line.end + 0.35 - t) / 0.35);
+    const shown = chunksShown(line, t);
+    const words: { text: string; i: number }[] = [];
+    line.ja.forEach((j, i) => {
+      for (const w of j.text.replace(/　/g, ' ').trim().split(/\s+/)) if (w) words.push({ text: w, i });
+    });
+    c.save();
+    c.lineJoin = 'round';
+    c.textBaseline = 'alphabetic';
+    let size = 40;
+    let rows: (typeof words)[] = [];
+    for (; size > 26; size -= 2) {
+      setFont(c, size, fonts.cap, 600);
+      const space = c.measureText(' ').width;
+      rows = [[]];
+      let w = 0;
+      for (const word of words) {
+        const ww = c.measureText(word.text).width;
+        const row = rows[rows.length - 1];
+        if (row.length && w + space + ww > P.maxW) {
+          rows.push([word]);
+          w = ww;
+        } else {
+          w += (row.length ? space : 0) + ww;
+          row.push(word);
+        }
+      }
+      if (rows.length <= 2) break;
+    }
+    const space = c.measureText(' ').width;
+    const lh = size * 1.2;
+    rows.forEach((row, r) => {
+      const y0 = P.en - (rows.length - 1 - r) * lh;
+      const rowW = row.reduce((a, w, k) => a + c.measureText(w.text).width + (k ? space : 0), 0);
+      let x = W / 2 - rowW / 2;
+      for (const w of row) {
+        const ww = c.measureText(w.text).width;
+        if (w.i < shown) {
+          const k = clamp((t - line.ja[w.i].t) / 0.14);
+          c.globalAlpha = out * k;
+          const y = y0 + (1 - k) * 7;
+          c.lineWidth = 8;
+          c.strokeStyle = T.halo;
+          c.strokeText(w.text, x, y);
+          c.fillStyle = T.text;
+          c.fillText(w.text, x, y);
+        }
+        x += ww + space;
+      }
+    });
+    if (line.ko) koTall(c, line.ko, tone, out * clamp((t - line.t) * 5));
+    c.restore();
+  }
+
+  /** 쇼츠 한국어 줄 — 판 폭을 넘으면 쉼표 뒤에서 두 줄로 */
+  function koTall(c: CanvasRenderingContext2D, text: string, tone: Tone, alpha: number) {
+    const T = TONE[tone];
+    const P = CAP();
+    c.save();
+    c.globalAlpha = alpha;
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.lineJoin = 'round';
+    setFont(c, 24, fonts.ko, 700);
+    let parts = [text];
+    if (c.measureText(text).width > P.maxW + 40) {
+      const cut = text.indexOf(', ');
+      parts = cut > 0 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
+    }
+    parts.forEach((s, i) => {
+      const y = P.ko + i * 32;
+      c.lineWidth = 7;
+      c.strokeStyle = T.halo;
+      c.fillStyle = T.text;
+      c.strokeText(s, W / 2, y);
+      c.fillText(s, W / 2, y);
+    });
+    c.restore();
+  }
+
+  /** 쇼츠 위쪽 제목(고정) — 쇼츠 위 버튼 줄 아래, 장면 바탕색에 맞춘 글자 */
+  function shortsTitle(c: CanvasRenderingContext2D, tone: Tone) {
+    const T = TONE[tone];
+    c.save();
+    printText(c, 'Santa Tell Me', W / 2, 166, fonts.display, 54, T.text, T.halo, 0.04);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = T.text;
+    c.globalAlpha = 0.85;
+    setFont(c, 15, fonts.cap, 600);
+    (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '3px';
+    c.fillText('ARIANA GRANDE  ·  AYA UKE LIVE COVER', W / 2, 214);
     c.restore();
   }
 
@@ -196,6 +311,12 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
       drawThumb(main, fonts, portrait);
     },
     render(main, frame) {
+      // 캔버스가 세로면 쇼츠 판(720×1280)으로
+      const tall = main.canvas.height > main.canvas.width;
+      if (tall !== portrait()) {
+        setFrame(tall);
+        derive();
+      }
       const s = main.canvas.width / W;
       const reset = (c: CanvasRenderingContext2D) => {
         c.setTransform(s, 0, 0, s, 0, 0);
@@ -217,6 +338,7 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
       const t = frame.t;
       const video = footageReady(frame.footage) ? frame.footage : null;
       const span = sceneAt(t);
+      toneNow = null;
       main.save();
       main.beginPath();
       main.rect(0, 0, W, H);
@@ -230,9 +352,10 @@ export function createSantaRenderer(clip: MvClipContext, fonts: Fonts): MvRender
         const cut = line ? spans.find((x) => x.start > line.t && x.start - line.t <= BAR / 8) : undefined;
         if (line && !(cut && t < cut.start)) {
           const capSpan = cut && t >= cut.start ? sceneAt(Math.max(t, cut.start)) : span;
-          if (capSpan.def.caption !== false) caption(main, t, line, capSpan.def.tone);
+          if (capSpan.def.caption !== false) caption(main, t, line, capSpan === span && toneNow ? toneNow : capSpan.def.tone);
         }
       }
+      if (portrait()) shortsTitle(main, toneNow ?? span.def.tone);
       // 끝 — 마지막 1초 검정으로
       const fade = clamp((t - (DURATION - 1)) / 1);
       if (fade > 0) {

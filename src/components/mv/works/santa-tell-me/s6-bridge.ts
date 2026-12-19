@@ -5,7 +5,7 @@ import { TAU, clamp, hash, lerp } from '../../engine';
 import { mixHex } from '../../paint';
 import { P, type Pose, drawAya, mixPose, washPal } from './aya';
 import { drawCord, drawWire, heartPts, line, morph, resample, through } from './cord';
-import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeInOut, paper, span01, zoomAt } from './kit';
+import { COL, type Ctx, H, type Kit, type Pt, type SceneFn, W, easeIn, easeInOut, paper, portrait, span01, zoomAt } from './kit';
 import { glow } from './props';
 
 const BG = '#131828';
@@ -268,7 +268,13 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
 
   // ── 29 반주 정지 — 검정에 크림 선 하나가 떨리다 하트로 감긴다 ──────────────
   const N = 160;
-  const HEART = resample(line(heartPts(640, 330, 250, 220)), N);
+  // 드롭(30)의 하트 창과 같은 자리·크기 — 쇼츠(세로)는 판 가운데 아래쪽에 조금 크게
+  const heartIn = new Map<boolean, Pt[]>();
+  const heart = () => {
+    const tall = portrait();
+    if (!heartIn.has(tall)) heartIn.set(tall, resample(line(tall ? heartPts(W / 2, 500, 285, 220) : heartPts(640, 330, 250, 220)), N));
+    return heartIn.get(tall)!;
+  };
   const s29: SceneFn = (c, f) => {
     const t = f.t;
     c.fillStyle = COL.black;
@@ -281,10 +287,10 @@ export function scenesBridge(K: Kit): Record<string, SceneFn> {
       const u = i / (N - 1);
       const x = lerp(-30, W + 30, u);
       const env = 0.6 + 0.4 * Math.sin(t * 2.3);
-      const y = 360 + (3.5 * Math.sin(u * 52 + t * 31) + 2 * Math.sin(u * 17 - t * 19)) * env * Math.sin(Math.PI * u);
+      const y = (portrait() ? 520 : 360) + (3.5 * Math.sin(u * 52 + t * 31) + 2 * Math.sin(u * 17 - t * 19)) * env * Math.sin(Math.PI * u);
       flat.push([x, y]);
     }
-    const L = line(morph(flat, HEART, curl));
+    const L = line(morph(flat, heart(), curl));
     if (curl <= 0) drawWire(c, L, COL.cream, 2.4);
     else drawCord(c, L, { color: COL.cream, shade: '#a99f8e', shine: '#ffffff', width: 2.4 + 1.4 * curl, radius: 8 * curl, pitch: 11, tilt: 0.45, spin: -t });
   };
