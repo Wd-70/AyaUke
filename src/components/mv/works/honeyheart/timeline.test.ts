@@ -18,7 +18,7 @@ describe('HoneyHeart♡ 편집용 콘티', () => {
     expect(work.fonts).toContainEqual(expect.objectContaining({ text: 'AyaUke MV' }));
   });
 
-  it('3월 기준 범위만 열고 운영에서는 숨긴다', () => {
+  it('3월 기준 범위만 열고 운영에서도 공개한다', () => {
     expect(hasMv(clip)).toBe(true);
     expect(hasMv({ ...clip, startTime: 12671 })).toBe(false);
     expect(mvClipSettings(clip).footage).toEqual({ x: 0.35, w: 0.43, faceX: 0.60, faceY: 0.45 });
@@ -28,7 +28,7 @@ describe('HoneyHeart♡ 편집용 콘티', () => {
     });
     vi.stubEnv('NODE_ENV', 'production');
     try {
-      expect(hasMv(clip)).toBe(false);
+      expect(hasMv(clip)).toBe(true);
     } finally {
       vi.unstubAllEnvs();
     }
