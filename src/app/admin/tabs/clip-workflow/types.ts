@@ -1,5 +1,5 @@
 /** clip-workflow 탭의 DTO 타입 (클라이언트·서버 공용, 순수) */
-import type { AiTimingAdjustment } from '@/domains/archive/ai-timing';
+import type { AiRangeReview, AiTimingAdjustment } from '@/domains/archive/ai-timing';
 
 export type Platform = 'chzzk' | 'youtube';
 
@@ -44,6 +44,7 @@ export interface WorkflowItem {
   isExcluded: boolean;
   isTimeVerified: boolean;
   aiTiming?: AiTimingAdjustment;
+  aiRangeReview?: AiRangeReview;
   matchedSongId?: string;
   customDescription?: string;
   commentAuthor: string;

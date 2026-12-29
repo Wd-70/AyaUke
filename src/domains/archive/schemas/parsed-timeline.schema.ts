@@ -1,5 +1,5 @@
 import mongoose, { Schema, Model } from 'mongoose';
-import type { AiTimingAdjustment } from '../ai-timing';
+import type { AiRangeReview, AiTimingAdjustment } from '../ai-timing';
 
 /**
  * 유튜브 댓글에서 파싱된 노래 타임라인 항목.
@@ -39,6 +39,7 @@ export interface IParsedTimeline {
   isTimeVerified: boolean;
   /** AI 조정 이력. 사람의 검증 완료와 별개이며 수동 수정 후에도 보존한다. */
   aiTiming?: AiTimingAdjustment;
+  aiRangeReview?: AiRangeReview;
   verifiedBy?: string;
   verifiedAt?: Date;
   verificationNotes?: string;
@@ -78,6 +79,17 @@ const ParsedTimelineSchema = new Schema<IParsedTimeline>(
     commentId: { type: String, required: true },
     commentPublishedAt: { type: Date },
     isTimeVerified: { type: Boolean, default: false },
+    aiRangeReview: {
+      type: new Schema<AiRangeReview>({
+        videoId: { type: String, required: true },
+        startTime: { type: Number, required: true },
+        endTime: { type: Number, required: true },
+        previousStart: { type: Number, required: true },
+        previousEnd: { type: Number, default: null },
+        reviewedAt: { type: String, required: true },
+      }, { _id: false }),
+      default: undefined,
+    },
     aiTiming: {
       type: new Schema<AiTimingAdjustment>({
         version: { type: Number, enum: [1], required: true },

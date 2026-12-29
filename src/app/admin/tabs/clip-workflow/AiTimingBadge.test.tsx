@@ -17,6 +17,15 @@ const item: WorkflowItem = {
 };
 
 describe('AI timing review badge', () => {
+  it('shows AI review on an unmatched range until edited or human verified', () => {
+    const reviewed = { ...item, matchedSongId: undefined, aiTiming: undefined,
+      aiRangeReview: { videoId: item.videoId, startTime: 100, endTime: 300,
+        previousStart: 101, previousEnd: 310, reviewedAt: '2026-12-29T00:00:00Z' } };
+    expect(renderToStaticMarkup(<AiTimingBadge item={reviewed} />)).toContain('AI 검증');
+    for (const override of [{ videoId: 'other' }, { endTimeSeconds: 301 }, { startTimeSeconds: 99 }, { isTimeVerified: true }]) {
+      expect(renderToStaticMarkup(<AiTimingBadge item={{ ...reviewed, ...override }} />)).toBe('');
+    }
+  });
   it('renders evidence and low-evidence warnings without claiming human verification', () => {
     const html = renderToStaticMarkup(<AiTimingBadge item={item} />);
     expect(html).toContain('AI 판단 · 미검증');

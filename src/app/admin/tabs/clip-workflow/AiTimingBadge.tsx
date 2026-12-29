@@ -1,8 +1,15 @@
 import { aiTimingLabel, aiTimingEvidenceLabel } from '@/domains/archive/ai-timing';
 import type { WorkflowItem } from './types';
 import { fmt } from './itemUtils';
+import { hasCurrentAiReview } from '@/shared/utils/clip-verification';
 
 export default function AiTimingBadge({ item, detail = false }: { item: WorkflowItem; detail?: boolean }) {
+  if (!item.isTimeVerified && hasCurrentAiReview({
+    aiClipReview: item.aiRangeReview, videoId: item.videoId,
+    startTime: item.startTimeSeconds, endTime: item.endTimeSeconds,
+  })) {
+    return <span title="AI로 검증됨" className="inline-block rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-100">AI 검증</span>;
+  }
   const label = aiTimingLabel(item);
   if (!label || !item.aiTiming) return null;
   const ai = item.aiTiming;

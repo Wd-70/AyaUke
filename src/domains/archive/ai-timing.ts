@@ -1,3 +1,13 @@
+/** A listening review of a timeline range, independent of song registration. */
+export interface AiRangeReview {
+  videoId: string;
+  startTime: number;
+  endTime: number;
+  previousStart: number;
+  previousEnd: number | null;
+  reviewedAt: string;
+}
+
 /** AI time adjustments are provenance, never human verification. */
 export interface AiTimingAdjustment {
   version: 1;
