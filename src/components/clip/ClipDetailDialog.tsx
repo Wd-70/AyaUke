@@ -1,5 +1,6 @@
 'use client';
 
+import ClipVerificationBadge from './ClipVerificationBadge';
 import { ClipSourceDetails } from './ClipSourceDetails';
 import { clipNoteOf } from '@/shared/utils/clip-source.mjs';
 
@@ -14,7 +15,6 @@ import {
   CalendarDaysIcon,
   UserIcon,
   PlayIcon,
-  CheckBadgeIcon,
   ArrowTopRightOnSquareIcon,
   ArrowsPointingOutIcon,
   PencilSquareIcon,
@@ -205,11 +205,7 @@ function DialogBody({ clip, onClose, instant }: { clip: ClipDialogTarget; onClos
               >
                 {isChzzk ? '치지직' : '유튜브'}
               </span>
-              {clip.isVerified && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-500">
-                  <CheckBadgeIcon className="h-4 w-4" /> 검증됨
-                </span>
-              )}
+              <ClipVerificationBadge clip={clip} mode="label" />
               {clip.sungDateLabel && (
                 <span className="inline-flex items-center gap-1 text-xs text-light-text/55 dark:text-dark-text/55">
                   <CalendarDaysIcon className="h-4 w-4" /> {clip.sungDateLabel}

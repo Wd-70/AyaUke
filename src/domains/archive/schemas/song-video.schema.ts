@@ -25,6 +25,10 @@ export interface ISongVideo extends Document {
   endTime?: number; // 종료 시간 (초) - 노래 끝나는 부분
   addedBy: mongoose.Types.ObjectId; // 추가한 사용자의 MongoDB ObjectId (User._id 참조)
   addedByName: string; // 추가한 사용자의 이름
+  aiClipReview?: {
+    videoId: string; startTime: number; endTime: number; reviewedAt: Date;
+    previousStart: number; previousEnd: number;
+  };
   isVerified: boolean; // 관리자가 검증한 영상인지
   sourceVersion: number;
   rangeVersion: number;
@@ -137,6 +141,13 @@ const SongVideoSchema: Schema = new Schema({
     type: String,
     required: true,
     trim: true,
+  },
+  aiClipReview: {
+    type: new Schema({
+      videoId: String, startTime: Number, endTime: Number, reviewedAt: Date,
+      previousStart: Number, previousEnd: Number,
+    }, { _id: false }),
+    default: undefined,
   },
   isVerified: {
     type: Boolean,

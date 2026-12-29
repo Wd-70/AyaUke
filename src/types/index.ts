@@ -126,6 +126,7 @@ export interface SongVideo {
   endTime?: number; // 종료 시간 (초) - 노래 끝나는 부분
   addedBy: string; // 추가한 사용자의 채널 ID
   addedByName: string; // 추가한 사용자의 이름
+  isAiVerified?: boolean;
   isVerified: boolean; // 관리자가 검증한 영상인지
   verifiedBy?: string; // 검증한 관리자 채널 ID
   verifiedAt?: Date; // 검증 날짜

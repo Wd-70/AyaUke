@@ -1,3 +1,4 @@
+import { hasCurrentAiReview } from '@/shared/utils/clip-verification';
 import SongVideo from './schemas/song-video.schema';
 import { Types } from 'mongoose';
 import SongDetail from '@/domains/catalog/song.schema';
@@ -53,6 +54,7 @@ export interface PublicClipDTO {
   uploaderName: string;
   thumbnailUrl: string | null;
   isVerified: boolean;
+  isAiVerified?: boolean;
   available: boolean;
   likeCount: number;
   playCount: number;
@@ -71,11 +73,12 @@ export interface PublicClipSummary {
   sungDateLabel: string | null;
   thumbnailUrl: string | null;
   isVerified: boolean;
+  isAiVerified?: boolean;
   likeCount: number;
   playCount: number;
 }
 
-const SUMMARY_FIELDS = 'shareId songId title artist titleAlias artistAlias platform sungDate thumbnailUrl isVerified likeCount playCount';
+const SUMMARY_FIELDS = 'shareId songId title artist titleAlias artistAlias platform sungDate thumbnailUrl isVerified videoId startTime endTime aiClipReview likeCount playCount';
 
 /** 표시용 날짜 라벨 (KST YYYY.MM.DD) */
 function toDateLabel(d: Date | string | undefined): string | null {
@@ -106,6 +109,7 @@ function toClipSummary(c: Record<string, unknown>): PublicClipSummary {
     sungDateLabel: toDateLabel(sungDate),
     thumbnailUrl: (c.thumbnailUrl as string) || null,
     isVerified: !!c.isVerified,
+    isAiVerified: hasCurrentAiReview(c),
     likeCount: (c.likeCount as number) || 0,
     playCount: (c.playCount as number) || 0,
   };
@@ -294,6 +298,7 @@ export async function getPublicClip(idOrShareId: string): Promise<PublicClipDTO 
     uploaderName: (resolved.addedByName as string) || '익명',
     thumbnailUrl: (clip.thumbnailUrl as string) || null,
     isVerified: !!clip.isVerified,
+    isAiVerified: hasCurrentAiReview(clip),
     available: !clip.sourceUnavailable,
     likeCount: (clip.likeCount as number) || 0,
     playCount: (clip.playCount as number) || 0,

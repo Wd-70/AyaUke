@@ -1,4 +1,5 @@
 "use client";
+import AiClipBadge from "../live-clips/AiClipBadge";
 import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
 
 /**
@@ -254,6 +255,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   <div className="flex items-center gap-2 text-[10px] text-light-text/50 dark:text-dark-text/50 mt-0.5">
                     <span className="truncate">{c.songDetail?.artistAlias || c.artist}</span>
                     <span className="shrink-0 font-mono">{formatTime(c.startTime ?? 0)}~{formatTime(c.endTime ?? null)}</span>
+                    <AiClipBadge clip={c} />
                     {c.isVerified && <span className="text-blue-500 shrink-0">검증</span>}
                   </div>
                 </button>
@@ -273,6 +275,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
               <div className="space-y-3">
                 <div className="text-sm text-light-text dark:text-dark-text">
                   <span className="font-medium">{selected.songDetail?.titleAlias || selected.title}</span> · {selected.songDetail?.artistAlias || selected.artist}
+                  <AiClipBadge clip={selected} />
                   {selected.isVerified && <span className="ml-2 text-xs text-blue-500">검증됨</span>}
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">

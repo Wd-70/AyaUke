@@ -1,3 +1,4 @@
+import { hasCurrentAiReview } from '@/shared/utils/clip-verification';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB as connectToDatabase } from '@/shared/db/mongodb';
 import SongVideo from '@/domains/archive/schemas/song-video.schema';
@@ -33,13 +34,14 @@ export async function GET(
       .lean();
 
     // 업로더 닉네임은 저장된 복사본(stale) 대신 User에서 최신값으로 채운다 (배치 조인 1회)
-    const resolved = await resolveUploaderNames(videos as { addedBy?: unknown; addedByName?: string }[]);
+    const resolved = await resolveUploaderNames(videos);
 
     return NextResponse.json({
       success: true,
-      videos: resolved.map(video => ({
+      videos: resolved.map(({ aiClipReview, ...video }) => ({
         ...video,
-        _id: String((video as { _id: unknown })._id),
+        _id: String(video._id),
+        isAiVerified: hasCurrentAiReview({ ...video, aiClipReview }),
       })),
     });
   } catch (error) {

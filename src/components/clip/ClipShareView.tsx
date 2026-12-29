@@ -1,5 +1,6 @@
 'use client';
 
+import ClipVerificationBadge from './ClipVerificationBadge';
 import Link from 'next/link';
 import { useId } from 'react';
 import { motion } from 'framer-motion';
@@ -7,7 +8,6 @@ import {
   CalendarDaysIcon,
   UserIcon,
   PlayIcon,
-  CheckBadgeIcon,
   ArrowRightIcon,
   ArrowTopRightOnSquareIcon,
   MusicalNoteIcon,
@@ -112,9 +112,7 @@ export default function ClipShareView({
               {isChzzk ? '치지직 다시보기' : 'YouTube'}
               <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5 opacity-70 transition-opacity group-hover/src:opacity-100" />
             </a>
-            {clip.isVerified && (
-              <Chip icon={CheckBadgeIcon}>검증된 클립</Chip>
-            )}
+            <ClipVerificationBadge clip={clip} mode="chip" />
             {clip.sungDateLabel && <Chip icon={CalendarDaysIcon}>{clip.sungDateLabel}</Chip>}
             <Chip icon={UserIcon}>{clip.uploaderName}</Chip>
             {clip.playCount > 0 && <Chip icon={PlayIcon}>{clip.playCount.toLocaleString()}회</Chip>}

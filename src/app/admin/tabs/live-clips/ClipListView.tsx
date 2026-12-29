@@ -1,4 +1,5 @@
 "use client";
+import AiClipBadge from "./AiClipBadge";
 import { kstDay } from "./clip-types";
 
 /**
@@ -192,6 +193,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                     <span className={`px-1.5 py-0.5 rounded text-[11px] ${platformBadgeClass(clip.platform)}`}>
                       {platformLabel(clip.platform)}
                     </span>
+                    <AiClipBadge clip={clip} />
                     {clip.isVerified && <CheckCircleSolid className="w-4 h-4 text-blue-500" />}
                   </div>
                 </button>

@@ -1,7 +1,8 @@
 
 'use client';
 
-import { CheckBadgeIcon, ExclamationTriangleIcon, MusicalNoteIcon } from '@heroicons/react/24/outline';
+import ClipVerificationBadge from './ClipVerificationBadge';
+import { ExclamationTriangleIcon, MusicalNoteIcon } from '@heroicons/react/24/outline';
 import type { SongVideo } from '@/types';
 import { formatPreciseTime } from '@/shared/utils/clip-time';
 import type { OverlapInfo } from '@/shared/utils/clip-overlap';
@@ -51,7 +52,7 @@ export default function ClipRow({ video, isSelected, isPlaying, overlapInfo, ove
           <span className="min-w-0">
             <span className="flex items-center gap-1.5 text-sm font-medium text-light-text dark:text-dark-text">
               <span className="truncate">{date}</span>
-              {video.isVerified && <CheckBadgeIcon className="size-4 shrink-0 text-emerald-500" title="검증됨" />}
+              <ClipVerificationBadge clip={video} mode="row" />
             </span>
             {length && <span className="block text-xs tabular-nums text-light-text/60 dark:text-dark-text/60">{length}</span>}
           </span>

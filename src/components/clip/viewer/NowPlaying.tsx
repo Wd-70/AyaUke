@@ -1,5 +1,6 @@
 
-import { ArrowTopRightOnSquareIcon, CheckBadgeIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
+import ClipVerificationBadge from '../ClipVerificationBadge';
+import { ArrowTopRightOnSquareIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import type { SongVideo } from '@/types';
 import AddClipToPlaylistButton from '../AddClipToPlaylistButton';
 import ClipLikeButton from '../ClipLikeButton';
@@ -31,11 +32,7 @@ export default function NowPlaying({ video, streamTitle, rangeSessionId, onEdit,
           <span className="font-semibold">지금 재생</span>
           <span>{clipDate(video)}</span>
           {length && <span className="tabular-nums">{length}</span>}
-          {video.isVerified && (
-            <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
-              <CheckBadgeIcon className="size-4" aria-hidden="true" /> 검증됨
-            </span>
-          )}
+          <ClipVerificationBadge clip={video} mode="label" />
           {video.addedByName && <span className="break-all text-light-text/60 dark:text-dark-text/60">등록 {video.addedByName}</span>}
         </div>
         {streamTitle && <p className="mt-1 break-words text-sm font-medium">{streamTitle}</p>}

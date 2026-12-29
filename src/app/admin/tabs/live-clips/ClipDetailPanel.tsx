@@ -1,4 +1,5 @@
 "use client";
+import AiClipBadge from "./AiClipBadge";
 import { kstDay } from "./clip-types";
 
 /**
@@ -204,6 +205,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
           <span className={`px-2 py-0.5 rounded text-xs flex-shrink-0 ${platformBadgeClass(clip.platform)}`}>
             {platformLabel(clip.platform)}
           </span>
+          <AiClipBadge clip={displayClip} verified={verify.verified} />
           {verify.verified && (
             <span className="px-2 py-0.5 rounded text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center gap-1 flex-shrink-0">
               <CheckCircleSolid className="w-3 h-3" />

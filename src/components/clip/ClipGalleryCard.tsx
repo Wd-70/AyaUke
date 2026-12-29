@@ -1,9 +1,9 @@
 'use client';
 
+import ClipVerificationBadge from './ClipVerificationBadge';
 import Link from 'next/link';
 import {
   PlayIcon,
-  CheckBadgeIcon,
   MusicalNoteIcon,
 } from '@heroicons/react/24/solid';
 import { PlayCircleIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
@@ -80,9 +80,7 @@ export default function ClipGalleryCard({
         >
           {isChzzk ? '치지직' : 'YouTube'}
         </span>
-        {clip.isVerified && (
-          <CheckBadgeIcon className="absolute right-2 top-2 z-20 h-5 w-5 text-emerald-400 drop-shadow" />
-        )}
+        <ClipVerificationBadge clip={clip} mode="card" />
         {hasMemo && (
           <span
             title="내 메모 있음"
