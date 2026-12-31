@@ -38,7 +38,9 @@ export const GET = withApi({ auth: "user", schema }, async ({ session, input }) 
             : { rows: 1, importedAt: 1 },
     },
   );
-  if (input.view === "overview") return send(reviewOverview(snapshot?.rows ?? []));
+  if (input.view === "overview") {
+    return send({ ...reviewOverview(snapshot?.rows ?? []), importedAt: snapshot?.importedAt ?? null });
+  }
   if (input.view === "detail") {
     const row = snapshot?.rows?.[0];
     const timeline = row?.timelineId
@@ -147,7 +149,7 @@ export const GET = withApi({ auth: "user", schema }, async ({ session, input }) 
   return send(
     rows.map((row) => {
       const v = lookup.get(row.shareId),
-        [s, e] = row.saved ?? row.original;
+        [s, e] = row.saved ?? row.humanRange ?? row.original;
       return {
         ...row,
         clipId: v ? String(v._id) : undefined,
@@ -161,7 +163,12 @@ export const GET = withApi({ auth: "user", schema }, async ({ session, input }) 
             endTime: v.endTime,
             aiClipReview: v.aiClipReview,
           }),
-        stale: !v || v.videoId !== row.videoId || v.startTime !== s || (v.endTime ?? null) !== e,
+        stale:
+          !v ||
+          (Boolean(row.humanRange) && !v.isVerified) ||
+          v.videoId !== row.videoId ||
+          v.startTime !== s ||
+          (v.endTime ?? null) !== e,
         unavailable: !v || !!v.sourceUnavailable,
       };
     }),

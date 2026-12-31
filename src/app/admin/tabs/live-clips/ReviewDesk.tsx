@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminControl, adminMuted, adminPanel } from "@/components/admin/AdminPrimitives";
 import {
+  isHeldReview,
   reviewReason,
   reviewStatus,
   type ReviewItem,
@@ -28,7 +29,7 @@ const initial = {
 };
 
 function Overview() {
-  const { data, isError } = useQuery<ReturnType<typeof reviewOverview>>({
+  const { data, isError } = useQuery<ReturnType<typeof reviewOverview> & { importedAt: string | null }>({
     queryKey: ["admin-clips", "review-overview"],
     queryFn: async () => {
       const res = await fetch("/api/admin/clip-reviews?view=overview", { cache: "no-store" });
@@ -38,21 +39,28 @@ function Overview() {
   });
   if (isError) return <p role="alert">검수 요약을 불러오지 못했습니다.</p>;
   if (!data) return <p role="status">검수 현황을 불러오는 중…</p>;
-  const { focus, total, done, ai, videos } = data;
+  const { focus, total, done, ai, held, human, importedAt, videos } = data;
   if (!total) return <p>가져온 검수 기록이 없습니다.</p>;
   const tiles: [string, number, string][] = [
     ["검토한 클립", done, "전체 " + total.toLocaleString() + "건"],
-    ["AI 검증", ai, "저장 당시 기준"],
-    ["보류", done - ai, "원본 유지"],
-    ["대기", total - done, "결과 미확정"],
+    ["AI 저장 기록", ai, "이 목록에서 AI 검증을 저장한 건"],
+    ["보류 기록", held, "판단을 보류한 건"],
+    ["대기", total - done, "검토 결과 미기록"],
   ];
   return (
     <section className={adminPanel + " p-4 sm:p-5"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold">클립 검수 현황</h3>
+          <h3 className="text-lg font-semibold">인계 목록 검수 진행</h3>
           <p className={adminMuted + " text-xs"}>
-            기존 클립 · 2026. 12. 31. 인계 목록 · 보류 포함 {((done / total) * 100).toFixed(1)}% 검토
+            2026. 12. 31. 인계 · {total.toLocaleString()}건 중 {((done / total) * 100).toFixed(1)}% 검토
+            {human > 0 && <> · 사람 검증 유지 {human}건</>}
+            {importedAt && (
+              <>
+                <br />
+                이력 반영 {new Date(importedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+              </>
+            )}
           </p>
         </div>
         <a className={adminControl + " inline-flex items-center"} href={base + "resume"}>
@@ -113,11 +121,15 @@ function Overview() {
               <div className="flex flex-wrap justify-between gap-1 text-xs tabular-nums">
                 <b>{v.day}</b>
                 <span>
-                  AI {v.done - v.held} · 보류 {v.held}　{v.done} / {v.total}
+                  AI {v.ai}
+                  {v.human ? " · 사람 유지 " + v.human : ""} · 보류 {v.held}　{v.done} / {v.total}
                 </span>
               </div>
               <div className="mt-1 flex h-1.5 overflow-hidden rounded bg-gray-400/20">
-                <div className="bg-blue-500" style={{ width: ((v.done - v.held) / v.total) * 100 + "%" }} />
+                <div className="bg-blue-500" style={{ width: (v.ai / v.total) * 100 + "%" }} />
+                {v.human > 0 && (
+                  <div className="bg-emerald-500" style={{ width: (v.human / v.total) * 100 + "%" }} />
+                )}
                 <div className="bg-amber-500" style={{ width: (v.held / v.total) * 100 + "%" }} />
               </div>
             </a>
@@ -144,7 +156,14 @@ function ReviewHistory() {
   if (isError) return <p role="alert">검수 이력을 불러오지 못했습니다.</p>;
   if (!data) return <p role="status">검수 기록을 불러오는 중…</p>;
   if (!data.length) return <p>가져온 검수 기록이 없습니다.</p>;
-  return <History rows={data} />;
+  return (
+    <>
+      <p className={adminMuted}>
+        2026. 12. 31. 인계 목록 {data.length.toLocaleString()}건 · 현재 검증 상태와 당시 작업 기록
+      </p>
+      <History rows={data} />
+    </>
+  );
 }
 
 function History({ rows }: { rows: ReviewItem[] }) {
@@ -196,7 +215,7 @@ function History({ rows }: { rows: ReviewItem[] }) {
       case "AI 저장 기록":
         return !!r.saved;
       case "보류 기록":
-        return !!r.note && !r.saved;
+        return isHeldReview(r);
       case "미확정 기록":
         return !r.note;
       default:

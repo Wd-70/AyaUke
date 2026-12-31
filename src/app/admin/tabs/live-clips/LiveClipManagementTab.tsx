@@ -31,12 +31,11 @@ export default function LiveClipManagementTab() {
   const { data: stats } = useQuery({
     queryKey: ["admin-clips", "stats"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/clips?view=stats");
+      const res = await fetch("/api/admin/clips?view=stats", { cache: "no-store" });
       const result = await res.json();
       if (!result.success) throw new Error("통계 로드 실패");
       return result.data as ClipStats;
     },
-    staleTime: 60_000,
   });
 
   const openList = (filter: ClipListFilter) => {
@@ -72,9 +71,9 @@ export default function LiveClipManagementTab() {
     <div className="space-y-6 text-light-text dark:text-dark-text">
       <AdminPageHeader
         eyebrow="WORKSPACE / LIVE CLIPS"
-        title="라이브 클립"
+        title="라이브 클립 전체"
         count={stats?.total}
-        description="클립 시간을 검증·편집하고, 곡별 기본 클립 길이를 관리합니다."
+        description="사이트 전체 클립의 현재 상태입니다. 인계 작업 결과는 검수 내역에서 확인할 수 있습니다."
         actions={
           <>
             <button

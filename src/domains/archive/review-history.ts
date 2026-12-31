@@ -9,6 +9,7 @@ export type ReviewRow = {
   batch: string;
   original: Bounds;
   saved: Bounds | null;
+  humanRange?: Bounds;
   marker: number | null;
   timelineId?: string;
   note: string | null;
@@ -56,7 +57,7 @@ export function reviewStatus(row: ReviewItem) {
   if (row.unavailable) return "재생 불가";
   if (row.human) return "사람 검증";
   if (row.ai) return "AI 검증";
-  if (row.stale || row.saved) return "재검수 필요";
+  if (row.stale || row.saved || row.humanRange) return "재검수 필요";
   return row.note ? "보류" : "대기";
 }
 
@@ -69,16 +70,35 @@ export function previewRanges([start, end]: Bounds, edge: "start" | "end" | "bot
   return last.from <= first.to ? [{ from: first.from, to: last.to }] : [first, last];
 }
 
+export function isHeldReview(row: ReviewRow) {
+  return Boolean(row.note && !row.saved && !row.humanRange);
+}
+
 export function reviewOverview(rows: ReviewRow[]) {
   const done = rows.filter((r) => r.note);
   const ai = done.filter((r) => r.saved).length;
-  const videos = new Map<string, { day: string; title: string; total: number; done: number; held: number }>();
+  const human = done.filter((r) => r.humanRange).length;
+  const held = done.filter(isHeldReview).length;
+  const videos = new Map<
+    string,
+    { day: string; title: string; total: number; done: number; held: number; ai: number; human: number }
+  >();
   for (const r of rows) {
-    const v = videos.get(r.videoId) ?? { day: r.date, title: r.title, total: 0, done: 0, held: 0 };
+    const v = videos.get(r.videoId) ?? {
+      day: r.date,
+      title: r.title,
+      total: 0,
+      done: 0,
+      held: 0,
+      ai: 0,
+      human: 0,
+    };
     v.total++;
     if (r.note) {
       v.done++;
-      if (!r.saved) v.held++;
+      if (r.saved) v.ai++;
+      if (r.humanRange) v.human++;
+      if (isHeldReview(r)) v.held++;
     }
     videos.set(r.videoId, v);
   }
@@ -93,6 +113,8 @@ export function reviewOverview(rows: ReviewRow[]) {
     total: rows.length,
     done: done.length,
     ai,
+    human,
+    held,
     videos: [...videos]
       .filter(([, v]) => v.done)
       .reverse()

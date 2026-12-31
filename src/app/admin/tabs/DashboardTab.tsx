@@ -86,9 +86,14 @@ export default function DashboardTab({
           icon: MusicalNoteIcon,
         },
         {
-          label: "라이브 클립",
+          label: "라이브 클립 전체",
           value: t.clips,
-          detail: `재생 가능 ${t.playable.toLocaleString()} · 사람 ${t.verified.toLocaleString()} · AI ${(t.aiVerified??0).toLocaleString()}`,
+          detail: [
+            "사람 검증 " + t.verified.toLocaleString(),
+            "AI 검증 " + (t.aiVerified ?? 0).toLocaleString(),
+            "미검증 " + (t.playable - t.verified - (t.aiVerified ?? 0)).toLocaleString(),
+            "재생 불가 " + (t.clips - t.playable).toLocaleString(),
+          ].join(" · "),
           icon: PlayIcon,
         },
         {

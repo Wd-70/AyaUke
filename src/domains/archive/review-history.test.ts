@@ -31,10 +31,11 @@ it("keeps a broadcast together across batches and counts held clips once", () =>
   const data = reviewOverview([
     { ...item, note: "게스트가 혼자 노래", saved: null },
     { ...item, note: "단독 가창으로 재시작", saved: [12, 28] },
+    { ...item, note: "사람 검증 유지", humanRange: [12, 28], saved: null },
     { ...item, batch: "011", note: null, saved: null },
   ]);
-  expect(data).toMatchObject({ total: 3, done: 2, ai: 1 });
+  expect(data).toMatchObject({ total: 4, done: 3, ai: 1, human: 1, held: 1 });
   expect(data.videos).toHaveLength(1);
-  expect(data.videos[0][1]).toMatchObject({ total: 3, held: 1, done: 2 });
+  expect(data.videos[0][1]).toMatchObject({ total: 4, held: 1, done: 3, ai: 1, human: 1 });
   expect(data.focus[0].note).toBe("게스트가 혼자 노래");
 });

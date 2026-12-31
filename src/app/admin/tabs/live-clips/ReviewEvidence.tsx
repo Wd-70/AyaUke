@@ -115,7 +115,7 @@ export function ReviewEvidence({
 }) {
   const ai = clip.aiClipReview;
   const current: Bounds = [clip.startTime ?? 0, clip.endTime ?? null];
-  const recorded = row?.saved ?? row?.original;
+  const recorded = row?.saved ?? row?.humanRange ?? row?.original;
   const sameVideo = clip.videoId === (row?.videoId ?? ai?.videoId);
   const same = sameVideo && recorded?.[0] === current[0] && recorded?.[1] === current[1];
   const original: Bounds | undefined =
@@ -128,7 +128,15 @@ export function ReviewEvidence({
   return (
     <section className="space-y-2 rounded-xl bg-purple-500/5 p-3 text-sm">
       <div className="flex flex-wrap justify-between gap-2">
-        <b>{row?.note && !row.saved ? "보류 기록" : row?.saved || ai ? "검수 기록" : "클립 구간"}</b>
+        <b>
+          {row?.humanRange
+            ? "사람 검증 유지 기록"
+            : row?.note && !row.saved
+              ? "보류 기록"
+              : row?.saved || ai
+                ? "검수 기록"
+                : "클립 구간"}
+        </b>
         <div className="flex flex-wrap gap-3 text-xs underline">
           {clip.shareId && (
             <a href={"/clip/" + encodeURIComponent(clip.shareId)} target="_blank" rel="noreferrer">
@@ -148,7 +156,7 @@ export function ReviewEvidence({
         </div>
       </div>
       {original && range("변경 전", original)}
-      {row?.saved && !same && range("이전 검수", row.saved)}
+      {(row?.saved || row?.humanRange) && !same && recorded && range("이전 검수", recorded)}
       {range("현재 저장", current)}
       {draft && range("편집 중", draft)}
       {row && !same && (
