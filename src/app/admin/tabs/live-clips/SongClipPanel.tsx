@@ -1,4 +1,5 @@
 "use client";
+import { hasCurrentAiReview } from "@/shared/utils/clip-verification";
 import AiClipBadge from "./AiClipBadge";
 import { kstDay } from "./clip-types";
 
@@ -236,7 +237,7 @@ export default function SongClipPanel({ songId, onClose }: SongClipPanelProps) {
               </span>
             </h3>
             <p className="text-xs text-light-text/50 dark:text-dark-text/50 mt-0.5">
-              클립 {clips.length}개 · 검증 {clips.filter((c) => c.isVerified).length}개
+              클립 {clips.length}개 · 사람 {clips.filter((c) => c.isVerified).length} · AI {clips.filter(c => !c.isVerified && hasCurrentAiReview(c)).length}
               {overlappingIds.size > 0 && (
                 <span className="ml-2 text-amber-600 dark:text-amber-400">⚠ 시간 겹침 {overlappingIds.size}개</span>
               )}
@@ -409,7 +410,7 @@ export default function SongClipPanel({ songId, onClose }: SongClipPanelProps) {
                         {platformLabel(clip.platform)}
                       </span>
                       <AiClipBadge clip={clip} />
-                      {clip.isVerified && <CheckCircleSolid className="w-4 h-4 text-blue-500" />}
+                      {clip.isVerified && <CheckCircleSolid className="w-4 h-4 text-emerald-500" />}
                     </div>
                   </button>
                 </li>

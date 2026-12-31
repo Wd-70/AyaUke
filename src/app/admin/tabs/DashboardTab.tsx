@@ -1,4 +1,5 @@
 "use client";
+import ReviewDesk from "./live-clips/ReviewDesk";
 import { useEffect, useState } from "react";
 import {
   ArrowPathIcon,
@@ -87,7 +88,7 @@ export default function DashboardTab({
         {
           label: "라이브 클립",
           value: t.clips,
-          detail: `재생 가능 ${t.playable.toLocaleString()} · 검증 완료 ${t.verified.toLocaleString()}`,
+          detail: `재생 가능 ${t.playable.toLocaleString()} · 사람 ${t.verified.toLocaleString()} · AI ${(t.aiVerified??0).toLocaleString()}`,
           icon: PlayIcon,
         },
         {
@@ -157,6 +158,7 @@ export default function DashboardTab({
       ) : (
         data && (
           <>
+            {allowedTabs?.includes("clips") && <ReviewDesk overview key={refresh} />}
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
               {cards.map(({ label, value, detail, icon: Icon }) => (
                 <section
@@ -274,7 +276,7 @@ export default function DashboardTab({
                     description="최근 수정된 영상 중 시간 검증이 남은 항목입니다."
                     action={go("clip-workflow", "클립 만들기")}
                   >
-                    <div className="mb-5 grid grid-cols-3 gap-2">
+                    <div className="mb-5 grid grid-cols-2 gap-2">
                       {[
                         ["미매칭", data.work.timelines.unmatched],
                         [
@@ -282,6 +284,7 @@ export default function DashboardTab({
                           data.work.timelines.matchedUnverified,
                         ],
                         ["AI 조정 · 미검증", data.work.timelines.aiUnverified],
+                        ["AI 구간 검증",data.work.timelines.aiReviewed??0],
                       ].map(([label, value]) => (
                         <div
                           key={label}

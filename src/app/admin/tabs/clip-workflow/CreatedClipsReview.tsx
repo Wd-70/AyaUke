@@ -1,4 +1,5 @@
 "use client";
+import {ReviewEvidence,useEvidence} from "../live-clips/ReviewEvidence";
 import AiClipBadge from "../live-clips/AiClipBadge";
 import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
 
@@ -101,6 +102,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
   }, [adapter, isPlaying]);
 
   const selected = clips.find((c) => c._id === selectedId) || null;
+  const evidence=useEvidence(selected?.shareId);
   const attribution = selected && clipSourceDescription(clipSourceOf(selected));
   const busy = saving || savingDefault || verifying || deleting || publishing;
   const dirty = !!selected && (editData.startTime !== (selected.startTime ?? 0) || editData.endTime !== (selected.endTime ?? null) || editData.description !== (clipNoteOf(selected) ?? ''));
@@ -144,7 +146,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
     try {
       const result = await workflowRequest<{ clip: ClipData }>("/api/admin/clips", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clipId: selected._id, action: "updateClip", data: { startTime: editData.startTime, endTime: editData.endTime, description: editData.description } }),
+        body: JSON.stringify({ clipId: selected._id, action: "updateClip", data: { expectedUpdatedAt:selected.updatedAt, startTime: editData.startTime, endTime: editData.endTime, description: editData.description } }),
       });
       // 로컬 즉시 반영 + 목록 갱신
       setClips((prev) => prev.map((c) => (c._id === selected._id ? { ...c, ...result.clip } : c)));
@@ -164,12 +166,12 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
     if (!selected) return;
     setVerifying(true);
     try {
-      await workflowRequest("/api/admin/clips", {
+      const updated=await workflowRequest<{clip:ClipData}>("/api/admin/clips", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clipId: selected._id, action: v ? "verify" : "unverify" }),
+        body: JSON.stringify({ clipId: selected._id, action: v ? "verify" : "unverify", data:{expectedUpdatedAt:selected.updatedAt} }),
       });
       // 로컬 즉시 반영 (list row · 배지 · 버튼이 공유) → refetch 복제지연에도 안 되돌아감
-      setClips((prev) => prev.map((c) => (c._id === selected._id ? { ...c, isVerified: v } : c)));
+      setClips((prev) => prev.map((c) => (c._id === selected._id ? { ...c, updatedAt:updated.clip.updatedAt, isVerified: v } : c)));
       refreshRanges(selected._id);
       await onChanged?.();
     } catch (error) {
@@ -256,7 +258,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                     <span className="truncate">{c.songDetail?.artistAlias || c.artist}</span>
                     <span className="shrink-0 font-mono">{formatTime(c.startTime ?? 0)}~{formatTime(c.endTime ?? null)}</span>
                     <AiClipBadge clip={c} />
-                    {c.isVerified && <span className="text-blue-500 shrink-0">검증</span>}
+                    {c.isVerified && <span className="text-emerald-500 shrink-0">검증</span>}
                   </div>
                 </button>
               );
@@ -276,7 +278,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                 <div className="text-sm text-light-text dark:text-dark-text">
                   <span className="font-medium">{selected.songDetail?.titleAlias || selected.title}</span> · {selected.songDetail?.artistAlias || selected.artist}
                   <AiClipBadge clip={selected} />
-                  {selected.isVerified && <span className="ml-2 text-xs text-blue-500">검증됨</span>}
+                  {selected.isVerified && <span className="ml-2 text-xs text-emerald-500">검증됨</span>}
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">
                   {kstDay(selected.sungDate)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
@@ -300,7 +302,8 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                     setClips(prev => prev.map(c => c._id === selected._id ? { ...c, ...saved } as ClipData : c));
                     void onChanged?.();
                   }} />
-                <ClipTimeEditor
+                <ReviewEvidence clip={selected} row={evidence.data?.row} comment={evidence.data?.comment} draft={[editData.startTime,editData.endTime]}/>
+                <ClipTimeEditor compare original={evidence.data?.row?.videoId===selected.videoId?evidence.data.row.original:undefined}
                   previewId={selected._id}
                   active={!mobile || editing}
                   mobileControls={mobile}
@@ -325,7 +328,7 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                 />
                 <div className="flex items-center gap-2 flex-wrap [&_button]:min-h-11">
                   <button onClick={() => { void save(); }} disabled={busy} className="px-4 py-1.5 text-sm rounded-lg bg-light-accent dark:bg-dark-accent text-white disabled:opacity-50">{saving ? "저장 중..." : dirty ? "변경 저장" : "저장"}</button>
-                  <ClipVerifyButton verified={selected.isVerified} onToggle={() => verify(!selected.isVerified)} isPending={busy} />
+                  <ClipVerifyButton verified={selected.isVerified} onToggle={() => verify(!selected.isVerified)} isPending={busy||dirty} />
                   <button onClick={remove} disabled={busy} className="px-3 py-1.5 text-sm rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 ml-auto">{deleting ? '삭제 중...' : '삭제'}</button>
                 </div>
                 {mobile && editing && footer && createPortal(<nav aria-label="클립 이동" className="flex justify-between gap-3 text-sm text-light-text dark:text-dark-text">

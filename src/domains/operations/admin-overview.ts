@@ -16,6 +16,7 @@ export interface AdminOverview {
     clips: number;
     playable: number;
     verified: number;
+    aiVerified?: number;
     songLikes: number;
     clipLikes: number;
     songPlaylists: number;
@@ -36,6 +37,7 @@ export interface AdminOverview {
       unmatched: number;
       matchedUnverified: number;
       aiUnverified: number;
+      aiReviewed?: number;
     };
     videos: {
       id: string;

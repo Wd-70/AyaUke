@@ -15,6 +15,7 @@ it.each(['row', 'card', 'label', 'chip'] as const)('shows only the applicable ve
   expect(human).toContain('title="검증됨"');
   expect(human).toContain('text-emerald-');
   expect(human).not.toContain('AI');
+  expect(ai.match(/<svg.*?<\/svg>/)?.[0]).toEqual(human.match(/<svg.*?<\/svg>/)?.[0]);
 });
 
 it('requires the reviewed video and both boundaries to match', () => {

@@ -7,6 +7,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReviewPrep from "./ReviewPrep";
+import { useSearchParams } from "next/navigation";
 import VideoWorkPanel from "./VideoWorkPanel";
 import SongWorkPanel from "./SongWorkPanel";
 import UnmatchedSearchPanel from "./UnmatchedSearchPanel";
@@ -26,7 +28,9 @@ const HIDE_UNMATCHED_VIDEOS_KEY = "clipWorkflowHideUnmatchedVideos";
 
 export default function ClipWorkflowTab() {
   const [mode, setMode] = useState<Mode>("video");
-  const [platform, setPlatform] = useState<Platform>("chzzk");
+  const params = useSearchParams();
+  const requested = useRef(params?.get("video"));
+  const [platform, setPlatform] = useState<Platform>(params?.get("platform")==="youtube"?"youtube":"chzzk");
   const [videos, setVideos] = useState<WorkflowVideo[]>([]);
   const [songs, setSongs] = useState<WorkflowSong[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +56,8 @@ export default function ClipWorkflowTab() {
   // 미등록 곡 발견: 좌측 가상 항목 선택 시 그 검색어를 고정해 우측 패널로 전달(입력 중 변동 방지)
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  useEffect(() => { setMobileOpen(false); }, [mode, platform]);
+  const openingCandidate = useRef(false);
+  useEffect(() => { setMobileOpen(openingCandidate.current);openingCandidate.current=false; }, [mode, platform]);
   const videoRequest = useRef(0);
   const statusRequest = useRef(0);
   const activePlatform = useRef(platform);
@@ -162,6 +167,14 @@ export default function ClipWorkflowTab() {
   }, [videos, hideUnmatchedVideos]);
   const visibleVideos = videoGroups[filterTab];
 
+  useEffect(() => {
+    if(requested.current && videos.some(v=>v.videoId===requested.current)){
+      setFilterTab(videoGroups.done.some(v=>v.videoId===requested.current)?"done":"todo");
+      setSelectedVideoId(requested.current);
+      requested.current=null;
+      setMobileOpen(true);
+    }
+  },[videos,videoGroups]);
   const selectedVideo = videos.find((v) => v.videoId === selectedVideoId) || null;
   const refreshStatus = useCallback(() => loadVideos(platform), [platform, loadVideos]);
 
@@ -201,6 +214,7 @@ export default function ClipWorkflowTab() {
         }
       />
 
+      <ReviewPrep openSong={text=>{openingCandidate.current=mode!=="song";setMode("song");setSelectedSongId(null);setUnmatchedQuery(text);setSongSearch(text);setMobileOpen(true);}}/>
       {/* 작업 단위 · 플랫폼 */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-xl bg-light-primary/10 p-1 dark:bg-dark-primary/20" role="group" aria-label="작업 단위">

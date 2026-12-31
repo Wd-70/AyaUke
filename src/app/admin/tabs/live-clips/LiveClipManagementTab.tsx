@@ -7,6 +7,8 @@
  * 위쪽 숫자 카드는 바로가기 — 누르면 그 조건으로 거른 전체 목록이 열린다.
  */
 
+import ReviewDesk from "./ReviewDesk";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MusicalNoteIcon, ListBulletIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
@@ -16,10 +18,11 @@ import SourceCheckDialog from "./SourceCheckDialog";
 import type { ClipStats } from "./clip-types";
 import { AdminPageHeader, adminButton, adminMuted } from "@/components/admin/AdminPrimitives";
 
-type ViewMode = "songs" | "list";
+type ViewMode = "songs" | "list" | "review";
 
 export default function LiveClipManagementTab() {
-  const [mode, setMode] = useState<ViewMode>("songs");
+  const params = useSearchParams();
+  const [mode, setMode] = useState<ViewMode>(params?.has("review") ? "review" : "songs");
   // 숫자 카드로 들어온 조건 — 바뀔 때마다 목록을 그 조건으로 새로 연다
   const [preset, setPreset] = useState<{ filter: ClipListFilter; seq: number }>({ filter: {}, seq: 0 });
   const queryClient = useQueryClient();
@@ -42,8 +45,9 @@ export default function LiveClipManagementTab() {
   };
 
   const cards: { label: string; value: number | undefined; hint: string; filter: ClipListFilter; tone?: string }[] = [
-    { label: "검증 안 됨", value: stats?.unverified, hint: "시간 확인이 필요한 클립", filter: { filterBy: "unverified" }, tone: "text-amber-700 dark:text-amber-300" },
-    { label: "검증됨", value: stats?.verified, hint: "시간이 확인된 클립", filter: { filterBy: "verified" } },
+    { label: "미검증", value: stats?.unverified, hint: "시간 확인이 필요한 클립", filter: { filterBy: "unverified" }, tone: "text-amber-700 dark:text-amber-300" },
+    { label: "AI 검증", value: stats?.aiVerified, hint: "현재 구간을 AI가 검증한 클립", filter: { filterBy: "ai" }, tone: "text-blue-600 dark:text-blue-400" },
+    { label: "사람 검증", value: stats?.verified, hint: "시간이 확인된 클립", filter: { filterBy: "verified" } },
     { label: "재생 불가", value: stats?.unavailable, hint: "원본이 사라져 숨겨진 클립", filter: { filterBy: "unavailable" }, tone: stats?.unavailable ? "text-rose-700 dark:text-rose-300" : undefined },
     { label: "치지직", value: stats?.platforms.chzzk, hint: "치지직 다시보기 클립", filter: { platform: "chzzk" } },
     { label: "유튜브", value: stats?.platforms.youtube, hint: "유튜브 다시보기 클립", filter: { platform: "youtube" } },
@@ -81,16 +85,17 @@ export default function LiveClipManagementTab() {
               <ShieldCheckIcon className="h-4 w-4" />
               원본 점검
             </button>
-            <div className="flex rounded-xl bg-light-primary/10 p-1 dark:bg-dark-primary/20" role="group" aria-label="보기 방식">
+            <div className="flex flex-wrap rounded-xl bg-light-primary/10 p-1 dark:bg-dark-primary/20" role="group" aria-label="보기 방식">
               {segment("songs", "곡별 보기", MusicalNoteIcon)}
               {segment("list", "전체 목록", ListBulletIcon)}
+              {segment("review", "검수 내역", ShieldCheckIcon)}
             </div>
           </>
         }
       />
 
       {/* 숫자 카드 = 바로가기 */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((c) => (
           <button
             key={c.label}
@@ -108,7 +113,7 @@ export default function LiveClipManagementTab() {
       </div>
 
       {/* 본문 */}
-      {mode === "songs" ? <SongClipBrowser /> : <ClipListView key={preset.seq} initialFilter={preset.filter} />}
+      {mode === "review" ? <ReviewDesk /> : mode === "songs" ? <SongClipBrowser /> : <ClipListView key={preset.seq} initialFilter={preset.filter} />}
 
       {dialogOpen && (
         <SourceCheckDialog

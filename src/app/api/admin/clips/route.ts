@@ -1,3 +1,4 @@
+import { currentAi } from '@/domains/archive/verification-filter'
 import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { Session } from 'next-auth'
@@ -26,7 +27,7 @@ const GetQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   sortBy: z.enum(['recent', 'addedBy', 'songTitle', 'verified', 'sungDate', 'clipCount', 'title', 'rangeSupport', 'rangeTrim']).default('recent'),
-  filterBy: z.enum(['all', 'verified', 'unverified', 'unavailable', 'recommended']).default('all'),
+  filterBy: z.enum(['all', 'verified', 'ai', 'unverified', 'unavailable', 'recommended']).default('all'),
   platform: z.enum(['all', 'youtube', 'chzzk']).default('all'),
   search: z.string().default(''),
   addedBy: z.string().default(''),
@@ -97,6 +98,8 @@ const PatchBody = z.object({
     songId: z.string().optional(),
     duration: z.number().optional(),
     excludeVideoId: z.string().optional(),
+    expectedUpdatedAt: z.string().datetime().optional(),
+    sungDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }).default({}),
 })
 
@@ -105,7 +108,7 @@ export const PATCH = withApi({ schema: PatchBody, auth: 'user' }, async ({ input
   assertClipsAdmin(session)
   if (action === 'updateDescription' || action === 'updateClip') {
     const { description, startTime, endTime, videoUrl } = data
-    const patch = action === 'updateDescription' ? { description } : { description, startTime, endTime, videoUrl }
+    const patch = action === 'updateDescription' ? { description } : { description, startTime, endTime, videoUrl, expectedUpdatedAt:data.expectedUpdatedAt, sungDate:data.sungDate }
     const clip = await updateClip(clipId, patch, actorFrom(session!.user))
     return NextResponse.json({ success: true, clip })
   }
@@ -163,7 +166,7 @@ export const PATCH = withApi({ schema: PatchBody, auth: 'user' }, async ({ input
 
       const clipsToUpdate = await SongVideo.find({
         songId,
-        isVerified: { $ne: true },
+        isVerified: { $ne: true }, $expr: { $not: [currentAi] },
         ...(excludeVideoId && { _id: { $ne: excludeVideoId } })
       }).select('startTime').lean()
 
@@ -174,7 +177,7 @@ export const PATCH = withApi({ schema: PatchBody, auth: 'user' }, async ({ input
       let updatedCount = 0
       for (const clip of clipsToUpdate) {
         const updated = await SongVideo.findOneAndUpdate(
-          { _id: clip._id, startTime: clip.startTime, isVerified: { $ne: true } },
+          { _id: clip._id, startTime: clip.startTime, isVerified: { $ne: true }, $expr: { $not: [currentAi] } },
           { $set: { endTime: (clip.startTime || 0) + duration } }, { new: true, runValidators: true })
         if (updated) updatedCount++
       }
@@ -189,7 +192,10 @@ export const PATCH = withApi({ schema: PatchBody, auth: 'user' }, async ({ input
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   }
 
-  const updatedClip = await SongVideo.findByIdAndUpdate(clipId, updateData, { new: true }).lean()
+  const updatedClip = await SongVideo.findOneAndUpdate(
+    { _id:clipId, ...(data.expectedUpdatedAt && {updatedAt:new Date(data.expectedUpdatedAt)}) },
+    updateData,{new:true}).lean()
+  if(!updatedClip && data.expectedUpdatedAt) return NextResponse.json({error:'다른 곳에서 변경된 클립입니다. 새로고침 후 확인하세요.'},{status:409})
 
   if (!updatedClip) {
     return NextResponse.json({ error: 'Clip not found' }, { status: 404 })

@@ -16,7 +16,7 @@ import { useToast } from "@/components/Toast";
  * 검증 상태 토글 훅. 낙관적 로컬 상태를 두어, 같은 클립의 refetch가 복제 지연으로
  * 옛 값을 줘도 방금 토글한 값이 되돌아가지 않는다. 다른 클립으로 바뀔 때(clipId 변경)만 동기화.
  */
-export function useClipVerify(clipId: string, initialVerified: boolean, onChanged?: () => void) {
+export function useClipVerify(clipId: string, initialVerified: boolean, onChanged?: () => void, expectedUpdatedAt?:string, onUpdated?:(stamp:string)=>void) {
   const { showSuccess, showError } = useToast();
   const queryClient = useQueryClient();
   const [verified, setVerified] = useState(!!initialVerified);
@@ -32,12 +32,14 @@ export function useClipVerify(clipId: string, initialVerified: boolean, onChange
       const res = await fetch("/api/admin/clips", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clipId, action: verify ? "verify" : "unverify" }),
+        body: JSON.stringify({ clipId, action: verify ? "verify" : "unverify", data:{expectedUpdatedAt} }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error?.message || (typeof body?.error === "string" ? body.error : "") || "검증 상태 변경 실패");
       }
+      const body=await res.json();
+      if(body.clip?.updatedAt) onUpdated?.(body.clip.updatedAt);
       return verify;
     },
     onSuccess: (verify) => {
@@ -85,7 +87,7 @@ export default function ClipVerifyButton({
       title={verified ? "검증 상태를 해제합니다" : "확인 완료된 클립으로 표시합니다"}
     >
       {verified ? <CheckIcon className={iconClass} /> : <CheckCircleIcon className={iconClass} />}
-      {verified ? "검증 해제" : "검증 완료"}
+      {verified ? "검증 해제" : "사람 검증"}
     </button>
   );
 }

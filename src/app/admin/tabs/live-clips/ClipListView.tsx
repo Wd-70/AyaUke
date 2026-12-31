@@ -28,7 +28,7 @@ import {
 
 const selectClass = adminControl;
 
-type FilterBy = "all" | "verified" | "unverified" | "unavailable" | "recommended";
+type FilterBy = "all" | "verified" | "ai" | "unverified" | "unavailable" | "recommended";
 type Platform = "all" | "youtube" | "chzzk";
 /** 탭 위 숫자 카드에서 들어올 때의 조건 */
 export type ClipListFilter = { filterBy?: FilterBy; platform?: Platform };
@@ -108,7 +108,8 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
         </div>
         <select aria-label="상태" value={filterBy} onChange={(e) => { setFilterBy(e.target.value as typeof filterBy); resetPage(); }} className={selectClass}>
           <option value="all">전체 상태</option>
-          <option value="verified">검증됨</option>
+          <option value="verified">사람 검증</option>
+          <option value="ai">AI 검증</option>
           <option value="unverified">미검증</option>
           <option value="recommended">커뮤니티 추천 있음</option>
           <option value="unavailable">재생불가(소스없음)</option>
@@ -194,7 +195,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                       {platformLabel(clip.platform)}
                     </span>
                     <AiClipBadge clip={clip} />
-                    {clip.isVerified && <CheckCircleSolid className="w-4 h-4 text-blue-500" />}
+                    {clip.isVerified && <CheckCircleSolid className="w-4 h-4 text-emerald-500" />}
                   </div>
                 </button>
               </li>

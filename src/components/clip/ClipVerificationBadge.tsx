@@ -1,5 +1,5 @@
 import { CheckBadgeIcon } from '@heroicons/react/24/outline';
-import { CheckBadgeIcon as SolidCheck, SparklesIcon } from '@heroicons/react/24/solid';
+import { CheckBadgeIcon as SolidCheck } from '@heroicons/react/24/solid';
 
 export default function ClipVerificationBadge({ clip, mode }: {
   clip: { isVerified: boolean; isAiVerified?: boolean };
@@ -10,7 +10,7 @@ export default function ClipVerificationBadge({ clip, mode }: {
   const title = ai ? 'AI로 검증됨' : '검증됨';
   const card = mode === 'card';
   const compact = card || mode === 'row';
-  const Icon = ai ? SparklesIcon : card ? SolidCheck : CheckBadgeIcon;
+  const Icon = card ? SolidCheck : CheckBadgeIcon;
   const color = ai
     ? (compact ? 'text-blue-500' : 'text-blue-700 dark:text-blue-400')
     : (card ? 'text-emerald-400' : compact ? 'text-emerald-500' : 'text-emerald-700 dark:text-emerald-400');

@@ -4,6 +4,7 @@ import { toKstDateString } from "@/shared/utils/stream-date";
 
 export interface ClipData extends ClipSourceFields {
   _id: string;
+  shareId?: string;
   songId: string;
   title: string;
   artist: string;
@@ -15,7 +16,7 @@ export interface ClipData extends ClipSourceFields {
   endTime?: number;
   addedBy: string;
   addedByName: string;
-  aiClipReview?: { videoId: string; startTime: number; endTime: number; reviewedAt: string };
+  aiClipReview?: { videoId: string; startTime: number; endTime: number; reviewedAt: string; previousStart?: number; previousEnd?: number | null };
   isVerified: boolean;
   verifiedAt?: string;
   thumbnailUrl?: string;
@@ -39,6 +40,7 @@ export interface SongWithClips {
   titleAlias?: string;
   artistAlias?: string;
   clipCount: number;
+  aiVerifiedCount: number;
   verifiedCount: number;
   platforms: ('youtube' | 'chzzk')[];
   latestSungDate?: string;
@@ -65,6 +67,7 @@ export interface SourceCheckRow extends SourceTarget {
 export interface ClipStats {
   total: number;
   verified: number;
+  aiVerified: number;
   unverified: number;
   unavailable: number;
   platforms: { youtube: number; chzzk: number };

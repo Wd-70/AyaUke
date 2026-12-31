@@ -1,3 +1,4 @@
+import { verificationFilters } from "../archive/verification-filter";
 import { connectDB } from "@/shared/db/mongodb";
 import type { AdminOverview, RecentAdminRecord } from "./admin-overview";
 export async function adminDatabase() {
@@ -28,6 +29,14 @@ export async function getAdminOverview(
       { sourceType: { $exists: false } },
     ],
   };
+  const reviewedTimeline = { $and: [
+    { $ne: ["$isTimeVerified", true] },
+    { $eq: [{ $type:"$aiRangeReview.videoId" }, "string"] },
+    { $eq: ["$videoId","$aiRangeReview.videoId"] },
+    { $isNumber:"$aiRangeReview.startTime" },{ $isNumber:"$aiRangeReview.endTime" },
+    { $eq: ["$startTimeSeconds","$aiRangeReview.startTime"] },
+    { $eq: ["$endTimeSeconds","$aiRangeReview.endTime"] },
+  ] };
   const eligible = { isRelevant: true, isExcluded: { $ne: true } };
   const periodFilter = period.start
     ? { createdAt: { $gte: period.start, $lt: period.end! } }
@@ -40,6 +49,7 @@ export async function getAdminOverview(
     clips,
     playable,
     verified,
+    aiVerified,
     songLikes,
     clipLikes,
     songPlaylists,
@@ -56,6 +66,7 @@ export async function getAdminOverview(
     unmatched,
     matchedUnverified,
     aiUnverified,
+    aiReviewed,
   ] = await Promise.all([
     count("songdetails", catalog),
     count("songdetails", { ...catalog, "mrLinks.0": { $exists: true } }),
@@ -63,7 +74,8 @@ export async function getAdminOverview(
     count("users"),
     count("songvideos"),
     count("songvideos", { sourceUnavailable: { $ne: true } }),
-    count("songvideos", { isVerified: true }),
+    count("songvideos", verificationFilters.verified),
+    count("songvideos", verificationFilters.ai),
     count("likes"),
     count("cliplikes"),
     count("playlists"),
@@ -95,6 +107,7 @@ export async function getAdminOverview(
           ...eligible,
           "matchedSong.songId": { $nin: [null, ""] },
           isTimeVerified: { $ne: true },
+          $expr: { $not: [reviewedTimeline] },
         })
       : 0,
     clipAccess
@@ -102,8 +115,10 @@ export async function getAdminOverview(
           ...eligible,
           aiTiming: { $ne: null },
           isTimeVerified: { $ne: true },
+          $expr: { $not: [reviewedTimeline] },
         })
       : 0,
+    clipAccess ? count("parsedtimelines",{ ...eligible,$expr:reviewedTimeline }) : 0,
   ]);
   const [recentClips, recentUsers, lists, likes, videos] = await Promise.all([
     db
@@ -243,7 +258,7 @@ export async function getAdminOverview(
                   _id: { platform: "$platform", videoId: "$videoId" },
                   title: { $first: "$videoTitle" },
                   total: { $sum: 1 },
-                  verified: { $sum: { $cond: ["$isTimeVerified", 1, 0] } },
+                  verified: { $sum: { $cond: [{ $or: ["$isTimeVerified",reviewedTimeline] }, 1, 0] } },
                   unmatched: {
                     $sum: {
                       $cond: [
@@ -294,6 +309,7 @@ export async function getAdminOverview(
       clips,
       playable,
       verified,
+      aiVerified,
       songLikes,
       clipLikes,
       songPlaylists,
@@ -311,7 +327,7 @@ export async function getAdminOverview(
       reports,
       proposals,
       timelines: clipAccess
-        ? { unmatched, matchedUnverified, aiUnverified }
+        ? { unmatched, matchedUnverified, aiUnverified, aiReviewed }
         : null,
       videos: videos.map((v) => ({
         id: `${v._id.platform}-${v._id.videoId}`,

@@ -136,12 +136,12 @@ export default function SongClipBrowser() {
                     </span>
                     <span
                       className={`px-1.5 py-0.5 rounded text-[11px] ${
-                        song.verifiedCount === song.clipCount
+                        song.verifiedCount + song.aiVerifiedCount === song.clipCount
                           ? "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300"
                           : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
                       }`}
                     >
-                      검증 {song.verifiedCount}/{song.clipCount}
+                      사람 {song.verifiedCount} · AI {song.aiVerifiedCount} / {song.clipCount}
                     </span>
                     {song.platforms.includes("chzzk") && (
                       <span className="px-1.5 py-0.5 rounded text-[11px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">

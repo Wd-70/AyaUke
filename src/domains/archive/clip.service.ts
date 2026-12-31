@@ -1,3 +1,4 @@
+import { verificationFilters, currentAi } from './verification-filter';
 import { hasCurrentAiReview } from '@/shared/utils/clip-verification';
 import SongVideo from './schemas/song-video.schema';
 import { Types } from 'mongoose';
@@ -324,10 +325,12 @@ const SONG_LOOKUP = {
 
 // ── 통계 ──────────────────────────────────────────────────────────
 
+
 export async function getClipStats() {
-  const [total, verified, chzzk, unavailable, topContributors, topSongs] = await Promise.all([
+  const [total, verified, aiVerified, chzzk, unavailable, topContributors, topSongs] = await Promise.all([
     SongVideo.countDocuments({}),
-    SongVideo.countDocuments({ isVerified: true }),
+    SongVideo.countDocuments(verificationFilters.verified),
+    SongVideo.countDocuments(verificationFilters.ai),
     SongVideo.countDocuments({ platform: 'chzzk' }),
     SongVideo.countDocuments({ sourceUnavailable: true }),
     SongVideo.aggregate([
@@ -350,7 +353,8 @@ export async function getClipStats() {
   return {
     total,
     verified,
-    unverified: total - verified,
+    aiVerified,
+    unverified: total - verified - aiVerified - unavailable,
     unavailable,
     platforms: { youtube: total - chzzk, chzzk },
     topContributors: topContributors.map((c) => ({ name: c._id as string, count: c.count as number })),
@@ -416,6 +420,7 @@ export async function listSongsWithClips({ page, limit, search, sortBy = 'recent
         title: { $first: '$title' },
         artist: { $first: '$artist' },
         clipCount: { $sum: 1 },
+        aiVerifiedCount: { $sum: { $cond: [currentAi, 1, 0] } },
         verifiedCount: { $sum: { $cond: ['$isVerified', 1, 0] } },
         platforms: { $addToSet: { $ifNull: ['$platform', 'youtube'] } },
         latestSungDate: { $max: '$sungDate' },
@@ -447,6 +452,7 @@ export async function listSongsWithClips({ page, limit, search, sortBy = 'recent
               artist: 1,
               clipCount: 1,
               verifiedCount: 1,
+        aiVerifiedCount: 1,
               platforms: 1,
               latestSungDate: 1,
               thumbnailUrl: 1,
@@ -480,7 +486,7 @@ export interface ClipsQuery {
   page: number;
   limit: number;
   sortBy?: 'recent' | 'addedBy' | 'songTitle' | 'verified' | 'sungDate' | 'rangeSupport' | 'rangeTrim';
-  filterBy?: 'all' | 'verified' | 'unverified' | 'unavailable' | 'recommended';
+  filterBy?: 'all' | 'verified' | 'ai' | 'unverified' | 'unavailable' | 'recommended';
   platform?: 'all' | 'youtube' | 'chzzk';
   search?: string;
   addedBy?: string;
@@ -502,8 +508,8 @@ export async function listClips(query: ClipsQuery) {
   const { page, limit, sortBy = 'recent', filterBy = 'all', platform = 'all', search, addedBy, songId, videoId, clipId } = query;
 
   const match: Record<string, unknown> = {};
-  if (filterBy === 'verified') match.isVerified = true;
-  if (filterBy === 'unverified') match.isVerified = false;
+  if (filterBy === 'verified' || filterBy === 'ai' || filterBy === 'unverified')
+    Object.assign(match, verificationFilters[filterBy]);
   if (filterBy === 'unavailable') match.sourceUnavailable = true;
   if (filterBy === 'recommended') {
     match.isVerified = { $ne: true };
@@ -626,19 +632,19 @@ export async function applyDefaultDurationToClips(
     throw new ValidationError('이 곡에 기본 클립 길이가 설정되어 있지 않습니다.');
   }
 
-  const clips = await SongVideo.find({ songId }).select('startTime endTime isVerified').lean();
+  const clips = await SongVideo.find({ songId }).select('startTime endTime isVerified videoId aiClipReview').lean();
 
   const updates = clips
     .filter((clip) =>
       // 검증 완료 클립은 사람이 구간을 확정한 것이므로 일괄 적용에서 보존(스킵)
-      !(clip as { isVerified?: boolean }).isVerified &&
+      !clip.isVerified && !hasCurrentAiReview(clip) &&
       shouldApplyDefaultDuration(clip.startTime || 0, clip.endTime, clipDuration, thresholdSeconds),
     );
 
   let updatedCount = 0;
   for (const clip of updates) {
     const updated = await SongVideo.findOneAndUpdate(
-      { _id: clip._id, startTime: clip.startTime, endTime: clip.endTime ?? null, isVerified: { $ne: true } },
+      { _id: clip._id, startTime: clip.startTime, endTime: clip.endTime ?? null, isVerified: { $ne: true }, $expr: { $not: [currentAi] } },
       { $set: { endTime: (clip.startTime || 0) + clipDuration } }, { new: true, runValidators: true });
     if (updated) updatedCount++;
   }

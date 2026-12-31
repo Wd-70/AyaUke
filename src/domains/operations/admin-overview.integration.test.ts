@@ -70,6 +70,7 @@ beforeAll(async () => {
         shareId: "clip-share",
         createdAt: old,
         isVerified: true,
+        videoId:"a", startTime: 0, endTime: 30, aiClipReview:{videoId:"a",startTime:0,endTime:30},
       },
       {
         title: "재생 불가",
@@ -127,6 +128,12 @@ beforeAll(async () => {
         platform: "youtube",
         updatedAt: recent,
       },
+      {
+        isRelevant: true, platform: "youtube", videoId: "approved",
+        matchedSong: { songId: String(songId) }, aiTiming: { status: "adjusted" },
+        startTimeSeconds: 5, endTimeSeconds: 105,
+        aiRangeReview: {videoId:"approved",startTime:5,endTime:105},
+      },
       { isRelevant: true, isExcluded: true, videoId: "b" },
     ]),
     db.collection("cliprangeproposals").insertMany([
@@ -143,7 +150,8 @@ describe("admin read models", () => {
   it("separates clip workflow from personal user records", async () => {
     const clips = await getAdminOverview(false, {}, true);
     expect(clips.recent.users).toEqual([]);
-    expect(clips.work.timelines).toEqual({ unmatched: 1, matchedUnverified: 1, aiUnverified: 1 });
+    expect(clips.work.timelines).toEqual({ unmatched: 1, matchedUnverified: 1, aiUnverified: 1, aiReviewed: 1 });
+    expect(clips.work.videos.some(v => v.id === "youtube-approved")).toBe(false);
     expect(clips.work.videos.length).toBeGreaterThan(0);
     const users = await getAdminOverview(true, {}, false);
     expect(users.recent.users.length).toBeGreaterThan(0);
@@ -159,6 +167,7 @@ describe("admin read models", () => {
       clips: 2,
       playable: 1,
       verified: 1,
+      aiVerified: 0,
       songLikes: 1,
       clipLikes: 1,
       songPlaylists: 1,
@@ -168,6 +177,7 @@ describe("admin read models", () => {
       unmatched: 1,
       matchedUnverified: 1,
       aiUnverified: 1,
+      aiReviewed: 1,
     });
     expect(data.work.proposals).toBe(1);
     expect(data.recent.playlists).toHaveLength(2);

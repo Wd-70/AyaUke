@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { usePortalHost, useWorkflowOverlay } from './WorkflowWorkspace';
 import { workflowRequest } from './workflow-client';
 import { fmt } from './itemUtils';
+import ListeningNote from './ListeningNote';
 import type { WorkflowItem, UnmatchedTimelineCandidates } from './types';
 
 export function candidateVideoUrl(item: WorkflowItem): string | null {
@@ -84,6 +85,7 @@ function CandidatesDialog({ item, onClose }: { item: WorkflowItem; onClose: () =
               const url = candidateVideoUrl(candidate);
               return <li key={candidate.id} className="rounded-lg border border-light-primary/20 dark:border-dark-primary/20 p-3 text-sm">
                 <div className="break-words font-medium">{candidate.artist} - {candidate.songTitle}</div>
+                <ListeningNote note={candidate.candidateListeningNote} />
                 <div className="mt-1 break-words text-light-text/70 dark:text-dark-text/70">{candidate.date || '날짜 미상'} · {candidate.platform === 'chzzk' ? '치지직' : '유튜브'} · {candidate.videoTitle || candidate.videoId}</div>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono">{fmt(candidate.startTimeSeconds)}~{fmt(candidate.endTimeSeconds)}</span>

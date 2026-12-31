@@ -47,6 +47,7 @@ export interface WorkflowItem {
   aiRangeReview?: AiRangeReview;
   matchedSongId?: string;
   customDescription?: string;
+  candidateListeningNote?: string;
   commentAuthor: string;
   videoUrl: string;
 }

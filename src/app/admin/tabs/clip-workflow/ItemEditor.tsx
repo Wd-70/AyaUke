@@ -15,6 +15,7 @@ import ClipTimeEditor from "@/app/admin/tabs/live-clips/ClipTimeEditor";
 import ClipVerifyButton from "@/app/admin/tabs/live-clips/ClipVerifyButton";
 import EditPlayer from "./EditPlayer";
 import AiTimingBadge from './AiTimingBadge';
+import ListeningNote from './ListeningNote';
 import UnmatchedCandidates from './UnmatchedCandidates';
 import { fmt, assignOptimistic, songSuggestions } from "./itemUtils";
 import type { WorkflowItem, WorkflowSong } from "./types";
@@ -134,6 +135,7 @@ const ItemEditor = forwardRef<ItemEditorHandle, Props>(function ItemEditor({ ite
         <span className="font-medium">{item.artist} - {item.songTitle}</span>
         {item.isExcluded && <span className="ml-2 text-xs text-red-500">제외됨</span>}
       </div>
+      <ListeningNote note={item.candidateListeningNote} />
       {originalLine && !mobile && (
         <div className="text-xs text-light-text/60 dark:text-dark-text/60 rounded bg-light-primary/5 dark:bg-dark-primary/10 px-2 py-1 break-words">
           원본 줄: <span className="text-light-text/80 dark:text-dark-text/80">{originalLine}</span>

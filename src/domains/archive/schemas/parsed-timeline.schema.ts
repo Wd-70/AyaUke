@@ -43,6 +43,8 @@ export interface IParsedTimeline {
   verifiedBy?: string;
   verifiedAt?: Date;
   verificationNotes?: string;
+  /** 관리자용 공연 후보 청취 메모. 시간 검증이나 공개 클립 설명과 별개. */
+  candidateListeningNote?: string;
   customDescription?: string; // 라이브 클립 업로드용 커스텀 설명
   specialTags?: string[]; // 모르는 곡, 곡 없음 등
   createdAt: Date;
@@ -117,6 +119,7 @@ const ParsedTimelineSchema = new Schema<IParsedTimeline>(
     verifiedBy: { type: String },
     verifiedAt: { type: Date },
     verificationNotes: { type: String },
+    candidateListeningNote: { type: String, select: false, maxlength: 500 },
     customDescription: { type: String },
     specialTags: [{ type: String }],
     createdAt: { type: Date, default: Date.now },

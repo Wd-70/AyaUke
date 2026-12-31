@@ -1,3 +1,4 @@
+import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { aiTimingLabel, aiTimingEvidenceLabel } from '@/domains/archive/ai-timing';
 import type { WorkflowItem } from './types';
 import { fmt } from './itemUtils';
@@ -8,7 +9,7 @@ export default function AiTimingBadge({ item, detail = false }: { item: Workflow
     aiClipReview: item.aiRangeReview, videoId: item.videoId,
     startTime: item.startTimeSeconds, endTime: item.endTimeSeconds,
   })) {
-    return <span title="AI로 검증됨" className="inline-block rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-100">AI 검증</span>;
+    return <span title="AI로 검증됨" className="inline-flex align-middle text-blue-500"><CheckCircleIcon className="size-4" aria-hidden="true" /><span className="sr-only">AI 검증</span></span>;
   }
   const label = aiTimingLabel(item);
   if (!label || !item.aiTiming) return null;

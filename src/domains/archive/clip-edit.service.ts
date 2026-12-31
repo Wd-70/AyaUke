@@ -382,6 +382,7 @@ export async function setClipSourceUnavailable(
 // ── 수정·삭제 ─────────────────────────────────────────────────────
 
 export interface ClipPatch {
+  expectedUpdatedAt?: string;
   videoUrl?: string;
   /** YYYY-MM-DD */
   sungDate?: string;
@@ -435,9 +436,9 @@ export async function updateClip(clipId: string, patch: ClipPatch, actor: ClipAc
   }
 
   // 이전 설명과 출처를 함께 갱신한다. 이 사이에 다른 편집이나 마이그레이션이 끝났으면 덮어쓰지 않는다.
-  const filter = { _id: clip._id, ...(migration && { source: null, description: clip.description }) };
+  const filter = { _id: clip._id, ...(patch.expectedUpdatedAt && { updatedAt: new Date(patch.expectedUpdatedAt) }), ...(migration && { source: null, description: clip.description }) };
   const updated = await SongVideo.findOneAndUpdate(filter, { $set: set }, { new: true, runValidators: true }).lean();
-  if (!updated && migration) throw new ConflictError('다른 곳에서 먼저 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.');
+  if (!updated && (migration || patch.expectedUpdatedAt)) throw new ConflictError('다른 곳에서 먼저 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.');
   if (!updated) throw new NotFoundError('다른 곳에서 먼저 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.');
   if (patch.sungDate !== undefined) await recalcSongs([clip.songId]);
   return { ...updated, _id: String(updated._id) };

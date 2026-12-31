@@ -1,4 +1,5 @@
 "use client";
+import { ReviewEvidence, useEvidence } from "./ReviewEvidence";
 import AiClipBadge from "./AiClipBadge";
 import { kstDay } from "./clip-types";
 
@@ -72,6 +73,11 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
   // 동기화는 '다른 클립으로 바뀔 때'(clip._id 변경)만 한다 — 같은 클립의 refetch가
   // (복제 지연으로) 옛 값을 줘도 방금 저장한 값이 되돌아가지 않도록.
   const [displayClip, setDisplayClip] = useState(clip);
+  const evidence = useEvidence(clip.shareId);
+  const row = evidence.data?.row;
+  const old = displayClip.aiClipReview;
+  const original = row?.videoId === displayClip.videoId ? row.original :
+    old?.videoId === displayClip.videoId && old.previousStart != null ? [old.previousStart, old.previousEnd ?? null] as [number,number|null] : undefined;
   const attribution = clipSourceDescription(clipSourceOf(displayClip));
   useEffect(() => {
     setDisplayClip(clip);
@@ -107,8 +113,9 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
   };
 
   // 검증 토글 — 낙관적 로컬 상태(복제 지연 방어)를 배지/버튼이 공유
-  const verify = useClipVerify(clip._id, clip.isVerified, onChanged);
+  const verify = useClipVerify(clip._id, clip.isVerified, onChanged,displayClip.updatedAt, updatedAt=>setDisplayClip(c=>c._id===clip._id?{...c,updatedAt}:c));
 
+  const dirtyRange = editData.startTime !== (displayClip.startTime??0) || editData.endTime !== (displayClip.endTime??null) || editData.videoUrl!==displayClip.videoUrl;
   const saveMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch("/api/admin/clips", {
@@ -118,7 +125,9 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
           clipId: clip._id,
           action: "updateClip",
           data: {
-            ...(editData.videoUrl !== clip.videoUrl && { videoUrl: editData.videoUrl }),
+            expectedUpdatedAt: displayClip.updatedAt,
+            ...(editData.sungDate && editData.sungDate !== kstDay(displayClip.sungDate) && {sungDate:editData.sungDate}),
+            ...(editData.videoUrl !== displayClip.videoUrl && { videoUrl: editData.videoUrl }),
             startTime: editData.startTime,
             endTime: editData.endTime,
             description: editData.description,
@@ -128,15 +137,6 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
       const result = await res.json();
       if (!res.ok) throw new Error(result.error?.message || result.error || "저장 실패");
 
-      // 날짜 변경은 별도 라우트(PATCH admin/clips는 sungDate 미지원)
-      if (editData.sungDate && editData.sungDate !== kstDay(clip.sungDate)) {
-        const dateRes = await fetch(`/api/videos/${clip._id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sungDate: editData.sungDate }),
-        });
-        if (!dateRes.ok) throw new Error("날짜 저장 실패");
-      }
       return result.clip as ClipData;
     },
     onSuccess: (updated) => {
@@ -207,7 +207,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
           </span>
           <AiClipBadge clip={displayClip} verified={verify.verified} />
           {verify.verified && (
-            <span className="px-2 py-0.5 rounded text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center gap-1 flex-shrink-0">
+            <span className="px-2 py-0.5 rounded text-xs bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center gap-1 flex-shrink-0">
               <CheckCircleSolid className="w-3 h-3" />
               검증됨
             </span>
@@ -222,6 +222,9 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
       </div>
 
       <div className="p-4 space-y-4">
+        {evidence.isError && <p role="alert">검수 기록을 불러오지 못했습니다.</p>}
+        <ReviewEvidence clip={displayClip} row={row} comment={evidence.data?.comment}
+          draft={editing ? [editData.startTime,editData.endTime] : undefined} />
         {/* 플레이어 */}
         {!editing ? (
           <ClipPlayer
@@ -238,9 +241,9 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
         ) : (
           <EditVideoPlayer
             key={`edit-${clip._id}`}
-            platform={clip.platform === "chzzk" ? "chzzk" : "youtube"}
-            videoId={clip.videoId}
-            videoUrl={clip.videoUrl}
+            platform={displayClip.platform === "chzzk" ? "chzzk" : "youtube"}
+            videoId={displayClip.videoId}
+            videoUrl={displayClip.videoUrl}
             startTime={editData.startTime}
             onAdapter={setAdapter}
             onTime={setCurrentTime}
@@ -271,11 +274,11 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             <div className="flex items-center gap-2 flex-wrap">
               <ClipVerifyButton verified={verify.verified} onToggle={verify.toggle} isPending={verify.isPending || publishing} />
               <button
-                onClick={() => setEditing(true)}
+                onClick={() => { setEditData({videoUrl:displayClip.videoUrl, sungDate:kstDay(displayClip.sungDate)||"",startTime:displayClip.startTime??0,endTime:displayClip.endTime??null,description:clipNoteOf(displayClip)??""});setEditing(true); }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-light-accent dark:bg-dark-accent text-white hover:shadow-md transition-all"
               >
                 <PencilIcon className="w-4 h-4" />
-                편집
+                비교 청취 · 편집
               </button>
               <button
                 onClick={() => setMoveOpen(true)}
@@ -311,6 +314,8 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
               onSaved={saved => { const next = { ...displayClip, ...saved } as ClipData; setDisplayClip(next); verify.setVerified(true); onChanged(); }} />
             <ClipTimeEditor
               previewId={clip._id}
+              original={original}
+              compare
               startTime={editData.startTime}
               endTime={editData.endTime}
               onChange={(patch) => setEditData((prev) => ({ ...prev, ...patch }))}
@@ -356,7 +361,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
             </div>
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <ClipVerifyButton verified={verify.verified} onToggle={verify.toggle} isPending={verify.isPending || publishing} />
+              <ClipVerifyButton verified={verify.verified} onToggle={verify.toggle} isPending={verify.isPending || publishing || dirtyRange || saveMutation.isPending} />
               <div className="flex gap-2">
               <button
                 onClick={() => setEditing(false)}

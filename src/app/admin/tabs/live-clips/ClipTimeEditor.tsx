@@ -20,6 +20,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { type EditPlayerAdapter, formatTime, captureTime } from "./clip-types";
 import { useEffect, useRef, useState } from "react";
+import { previewRanges, type Bounds } from "@/domains/archive/review-history";
 import RangeControls from '@/components/clip/range/RangeControls';
 
 
@@ -32,6 +33,8 @@ interface ClipTimeEditorProps {
   isPlaying: boolean;
   /** 같은 플레이어에서 다른 항목으로 이동해도 이전 미리듣기가 남지 않게 한다. */
   previewId: string;
+  original?: Bounds;
+  compare?: boolean;
   active?: boolean;
   /** 곡의 현재 기본 클립 길이 (표시용) */
   songClipDuration?: number | null;
@@ -50,7 +53,7 @@ export default function ClipTimeEditor({
   adapter,
   currentTime,
   isPlaying,
-  previewId,
+  previewId, original, compare,
   active = true,
   songClipDuration,
   onSetDefaultDuration,
@@ -59,7 +62,17 @@ export default function ClipTimeEditor({
   onInputValidityChange,
 }: ClipTimeEditorProps) {
   const [seekStep, setSeekStep] = useState(1);
-  const previewRef = useRef<{ from: number; to: number; started: boolean } | null>(null);
+  const previewRef = useRef<{ from: number; to: number; started: boolean; next?: { from: number; to: number } } | null>(null);
+  const [before, setBefore] = useState(false);
+  const [context, setContext] = useState(false);
+  const bounds: Bounds = before && original ? original : [startTime,endTime??null];
+  function previewEdge(edge:"start"|"end"|"both"){
+    if(!adapter||!active)return;
+    const [first,next]=previewRanges(bounds,edge,context);
+    previewRef.current={...first,next,started:false};
+    adapter.seekTo(first.from);
+    adapter.play();
+  }
   useEffect(() => () => { previewRef.current = null; }, [adapter, previewId, active]);
   useEffect(() => {
     const preview = previewRef.current;
@@ -72,8 +85,14 @@ export default function ClipTimeEditor({
       preview.started = true;
     }
     if (position >= preview.to) {
-      previewRef.current = null;
-      adapter.pause();
+      if(preview.next){
+        previewRef.current={...preview.next,started:false};
+        adapter.seekTo(preview.next.from);
+        adapter.play();
+      }else{
+        previewRef.current = null;
+        adapter.pause();
+      }
     }
   }, [currentTime, isPlaying, adapter, active]);
   const duration = endTime != null && endTime > startTime ? endTime - startTime : null;
@@ -98,6 +117,13 @@ export default function ClipTimeEditor({
 
   return (
     <div className={`space-y-3 ${mobileControls ? '[&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11' : ''}`}>
+      {compare && <div className="flex flex-wrap items-center gap-2 text-xs">
+        {original && <button type="button" className={seekButton} aria-pressed={before} onClick={()=>{adapter?.pause();previewRef.current=null;setBefore(!before)}}>{before?"변경 전 듣는 중 · 현재로 전환":"현재 구간 · 변경 전으로 전환"}</button>}
+        <label className="flex items-center gap-1"><input type="checkbox" checked={context} onChange={e=>setContext(e.target.checked)} />바깥 5초 포함</label>
+        {(["start","end","both"] as const).map((edge,i)=><button type="button" className={seekButton} key={edge}
+          disabled={!adapter||!active||(i>0&&bounds[1]==null)} onClick={()=>previewEdge(edge)}>{["앞 듣기","뒤 듣기","앞뒤 연속"][i]}</button>)}
+        {duration!=null&&Math.abs(duration-Math.round(duration))>.00001&&<button type="button" className={seekButton} onClick={()=>onChange({endTime:startTime+Math.max(1,Math.round(duration))})}>정수 초로 맞추기</button>}
+      </div>}
       <RangeControls value={{ startTime, endTime: endTime ?? null }} onChange={onChange}
         onInputValidityChange={onInputValidityChange}
         capture={adapter ? () => captureTime(adapter.getCurrentTime()) : undefined}
