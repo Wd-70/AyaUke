@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminControl, adminMuted, adminPanel } from "@/components/admin/AdminPrimitives";
 import {
   isHeldReview,
+  isPriorityReview,
   reviewReason,
   reviewStatus,
   type ReviewItem,
@@ -15,7 +16,7 @@ import ClipDetailPanel from "./ClipDetailPanel";
 import type { ClipData } from "./clip-types";
 
 const base = "/admin?tab=clips&review=";
-const statuses = ["전체", "검토한 클립", "AI 검증", "사람 검증", "보류", "대기", "재검수 필요", "재생 불가"];
+const statuses = ["전체", "먼저 확인할 클립", "검토한 클립", "AI 검증", "사람 검증", "보류", "대기", "재검수 필요", "재생 불가"];
 const linkStyle = "block rounded-xl p-3 text-left transition hover:bg-purple-500/10 focus-visible:ring-2";
 const lastKey = "admin.review.last";
 const initial = {
@@ -39,7 +40,7 @@ function Overview() {
   });
   if (isError) return <p role="alert">검수 요약을 불러오지 못했습니다.</p>;
   if (!data) return <p role="status">검수 현황을 불러오는 중…</p>;
-  const { focus, total, done, ai, held, human, importedAt, videos } = data;
+  const { focus, priorityCount, total, done, ai, held, human, importedAt, videos } = data;
   if (!total) return <p>가져온 검수 기록이 없습니다.</p>;
   const tiles: [string, number, string][] = [
     ["검토한 클립", done, "전체 " + total.toLocaleString() + "건"],
@@ -93,7 +94,16 @@ function Overview() {
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="min-w-0">
-          <h4 className="font-semibold">먼저 확인할 클립</h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">먼저 확인할 클립</h4>
+            {priorityCount > 0 && (
+              <a className={adminControl + " inline-flex items-center"} href={base + "priority"}>
+                전체 {priorityCount.toLocaleString()}건 보기 →
+              </a>
+            )}
+          </div>
+          <p className={adminMuted + " mt-1 text-xs"}>보류 및 중복·합방·재시작·시작 이동 기록</p>
+          {priorityCount === 0 && <p className={adminMuted + " mt-2"}>해당 클립이 없습니다.</p>}
           {focus.map((r) => (
             <a
               key={r.shareId}
@@ -181,7 +191,7 @@ function History({ rows }: { rows: ReviewItem[] }) {
     }
     const filter =
       (
-        { done: "검토한 클립", saved: "AI 저장 기록", held: "보류 기록", pending: "미확정 기록" } as Record<
+        { priority: "먼저 확인할 클립", done: "검토한 클립", saved: "AI 저장 기록", held: "보류 기록", pending: "미확정 기록" } as Record<
           string,
           string
         >
@@ -210,6 +220,8 @@ function History({ rows }: { rows: ReviewItem[] }) {
     switch (filter) {
       case "전체":
         return true;
+      case "먼저 확인할 클립":
+        return isPriorityReview(r);
       case "검토한 클립":
         return !!r.note;
       case "AI 저장 기록":
@@ -339,7 +351,7 @@ function History({ rows }: { rows: ReviewItem[] }) {
                     r.ai ? "text-blue-600 dark:text-blue-400" : r.human ? "text-emerald-600" : adminMuted
                   }
                 >
-                  {reviewStatus(r)}
+                  {reviewStatus(r)}{filter === "먼저 확인할 클립" && reviewReason(r) ? " · " + reviewReason(r) : ""}
                 </span>
                 {r.margins ? r.margins.map((n) => n.toFixed(2)).join(" / ") + "초" : r.date}
               </span>

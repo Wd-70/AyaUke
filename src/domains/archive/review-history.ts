@@ -74,6 +74,12 @@ export function isHeldReview(row: ReviewRow) {
   return Boolean(row.note && !row.saved && !row.humanRange);
 }
 
+const priorityReasons = ["중복 의심", "합방 참여", "재시작", "시작 이동"];
+
+export function isPriorityReview(row: ReviewRow) {
+  return isHeldReview(row) || priorityReasons.includes(reviewReason(row));
+}
+
 export function reviewOverview(rows: ReviewRow[]) {
   const done = rows.filter((r) => r.note);
   const ai = done.filter((r) => r.saved).length;
@@ -107,9 +113,10 @@ export function reviewOverview(rows: ReviewRow[]) {
     const reason = reviewReason(r);
     if (!examples.has(reason)) examples.set(reason, r);
   }
-  const focus = ["중복 의심", "합방 참여", "재시작", "시작 이동"].flatMap((k) => examples.get(k) ?? []);
+  const focus = priorityReasons.flatMap((k) => examples.get(k) ?? []);
   return {
     focus,
+    priorityCount: done.filter(isPriorityReview).length,
     total: rows.length,
     done: done.length,
     ai,

@@ -35,6 +35,7 @@ it("keeps a broadcast together across batches and counts held clips once", () =>
     { ...item, batch: "011", note: null, saved: null },
   ]);
   expect(data).toMatchObject({ total: 4, done: 3, ai: 1, human: 1, held: 1 });
+  expect(data.priorityCount).toBe(2);
   expect(data.videos).toHaveLength(1);
   expect(data.videos[0][1]).toMatchObject({ total: 4, held: 1, done: 3, ai: 1, human: 1 });
   expect(data.focus[0].note).toBe("게스트가 혼자 노래");

@@ -1,6 +1,6 @@
 "use client";
+import ClipMetadata from "./ClipMetadata";
 import AiClipBadge from "./AiClipBadge";
-import { kstDay } from "./clip-types";
 
 /**
  * 전체 클립 목록 — 서버 페이지네이션 + 필터(검증/플랫폼/검색/등록자/정렬).
@@ -20,7 +20,6 @@ import PaginationControl from "./PaginationControl";
 import {
   type ClipData,
   type Pagination,
-  formatTime,
   platformBadgeClass,
   platformLabel,
   thumbnailSrc,
@@ -170,13 +169,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                         {clip.songDetail?.artistAlias || clip.artist}
                       </span>
                     </div>
-                    <div className="text-xs text-light-text/50 dark:text-dark-text/50 mt-0.5 font-mono">
-                      {formatTime(clip.startTime || 0)}
-                      {clip.endTime != null && ` ~ ${formatTime(clip.endTime)}`}
-                      <span className="ml-2 font-sans">
-                        {kstDay(clip.sungDate)} · {clip.addedByName}
-                      </span>
-                    </div>
+                    <ClipMetadata clip={clip} />
                     <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">

@@ -1,7 +1,7 @@
 "use client";
 import {ReviewEvidence,useEvidence} from "../live-clips/ReviewEvidence";
 import AiClipBadge from "../live-clips/AiClipBadge";
-import { kstDay } from "@/app/admin/tabs/live-clips/clip-types";
+import ClipMetadata from "../live-clips/ClipMetadata";
 
 /**
  * 생성된 클립 확인·재생·즉시 편집 다이얼로그 (클립 만들기/yt-clip-builder 공용).
@@ -256,10 +256,10 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   <div className="truncate text-sm text-light-text dark:text-dark-text">{c.songDetail?.titleAlias || c.title}</div>
                   <div className="flex items-center gap-2 text-[10px] text-light-text/50 dark:text-dark-text/50 mt-0.5">
                     <span className="truncate">{c.songDetail?.artistAlias || c.artist}</span>
-                    <span className="shrink-0 font-mono">{formatTime(c.startTime ?? 0)}~{formatTime(c.endTime ?? null)}</span>
                     <AiClipBadge clip={c} />
                     {c.isVerified && <span className="text-emerald-500 shrink-0">검증</span>}
                   </div>
+                  <ClipMetadata clip={c} />
                 </button>
               );
             })}
@@ -281,9 +281,10 @@ export default function CreatedClipsReview({ query, title = "생성된 클립", 
                   {selected.isVerified && <span className="ml-2 text-xs text-emerald-500">검증됨</span>}
                 </div>
                 <div className="text-xs text-light-text/60 dark:text-dark-text/60">
-                  {kstDay(selected.sungDate)} · {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
+                  {platform === "chzzk" ? "치지직" : "유튜브"} {selected.videoId}
                   {attribution && <p className="mt-1 break-words">{attribution}</p>}
                 </div>
+                <ClipMetadata clip={selected} />
                 <EditPlayer
                   key={`${platform}-${selected.videoId}`}
                   platform={platform}

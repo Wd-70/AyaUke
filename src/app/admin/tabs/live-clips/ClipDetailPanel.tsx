@@ -1,5 +1,6 @@
 "use client";
 import { ReviewEvidence, useEvidence } from "./ReviewEvidence";
+import ClipMetadata from "./ClipMetadata";
 import AiClipBadge from "./AiClipBadge";
 import { kstDay } from "./clip-types";
 
@@ -255,21 +256,7 @@ export default function ClipDetailPanel({ clip, songClipDuration, onClose, onCha
         {!editing ? (
           /* ── 정보 + 액션 ── */
           <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div className="text-sm text-light-text/70 dark:text-dark-text/70 space-y-1">
-              <div>
-                구간 <span className="font-mono text-light-text dark:text-dark-text">{formatTime(displayClip.startTime || 0)}</span>
-                {displayClip.endTime != null && (
-                  <>
-                    {" ~ "}
-                    <span className="font-mono text-light-text dark:text-dark-text">{formatTime(displayClip.endTime)}</span>
-                    <span className="ml-2 text-xs">(길이 {formatTime(displayClip.endTime - (displayClip.startTime || 0))})</span>
-                  </>
-                )}
-              </div>
-              <div className="text-xs">
-                {kstDay(clip.sungDate)} · 등록자 {clip.addedByName}
-              </div>
-            </div>
+            <ClipMetadata clip={displayClip} />
             <ClipSourceDetails clip={displayClip} detailed className="mt-1 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
             <div className="flex items-center gap-2 flex-wrap">
               <ClipVerifyButton verified={verify.verified} onToggle={verify.toggle} isPending={verify.isPending || publishing} />

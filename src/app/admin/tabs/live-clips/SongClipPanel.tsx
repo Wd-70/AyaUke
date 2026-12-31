@@ -1,7 +1,7 @@
 "use client";
 import { hasCurrentAiReview } from "@/shared/utils/clip-verification";
+import ClipMetadata, { clipDurationSeconds } from "./ClipMetadata";
 import AiClipBadge from "./AiClipBadge";
-import { kstDay } from "./clip-types";
 
 /**
  * 선택한 곡의 클립 관리 패널.
@@ -354,7 +354,7 @@ export default function SongClipPanel({ songId, onClose }: SongClipPanelProps) {
           </div>
           <ul className="divide-y divide-light-primary/10 dark:divide-dark-primary/10">
             {clips.map((clip) => {
-              const duration = clip.endTime != null ? clip.endTime - (clip.startTime || 0) : null;
+              const duration = clipDurationSeconds(clip);
               const deviates =
                 clipDuration && duration != null && Math.abs(duration - clipDuration) > parseFloat(thresholdValue || "5");
               return (
@@ -375,23 +375,7 @@ export default function SongClipPanel({ songId, onClose }: SongClipPanelProps) {
                       <Image src={thumbnailSrc(clip)} alt="" fill className="object-cover" unoptimized />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm text-light-text dark:text-dark-text font-mono">
-                          {formatTime(clip.startTime || 0)}
-                          {clip.endTime != null && ` ~ ${formatTime(clip.endTime)}`}
-                        </span>
-                        {duration != null && (
-                          <span className={`text-xs font-mono ${deviates ? "text-amber-600 dark:text-amber-400" : "text-light-text/50 dark:text-dark-text/50"}`}>
-                            ({formatTime(duration)})
-                          </span>
-                        )}
-                        {clip.endTime == null && (
-                          <span className="text-xs text-orange-500 dark:text-orange-400">종료 미설정</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-light-text/50 dark:text-dark-text/50 mt-0.5">
-                        {kstDay(clip.sungDate)} · {clip.addedByName}
-                      </div>
+                      <ClipMetadata clip={clip} warnDuration={Boolean(deviates)} />
                       <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
