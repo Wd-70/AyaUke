@@ -22,6 +22,7 @@ interface ClipRowProps {
 export default function ClipRow({ video, isSelected, isPlaying, overlapInfo, overlapExpanded, onSelect, onToggleOverlap }: ClipRowProps) {
   const length = clipLength(video);
   const date = clipDate(video);
+  const note = getClipNote(video)?.trim();
   const selectedStyle = isSelected
     ? 'border-light-accent/50 bg-light-accent/10 dark:border-dark-accent/50 dark:bg-dark-accent/10'
     : 'border-light-primary/20 hover:bg-light-primary/5 dark:border-dark-primary/20 dark:hover:bg-dark-primary/10';
@@ -55,6 +56,7 @@ export default function ClipRow({ video, isSelected, isPlaying, overlapInfo, ove
               <ClipVerificationBadge clip={video} mode="row" />
             </span>
             {length && <span className="block text-xs tabular-nums text-light-text/60 dark:text-dark-text/60">{length}</span>}
+            {note && <span title={note} className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-xs text-light-text/75 dark:text-dark-text/75">{note}</span>}
           </span>
         </button>
         {overlapInfo?.hasOverlap && (

@@ -17,8 +17,8 @@ const clips = Array.from({ length: 12 }, (_, index) => {
     videoId, videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
     sungDate: `${2025 - Math.floor(index / 4)}-11-${day}T12:00:00Z`,
     startTime: 10, endTime: index === 0 ? 460 : 50,
-    addedBy: 'u1', addedByName: '팬', isVerified: index === 0, likeCount: index,
-    description: index === 0 ? '@몰랑님의 댓글로부터 생성되었습니다\n앙코르\n' + '긴 설명입니다. '.repeat(140) : '',
+    addedBy: 'u1', addedByName: '팬', isVerified: index === 0, isAiVerified: index === 8, likeCount: index,
+    description: index === 0 ? '@몰랑님의 댓글로부터 생성되었습니다\n앙코르\n' + '긴 설명입니다. '.repeat(140) : index === 8 ? '게스트와 듀엣' : index === 1 ? '댓글 타임라인 기반 생성' : '',
   } satisfies Omit<SongVideo, 'sungDate'> & { sungDate: string };
 });
 
@@ -262,6 +262,26 @@ describe('songbook clip viewer', { timeout: 30_000 }, () => {
       await list(page).getByRole('button', { name: '인기' }).click();
       expect(await list(page).getByText(/^20\d\d년$/).count()).toBe(0);
       expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it('sorts human and AI checks together with their own public notes', async () => {
+    const { page } = await fixture(390);
+    try {
+      const region = list(page);
+      const human = region.getByRole('button', { name: '2025. 11. 24. 클립' });
+      const ai = region.getByRole('button', { name: '2023. 11. 16. 클립' });
+      await human.getByRole('img', { name: '검증됨', exact: true }).waitFor();
+      await human.getByText('앙코르', { exact: false }).waitFor();
+      await ai.getByText('게스트와 듀엣', { exact: true }).waitFor();
+      await region.getByRole('button', { name: '오래된순' }).click();
+      await ai.getByRole('img', { name: 'AI로 검증됨' }).waitFor();
+      await region.getByRole('button', { name: '검증', exact: true }).click();
+      const rows = region.getByRole('button', { name: /클립$/ });
+      expect(await rows.nth(0).getAttribute('aria-label')).toContain('2025. 11. 24.');
+      expect(await rows.nth(1).getAttribute('aria-label')).toContain('2023. 11. 16.');
+      expect(await rows.nth(1).getByText('게스트와 듀엣').isVisible()).toBe(true);
+      expect(await region.getByText('댓글 타임라인 기반 생성').count()).toBe(0);
     } finally { await page.close(); }
   });
 

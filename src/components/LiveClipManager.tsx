@@ -92,10 +92,11 @@ export default function LiveClipManager({
 
   const displayVideos = useMemo(() => {
     const recent = (a: SongVideo, b: SongVideo) => new Date(b.sungDate).getTime() - new Date(a.sungDate).getTime();
+    const verificationRank = (video: SongVideo) => video.isVerified ? 2 : video.isAiVerified ? 1 : 0;
     return [...songVideos].sort((a, b) => {
       if (sortBy === 'oldest') return recent(b, a);
       if (sortBy === 'popular') return (b.likeCount ?? 0) - (a.likeCount ?? 0) || recent(a, b);
-      if (sortBy === 'verified') return Number(b.isVerified) - Number(a.isVerified) || recent(a, b);
+      if (sortBy === 'verified') return verificationRank(b) - verificationRank(a) || recent(a, b);
       return recent(a, b);
     });
   }, [songVideos, sortBy]);
