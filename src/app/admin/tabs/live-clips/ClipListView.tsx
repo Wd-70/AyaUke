@@ -37,7 +37,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
   const [search, setSearch] = useState("");
   const [filterBy, setFilterBy] = useState<FilterBy>(initialFilter?.filterBy ?? "all");
   const [platform, setPlatform] = useState<Platform>(initialFilter?.platform ?? "all");
-  const [sortBy, setSortBy] = useState<"recent" | "sungDate" | "songTitle" | "addedBy" | "verified" | "rangeSupport" | "rangeTrim">("recent");
+  const [sortBy, setSortBy] = useState<"recent" | "sungDate" | "songTitle" | "addedBy" | "verified" | "reviewed" | "rangeSupport" | "rangeTrim">("recent");
   // 선택 클립은 id만 보관하고 실제 데이터는 쿼리 결과에서 파생한다.
   // (객체를 복사해 두면 편집 저장 후 목록만 refetch되어 선택 클립이 옛 값으로 남음)
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
@@ -124,6 +124,7 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
           <option value="songTitle">곡명순</option>
           <option value="addedBy">등록자순</option>
           <option value="verified">검증 우선</option>
+          <option value="reviewed">최근 검수순</option>
           <option value="rangeSupport">추천 확인 수순</option>
           <option value="rangeTrim">불필요한 끝부분 축소순</option>
         </select>
@@ -170,6 +171,11 @@ export default function ClipListView({ initialFilter }: { initialFilter?: ClipLi
                       </span>
                     </div>
                     <ClipMetadata clip={clip} />
+                    {sortBy === "reviewed" && clip.currentReviewedAt && (
+                      <div className="text-xs text-light-text/65 dark:text-dark-text/65">
+                        검수 <time dateTime={clip.currentReviewedAt}>{new Date(clip.currentReviewedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</time>
+                      </div>
+                    )}
                     <ClipSourceDetails clip={clip} className="mt-0.5 space-y-0.5 text-xs text-light-text/65 dark:text-dark-text/65" />
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">

@@ -189,6 +189,7 @@ describe("admin read models", () => {
     );
   });
   it("keeps creation order while showing only recent verification of current ranges", async () => {
+    const { listClips } = await import("../archive/clip.service");
     const collection = mongoose.connection.db!.collection("songvideos");
     const shared = { videoId: "broadcast", startTime: 1, endTime: 61, createdAt: old };
     const reviewTime = new Date("2026-11-04T00:00:00Z");
@@ -206,6 +207,12 @@ describe("admin read models", () => {
         ["AI 검증", reviewTime.toISOString()],
         ["사람 검증", recent.toISOString()],
       ]);
+      const first = await listClips({ page: 1, limit: 1, sortBy: "reviewed", videoId: shared.videoId });
+      const second = await listClips({ page: 2, limit: 1, sortBy: "reviewed", videoId: shared.videoId });
+      const third = await listClips({ page: 3, limit: 1, sortBy: "reviewed", videoId: shared.videoId });
+      expect(first.clips[0]).toMatchObject({ title: "AI 검증", currentReviewedAt: reviewTime });
+      expect(second.clips[0]).toMatchObject({ title: "사람 검증", currentReviewedAt: recent });
+      expect(third.clips[0].currentReviewedAt).toBeNull();
       expect((await getAdminOverview(true, {}, false)).recent.clipReviews).toEqual([]);
     } finally {
       await collection.deleteMany({ _id: { $in: Object.values(insertedIds) } });

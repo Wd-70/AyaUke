@@ -1,4 +1,4 @@
-import { verificationFilters } from "../archive/verification-filter";
+import { verificationFilters, currentReviewedAt } from "../archive/verification-filter";
 import { connectDB } from "@/shared/db/mongodb";
 import type { AdminOverview, RecentAdminRecord } from "./admin-overview";
 export async function adminDatabase() {
@@ -136,20 +136,13 @@ export async function getAdminOverview(
     clipAccess
       ? db.collection("songvideos").aggregate([
           {
-            $match: {
-              $or: [
-                { ...verificationFilters.verified, verifiedAt: { $type: "date" } },
-                { ...verificationFilters.ai, "aiClipReview.reviewedAt": { $type: "date" } },
-              ],
-            },
-          },
-          {
             $project: {
-              title: 1, artist: 1, shareId: 1, isVerified: 1,
-              reviewedAt: { $cond: [{ $eq: ["$isVerified", true] }, "$verifiedAt", "$aiClipReview.reviewedAt"] },
+              title: 1, artist: 1, shareId: 1, isVerified: 1, createdAt: 1,
+              reviewedAt: currentReviewedAt,
             },
           },
-          { $sort: { reviewedAt: -1, _id: -1 } },
+          { $match: { reviewedAt: { $ne: null } } },
+          { $sort: { reviewedAt: -1, createdAt: -1, _id: -1 } },
           { $limit: 5 },
         ], opts).toArray()
       : [],

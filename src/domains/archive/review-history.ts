@@ -19,6 +19,7 @@ export type ReviewRow = {
 };
 export type ReviewItem = ReviewRow & {
   clipId?: string;
+  currentReviewedAt?: string | null;
   human: boolean;
   ai: boolean;
   stale: boolean;

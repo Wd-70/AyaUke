@@ -22,7 +22,7 @@ type ViewMode = "songs" | "list" | "review";
 
 export default function LiveClipManagementTab() {
   const params = useSearchParams();
-  const [mode, setMode] = useState<ViewMode>(params?.has("review") ? "review" : "songs");
+  const [mode, setMode] = useState<ViewMode>(params?.has("review") ? "review" : "list");
   // 숫자 카드로 들어온 조건 — 바뀔 때마다 목록을 그 조건으로 새로 연다
   const [preset, setPreset] = useState<{ filter: ClipListFilter; seq: number }>({ filter: {}, seq: 0 });
   const queryClient = useQueryClient();

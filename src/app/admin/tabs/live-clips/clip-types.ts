@@ -19,6 +19,7 @@ export interface ClipData extends ClipSourceFields {
   aiClipReview?: { videoId: string; startTime: number; endTime: number; reviewedAt: string; previousStart?: number; previousEnd?: number | null };
   isVerified: boolean;
   verifiedAt?: string;
+  currentReviewedAt?: string | null;
   thumbnailUrl?: string;
   sourceUnavailable?: boolean;
   createdAt: string;

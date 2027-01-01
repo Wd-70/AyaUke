@@ -244,7 +244,7 @@ function History({ rows }: { rows: ReviewItem[] }) {
             ? -Math.abs(r.saved[0] - r.original[0])
             : Infinity
           : sort === "최근 검수순"
-            ? -(Date.parse(r.reviewedAt ?? "") || 0)
+            ? -(Date.parse(r.currentReviewedAt ?? r.reviewedAt ?? "") || 0)
             : 0;
   items.sort((a, b) => score(a) - score(b));
   const index = Math.max(
@@ -355,6 +355,12 @@ function History({ rows }: { rows: ReviewItem[] }) {
                 </span>
                 {r.margins ? r.margins.map((n) => n.toFixed(2)).join(" / ") + "초" : r.date}
               </span>
+              {sort === "최근 검수순" && (r.currentReviewedAt ?? r.reviewedAt) && (
+                <span className={adminMuted + " text-xs"}>
+                  {r.currentReviewedAt ? "현재 검수 " : "이력 검수 "}
+                  {new Date((r.currentReviewedAt ?? r.reviewedAt)!).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+                </span>
+              )}
             </button>
           ))}
           <div className="flex flex-wrap justify-between gap-1 p-1 text-xs">

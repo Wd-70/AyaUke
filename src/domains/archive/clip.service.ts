@@ -1,4 +1,4 @@
-import { verificationFilters, currentAi } from './verification-filter';
+import { verificationFilters, currentAi, currentReviewedAt } from './verification-filter';
 import { hasCurrentAiReview } from '@/shared/utils/clip-verification';
 import SongVideo from './schemas/song-video.schema';
 import { Types } from 'mongoose';
@@ -485,7 +485,7 @@ export interface ClipsQuery {
   clipId?: string;
   page: number;
   limit: number;
-  sortBy?: 'recent' | 'addedBy' | 'songTitle' | 'verified' | 'sungDate' | 'rangeSupport' | 'rangeTrim';
+  sortBy?: 'recent' | 'reviewed' | 'addedBy' | 'songTitle' | 'verified' | 'sungDate' | 'rangeSupport' | 'rangeTrim';
   filterBy?: 'all' | 'verified' | 'ai' | 'unverified' | 'unavailable' | 'recommended';
   platform?: 'all' | 'youtube' | 'chzzk';
   search?: string;
@@ -496,6 +496,7 @@ export interface ClipsQuery {
 
 const SORTS: Record<NonNullable<ClipsQuery['sortBy']>, Record<string, 1 | -1>> = {
   recent: { createdAt: -1 },
+  reviewed: { currentReviewedAt: -1, createdAt: -1, _id: -1 },
   addedBy: { addedByName: 1, createdAt: -1 },
   songTitle: { title: 1, artist: 1 },
   verified: { isVerified: -1, createdAt: -1 },
@@ -529,6 +530,7 @@ export async function listClips(query: ClipsQuery) {
 
   const [result] = await SongVideo.aggregate([
     { $match: match },
+    ...(sortBy === "reviewed" ? [{ $addFields: { currentReviewedAt } }] : []),
     { $sort: SORTS[sortBy] },
     {
       $facet: {

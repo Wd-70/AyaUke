@@ -10,6 +10,7 @@ import {
   type AudioNeed,
   type WorkSummary,
 } from "@/domains/archive/review-history";
+import { currentReviewedAt } from "@/domains/archive/verification-filter";
 import { hasCurrentAiReview } from "@/shared/utils/clip-verification";
 
 const schema = z.object({
@@ -141,6 +142,7 @@ export const GET = withApi({ auth: "user", schema }, async ({ session, input }) 
           aiClipReview: 1,
           isVerified: 1,
           sourceUnavailable: 1,
+          currentReviewedAt,
         },
       },
     )
@@ -153,6 +155,7 @@ export const GET = withApi({ auth: "user", schema }, async ({ session, input }) 
       return {
         ...row,
         clipId: v ? String(v._id) : undefined,
+        currentReviewedAt: v?.currentReviewedAt instanceof Date ? v.currentReviewedAt.toISOString() : null,
         human: !!v?.isVerified,
         ai:
           !!v &&

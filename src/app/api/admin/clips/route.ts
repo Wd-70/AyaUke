@@ -26,7 +26,7 @@ const GetQuery = z.object({
   view: z.enum(['stats', 'songs', 'clips', 'song-clips']).default('clips'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  sortBy: z.enum(['recent', 'addedBy', 'songTitle', 'verified', 'sungDate', 'clipCount', 'title', 'rangeSupport', 'rangeTrim']).default('recent'),
+  sortBy: z.enum(['recent', 'addedBy', 'songTitle', 'verified', 'reviewed', 'sungDate', 'clipCount', 'title', 'rangeSupport', 'rangeTrim']).default('recent'),
   filterBy: z.enum(['all', 'verified', 'ai', 'unverified', 'unavailable', 'recommended']).default('all'),
   platform: z.enum(['all', 'youtube', 'chzzk']).default('all'),
   search: z.string().default(''),
