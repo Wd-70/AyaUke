@@ -120,7 +120,7 @@ export async function getAdminOverview(
       : 0,
     clipAccess ? count("parsedtimelines",{ ...eligible,$expr:reviewedTimeline }) : 0,
   ]);
-  const [recentClips, recentUsers, lists, likes, videos] = await Promise.all([
+  const [recentClips, recentClipReviews, recentUsers, lists, likes, videos] = await Promise.all([
     db
       .collection("songvideos")
       .find(
@@ -133,6 +133,26 @@ export async function getAdminOverview(
       .sort({ createdAt: -1, _id: -1 })
       .limit(5)
       .toArray(),
+    clipAccess
+      ? db.collection("songvideos").aggregate([
+          {
+            $match: {
+              $or: [
+                { ...verificationFilters.verified, verifiedAt: { $type: "date" } },
+                { ...verificationFilters.ai, "aiClipReview.reviewedAt": { $type: "date" } },
+              ],
+            },
+          },
+          {
+            $project: {
+              title: 1, artist: 1, shareId: 1, isVerified: 1,
+              reviewedAt: { $cond: [{ $eq: ["$isVerified", true] }, "$verifiedAt", "$aiClipReview.reviewedAt"] },
+            },
+          },
+          { $sort: { reviewedAt: -1, _id: -1 } },
+          { $limit: 5 },
+        ], opts).toArray()
+      : [],
     userAccess
       ? db
           .collection("users")
@@ -346,6 +366,15 @@ export async function getAdminOverview(
           c.artist || "",
           c.createdAt,
           c.shareId ? `/clip/${encodeURIComponent(c.shareId)}` : undefined,
+        ),
+      ),
+      clipReviews: recentClipReviews.map((c) =>
+        record(
+          c._id,
+          c.title,
+          [c.artist, c.isVerified ? "사람 검증" : "AI 검증"].filter(Boolean).join(" · "),
+          c.reviewedAt,
+          c.shareId ? "/clip/" + encodeURIComponent(c.shareId) : undefined,
         ),
       ),
       users: recentUsers.map((u) =>

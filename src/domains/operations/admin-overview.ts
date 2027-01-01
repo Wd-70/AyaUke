@@ -50,6 +50,7 @@ export interface AdminOverview {
   };
   recent: {
     clips: RecentAdminRecord[];
+    clipReviews?: RecentAdminRecord[];
     users: RecentAdminRecord[];
     playlists: RecentAdminRecord[];
     likes: RecentAdminRecord[];

@@ -188,6 +188,29 @@ describe("admin read models", () => {
       "/clip/clip-share",
     );
   });
+  it("keeps creation order while showing only recent verification of current ranges", async () => {
+    const collection = mongoose.connection.db!.collection("songvideos");
+    const shared = { videoId: "broadcast", startTime: 1, endTime: 61, createdAt: old };
+    const reviewTime = new Date("2026-11-04T00:00:00Z");
+    const currentReview = { videoId: shared.videoId, startTime: 1, endTime: 61, reviewedAt: reviewTime };
+    const { insertedIds } = await collection.insertMany([
+      { ...shared, title: "AI 검증", aiClipReview: currentReview },
+      { ...shared, title: "사람 검증", isVerified: true, verifiedAt: recent, aiClipReview: currentReview },
+      { ...shared, title: "이전 구간", aiClipReview: { ...currentReview, endTime: 60 } },
+      { ...shared, title: "숨긴 클립", sourceUnavailable: true, aiClipReview: currentReview },
+    ]);
+    try {
+      const data = await getAdminOverview(false, {}, true);
+      expect(data.recent.clips[0].title).toBe("재생 불가");
+      expect(data.recent.clipReviews?.map(({ title, at }) => [title, at])).toEqual([
+        ["AI 검증", reviewTime.toISOString()],
+        ["사람 검증", recent.toISOString()],
+      ]);
+      expect((await getAdminOverview(true, {}, false)).recent.clipReviews).toEqual([]);
+    } finally {
+      await collection.deleteMany({ _id: { $in: Object.values(insertedIds) } });
+    }
+  });
   it("filters only period additions, never totals or latest records", async () => {
     const data = await getAdminOverview(true, {
       start: new Date("2026-10-01"),

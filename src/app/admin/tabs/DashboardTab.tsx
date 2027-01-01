@@ -349,11 +349,16 @@ export default function DashboardTab({
                 )}
                 <AdminSection
                   title="최근 추가한 클립"
-                  description="기간 제한 없이 가장 최근 5개"
+                  description="클립 생성일 기준 최근 5개"
                   action={go("clips", "클립 관리")}
                 >
                   <AdminRecords items={data.recent.clips} />
                 </AdminSection>
+                {allowedTabs?.includes("clips") && (
+                  <AdminSection title="최근 검증한 클립" description="현재 구간의 사람 또는 AI 검증일 기준 최근 5개">
+                    <AdminRecords items={data.recent.clipReviews ?? []} empty="최근 검증 기록이 없습니다." />
+                  </AdminSection>
+                )}
                 <AdminSection
                   title="최근 좋아요"
                   description="현재 남아 있는 곡·클립 좋아요 기록"
